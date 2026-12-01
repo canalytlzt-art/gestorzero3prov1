@@ -41,12 +41,12 @@ export function TimerRoutes() {
           const href = `${base}${item.path}`;
           const active = item.path === '' ? location === base || location === `${base}/` : location.startsWith(href);
           return (
-            <Link key={item.path} href={href} className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold transition ${active ? 'bg-[var(--z3-graphite)] text-white' : 'text-[var(--z3-text-2)] hover:bg-[var(--z3-surface)]'}`} aria-current={active ? 'page' : undefined} data-testid={item.testId}>
+            <Link key={item.path} href={href} className="z3-tab shrink-0" aria-current={active ? 'page' : undefined} data-testid={item.testId}>
               {item.label}
             </Link>
           );
         })}
-        <a href={tvPath} target="_blank" rel="noreferrer" className="shrink-0 rounded-full border border-[var(--z3-border-strong)] px-4 py-2 text-[13px] font-bold text-[var(--z3-text-2)]" data-testid="timer-nav-tv">Modo TV ↗</a>
+        <a href={tvPath} target="_blank" rel="noreferrer" className="z3-btn z3-btn-dark !min-h-9 shrink-0 !text-[13px]" data-testid="timer-nav-tv">Modo TV ↗</a>
       </nav>
       <Switch>
         <Route path={base}><OverviewPage /></Route>

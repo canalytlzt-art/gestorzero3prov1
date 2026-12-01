@@ -8,7 +8,7 @@ description: Use ao criar ou alterar qualquer interface do Gestor Zero3 PRO ou d
 Fonte: `artifacts/zero3-pro-vendas/src/styles/zero3-tokens.css` e `docs/timer/DESIGN_SYSTEM.md`.
 
 ## Paleta
-Ciano `#09BCD6` (destaque/preenchimento) · Branco · Grafite `#15171D` · Roxo complementar `#8050E5` (secundário) · neutros frios.
+Ciano oficial `#04BEDF` (operação e cronômetro) · Roxo oficial `#8455EA` (seleção, foco, navegação ativa, Skill/Técnica) · Grafite `#15171D` · Branco · neutros frios.
 Roxo + verde-limão **não** são mais o padrão.
 
 ## Regras
@@ -18,7 +18,7 @@ Roxo + verde-limão **não** são mais o padrão.
 - Alvos de toque ≥ 44 px (Central de Comando: 52–64 px). Ações destrutivas com `ConfirmButton`.
 - Temas: claro (padrão), `data-z3-theme="dark"`, `data-z3-theme="contrast"` (alto contraste).
 - Modo TV: 16:9, tamanhos em `vh/vw`, dígitos `--z3-font-digits` com `tabular-nums`, sem menus do Gestor, animações discretas e `prefers-reduced-motion`.
-- **Logo:** usar somente o arquivo existente (`public/logo.svg`) sem redesenhar, recolorir ou deformar. A versão oficial nova está pendente (marcada `data-logo-status="provisoria"`).
+- **Logo:** somente `BrandLogo` (`tone="light"` azul-roxo, `tone="dark"` branco-azul) com os PNGs oficiais de `public/brand`; nunca texto estilizado, redesenho ou recolor.
 
 ## Verificação visual
 Prévia `node scripts/dev/timer-demo.mjs`; conferir 1440×900, 1920×1080 (TV), 390×844 (celular) e tablet; sem rolagem horizontal; contraste AA (texto grande na TV ≥ 7:1).

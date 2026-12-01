@@ -31,6 +31,13 @@ import {
   settleRoom,
   weekStart,
   zonedParts,
+  planSchedule,
+  setBlockDurationSec,
+  blockDurationSec,
+  insertBlock,
+  moveBlock,
+  classProgress,
+  transitionWarning,
   type ClockState,
   type Segment,
 } from "./index";
@@ -522,5 +529,92 @@ describe("interpretador de WOD e catálogo", () => {
     assert.equal(findMovement("Unrack"), null);
     assert.equal(searchMovements("clean")[0]?.id, "clean");
     assert.ok(searchMovements("wall").some((mv) => mv.id === "wall-ball"));
+  });
+});
+
+describe("planejamento personalizável da aula (V1.2)", () => {
+  const base = () =>
+    program([
+      block({ category: "briefing", name: "Briefing", timer: { format: "none" }, plannedSec: 180 }),
+      block({ category: "aquecimento", name: "Aquecimento", timer: { format: "countdown", durationSec: 600 }, prepSec: 0 }),
+      block({ category: "wod", name: "WOD", timer: { format: "amrap", durationSec: 720 }, prepSec: 10 }),
+    ]);
+
+  it("duração total padrão de 60 min e horários previstos recalculados", () => {
+    const content = base();
+    assert.equal(content.classDurationMin, 60);
+    const plan = planSchedule(content, "06:00");
+    assert.deepEqual(plan.rows.map((r) => [r.startTime, r.endTime, r.durationSec]), [
+      ["06:00", "06:03", 180],
+      ["06:03", "06:13", 600],
+      ["06:13", "06:25", 730],
+    ]);
+    assert.equal(plan.distributedSec, 1510);
+    assert.equal(plan.availableSec, 3600 - 1510);
+    assert.equal(plan.exceededSec, 0);
+  });
+
+  it("edição de duração: altera o cronômetro em formatos de duração única e o plano nos demais", () => {
+    const content = base();
+    const wod = setBlockDurationSec(content.blocks[2], 15 * 60 + 10, content.defaultPrepSec);
+    assert.equal(wod.timer.format === "amrap" && wod.timer.durationSec, 900);
+    const brief = setBlockDurationSec(content.blocks[0], 300);
+    assert.equal(brief.plannedSec, 300);
+    assert.equal(brief.timer.format, "none");
+    const emom = blockSchema.parse({ id: "e", category: "skill", timer: { format: "emom", intervalSec: 60, intervals: 10, labels: [] }, prepSec: 0 });
+    assert.equal(blockDurationSec(emom).source, "derived");
+    assert.equal(blockDurationSec(setBlockDurationSec(emom, 720)).source, "planned");
+  });
+
+  it("inserir no início, entre etapas e no final; reordenar; excedente", () => {
+    let content = base();
+    const rest = blockSchema.parse({ id: "rest-1", category: "descanso", name: "Descanso", timer: { format: "countdown", durationSec: 120 }, prepSec: 0 });
+    content = insertBlock(content, rest, 0);
+    content = insertBlock(content, { ...rest, id: "rest-2" }, 2);
+    content = insertBlock(content, { ...rest, id: "rest-3" }, content.blocks.length);
+    assert.deepEqual(content.blocks.map((b) => b.id.startsWith("rest") ? b.id : b.name), ["rest-1", "Briefing", "rest-2", "Aquecimento", "WOD", "rest-3"]);
+    content = moveBlock(content, 5, 1);
+    assert.equal(content.blocks[1].id, "rest-3");
+    const tight = { ...content, classDurationMin: 20 };
+    const plan = planSchedule(tight, "18:00");
+    assert.ok(plan.exceededSec > 0);
+    assert.equal(plan.rows.at(-1)?.overflow, true);
+  });
+
+  it("transição 'confirm' segura no fim com aviso antecipado; 'hold' adia a transição automática", () => {
+    const content = program([
+      block({ timer: { format: "countdown", durationSec: 60 }, prepSec: 0, transition: "confirm", warnBeforeSec: 10 }),
+      block({ timer: { format: "countdown", durationSec: 60 }, prepSec: 0, transition: "auto", warnBeforeSec: 15 }),
+      block({ timer: { format: "countdown", durationSec: 60 }, prepSec: 0 }),
+    ]);
+    const segs = compileTimeline(content);
+    let clock = run(segs, [[T0, { action: "start" }]]);
+    let p = position(segs, clock, T0 + 52 * S);
+    assert.equal(transitionWarning(segs, p).show, true);
+    p = position(segs, clock, T0 + 70 * S);
+    assert.equal(p.phase, "transition");
+    clock = applyClock(segs, clock, { action: "next", expectSegment: 0 }, T0 + 70 * S).state;
+    // Bloco 2 é automático: "Segurar" impede o avanço sozinho.
+    assert.equal(transitionWarning(segs, position(segs, clock, T0 + 120 * S)).show, true);
+    const held = applyClock(segs, clock, { action: "hold" }, T0 + 121 * S);
+    assert.equal(held.ok, true);
+    const after = position(segs, held.state, T0 + 140 * S);
+    assert.equal(after.phase, "transition");
+    assert.equal(after.segmentIndex, 1);
+    // Sem segurar, o bloco automático avançaria.
+    assert.equal(position(segs, clock, T0 + 140 * S).segmentIndex, 2);
+  });
+
+  it("progresso geral da aula acompanha as etapas", () => {
+    const content = program([
+      block({ timer: { format: "countdown", durationSec: 600 }, prepSec: 0, transition: "auto" }),
+      block({ timer: { format: "countdown", durationSec: 600 }, prepSec: 0 }),
+    ], { classDurationMin: 20 });
+    const segs = compileTimeline(content);
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    assert.equal(classProgress(content, segs, position(segs, initialClock(), T0)), 0);
+    const half = classProgress(content, segs, position(segs, clock, T0 + 10 * MIN));
+    assert.ok(Math.abs(half - 0.5) < 0.01, `esperado ~0.5, obtido ${half}`);
+    assert.ok(classProgress(content, segs, position(segs, clock, T0 + 15 * MIN)) > 0.7);
   });
 });

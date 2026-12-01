@@ -75,9 +75,9 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
         title={title}
         actions={
           <>
-            <div className="inline-flex rounded-full border border-[var(--z3-border-strong)] p-1" role="tablist" aria-label="Visualização">
+            <div className="z3-segmented" role="tablist" aria-label="Visualização">
               {(['month', 'week', 'day'] as const).map((v) => (
-                <button key={v} role="tab" aria-selected={view === v} className={`rounded-full px-3 py-1.5 text-xs font-bold ${view === v ? 'bg-[var(--z3-graphite)] text-white' : 'text-[var(--z3-text-2)]'}`} onClick={() => setView(v)} data-testid={`view-${v}`}>
+                <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-testid={`view-${v}`}>
                   {{ month: 'Mensal', week: 'Semanal', day: 'Diária' }[v]}
                 </button>
               ))}
@@ -109,7 +109,7 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
                   <button
                     key={date}
                     onClick={() => setSelected(date)}
-                    className={`flex flex-col items-stretch gap-1 rounded-xl border p-1.5 text-left transition ${view === 'week' ? 'min-h-[180px]' : 'min-h-[84px]'} ${isSel ? 'border-[var(--z3-cyan)] ring-2 ring-[var(--z3-cyan)]/40' : 'border-[var(--z3-border)]'} ${outside ? 'opacity-45' : ''} ${date === today ? 'bg-[var(--z3-cyan-soft)]' : 'bg-[var(--z3-surface)] hover:bg-[var(--z3-surface-2)]'}`}
+                    className={`flex flex-col items-stretch gap-1 rounded-xl border p-1.5 text-left transition ${view === 'week' ? 'min-h-[180px]' : 'min-h-[84px]'} ${isSel ? 'border-[var(--z3-select)] ring-2 ring-[var(--z3-select)]/35' : 'border-[var(--z3-border)]'} ${outside ? 'opacity-45' : ''} ${date === today ? 'bg-[var(--z3-cyan-soft)]' : 'bg-[var(--z3-surface)] hover:bg-[var(--z3-surface-2)]'}`}
                     aria-pressed={isSel}
                     data-testid={`calendar-day-${date}`}
                   >

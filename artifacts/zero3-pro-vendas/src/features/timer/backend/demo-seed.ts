@@ -47,9 +47,10 @@ function dayContent(variant: number) {
   return programContentSchema.parse({
     defaultPrepSec: 10,
     blocks: [
-      b({ category: 'briefing', name: 'Briefing', timer: { format: 'none' }, description: 'Apresentação do treino e ajustes de carga.' }),
+      b({ category: 'briefing', name: 'Briefing', timer: { format: 'none' }, plannedSec: 180, description: 'Apresentação do treino e ajustes de carga.' }),
+      b({ category: 'mobilidade', name: 'Mobilidade', timer: { format: 'countdown', durationSec: 5 * 60 }, prepSec: 0, transition: 'confirm', description: 'Quadril, tornozelo e ombros.' }),
       b({ category: 'aquecimento', name: 'Aquecimento', timer: { format: 'countdown', durationSec: 8 * 60 }, prepSec: 5, description: '3 rounds\n200 m Run\n10 Air Squat\n10 PVC Pass-through', transition: 'manual' }),
-      b({ category: 'forca', name: variant % 2 ? 'Back Squat' : 'Power Clean', timer: { format: 'strength', sets: 5, restSec: 120, workSec: null }, description: variant % 2 ? 'Back Squat 5x5 @ 75%' : 'Power Clean 5x3 @ 70%' }),
+      b({ category: 'forca', name: variant % 2 ? 'Back Squat' : 'Power Clean', timer: { format: 'strength', sets: 5, restSec: 120, workSec: null }, plannedSec: 720, description: variant % 2 ? 'Back Squat 5x5 @ 75%' : 'Power Clean 5x3 @ 70%' }),
       wods[variant % wods.length],
       b({ category: 'volta_calma', name: 'Volta à calma', timer: { format: 'countdown', durationSec: 5 * 60 }, prepSec: 0, description: 'Mobilidade de quadril e ombros.' }),
     ],

@@ -1,3 +1,4 @@
+import { brandLogoSrc } from '@/components/brand-logo';
 import { Download } from 'lucide-react';
 
 const appBasePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -168,7 +169,7 @@ export function PdfPrintHeader({
 }) {
   return (
     <header className="dashboard-pdf-only dashboard-pdf-page-heading">
-      <img src={`${appBasePath}/logo.svg`} alt="Zero3 PRO" />
+      <img src={brandLogoSrc('light')} alt="Zero3 PRO" />
       <div className="dashboard-pdf-page-title">
         <p>RELATÓRIO DE INDICADOR · ZERO3 PRO</p>
         <h1>{title}</h1>

@@ -1,3 +1,4 @@
+import { brandLogoSrc } from '@/components/brand-logo';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -132,7 +133,7 @@ function ReportPageHeading({
 }) {
   return (
     <header className="dashboard-pdf-only dashboard-pdf-page-heading">
-      <img src={`${basePath}/logo.svg`} alt="Zero3 PRO" />
+      <img src={brandLogoSrc('light')} alt="Zero3 PRO" />
       <div className="dashboard-pdf-page-title">
         <p>RELATÓRIO EXECUTIVO · INDICADORES DE GESTÃO</p>
         <h1>Painel Completo</h1>

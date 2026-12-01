@@ -23,4 +23,8 @@ Status: **A** = aprovada pelo usuário (todas aprovadas em 2026-11-30).
 | 17 | Ajustes de ambiente Windows: `tsx` declarado no app; overrides deixam de excluir binários win32-x64 | Sem isso testes/build não rodam no Windows; Linux inalterado | Sim | A |
 | 18 | `expectSegment` em avançar/retornar etapa | Evita pular o WOD quando o toque chega após o fim da preparação | Sim | A |
 | 19 | Fuso fixo UTC−03:00 para agendamento de divulgação | Brasil sem horário de verão desde 2019 | Sim | A |
+| 21 | Logos oficiais (PNG recortado sem alteração) via `BrandLogo`; paleta do arquivo oficial #04BEDF/#8455EA | Fidelidade à marca; EPS sem conversor local | Sim | P |
+| 22 | Roxo como cor de seleção/foco; ciano para operação e cronômetro; cabeçalhos e TV em grafite sólido, sem gradientes | Hierarquia pedida na V1.2 | Sim | P |
+| 23 | Planejamento: `classDurationMin` (60), `plannedSec`, `warnBeforeSec`, transição `confirm`, `clock.hold` (adiar) — campos aditivos com padrões para dados antigos | Duração total, horários previstos e intervenção do coach | Sim | P |
+| 24 | Categorias personalizadas em `timer_settings.categories`, editáveis por Head Coach | Não limitar às categorias fixas | Sim | P |
 | 20 | Limite no pareamento público: 20 códigos pendentes no total, 5 por origem (hash do IP) | Rota sem login não pode encher o D1 nem facilitar varredura de códigos | Sim | P |

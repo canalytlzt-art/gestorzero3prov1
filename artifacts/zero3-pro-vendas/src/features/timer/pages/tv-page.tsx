@@ -7,6 +7,7 @@ import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { useCuePlayer, useWakeLock } from '../audio/use-cue-player';
 import { TvStage } from '../components/tv-stage';
+import { BrandLogo } from '@/components/brand-logo';
 import { demoMusicProvider, noMusicProvider, useMusic } from '../music/music-provider';
 import { TimerApiError } from '../backend/types';
 
@@ -50,7 +51,8 @@ function Pairing({ onPaired }: { onPaired: () => void }) {
   return (
     <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-pairing">
       <div className="max-w-3xl text-center">
-        <p className="z3-eyebrow !text-[var(--z3-cyan)]">Zero3 PRO Timer · modo TV</p>
+        <BrandLogo tone="dark" height="6vh" className="mx-auto" />
+        <p className="z3-eyebrow mt-6 !text-[var(--z3-cyan)]">Timer · modo TV</p>
         <h1 className="mt-4 font-[family-name:var(--z3-font-display)] text-[min(6vh,4vw)] font-extrabold">Parear esta TV com uma sala</h1>
         <p className="mt-3 text-[min(2.6vh,1.8vw)] text-white/70">No Gestor, abra <b>Timer → Salas e dispositivos</b> e informe o código abaixo. O código expira em 10 minutos e não dá acesso administrativo.</p>
         <p className="z3-digits mt-8 text-[min(18vh,13vw)] font-extrabold tracking-[0.12em] text-[var(--z3-cyan)]" data-testid="pairing-code">{code?.code ?? '······'}</p>
@@ -108,14 +110,14 @@ export function TvPage() {
   const pos = session ? position(session.timeline, session.clock, now) : null;
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-black" data-testid="tv-page">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--z3-graphite)]" data-testid="tv-page">
       <div className="w-full max-w-[calc(100dvh*16/9)]">
         <TvStage
-          roomName={today.data?.room?.name ?? room?.roomName ?? 'Zero3 PRO'}
+          roomName={today.data?.room?.name ?? room?.roomName ?? 'Sala'}
           room={room}
           pos={pos}
           nowMs={now}
-          idle={session ? null : idle?.idle ?? { title: 'Zero3 PRO', subtitle: today.isLoading ? 'Carregando programação…' : 'Sem aula programada', content: null }}
+          idle={session ? null : idle?.idle ?? { title: 'Sem aula no momento', subtitle: today.isLoading ? 'Carregando programação…' : 'Sem aula programada', content: null }}
           nextClass={idle?.nextClass ?? null}
           announcements={(today.data?.announcements ?? []).filter((a) => a.active)}
           institutional={today.data?.institutional?.message ?? null}
@@ -125,7 +127,7 @@ export function TvPage() {
             <>
               {!unlocked ? (
                 <button
-                  className="absolute inset-x-0 bottom-[3vh] mx-auto flex w-fit items-center gap-3 rounded-full bg-[var(--z3-cyan)] px-[2.4vw] py-[1.6vh] text-[min(2.6vh,1.7vw)] font-extrabold text-[var(--z3-graphite)] shadow-2xl"
+                  className="absolute right-[3vw] top-[13vh] flex w-fit items-center gap-3 rounded-lg bg-[var(--z3-cyan)] px-[1.6vw] py-[1.2vh] text-[min(2.2vh,1.4vw)] font-extrabold text-[var(--z3-graphite)]"
                   onClick={async () => { const ok = await cues.unlock(); setUnlocked(ok || cues.audioState === 'unsupported'); requestFullscreen(); }}
                   data-testid="button-unlock-audio"
                   autoFocus
@@ -134,7 +136,7 @@ export function TvPage() {
                 </button>
               ) : null}
               {status !== 'online' ? (
-                <div className="absolute right-[3vw] top-[11vh] flex items-center gap-2 rounded-full bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">
+                <div className="absolute left-1/2 top-[12.5vh] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">
                   <WifiOff size={16} /> {status === 'offline' ? 'Sem internet — contagem local continua' : 'Reconectando…'}
                 </div>
               ) : null}

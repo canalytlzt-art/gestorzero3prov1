@@ -4,7 +4,8 @@ import { Link, useLocation } from 'wouter';
 import { Pencil, Play, RotateCcw, Save, Upload } from 'lucide-react';
 import type { ProgramContent } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
-import { ProgramContentEditor } from '../components/block-editor';
+import { ClassPlanner } from '../components/class-planner';
+import { useCustomCategories } from '../live/use-categories';
 import { BlockView } from '../components/block-view';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
 
@@ -21,6 +22,7 @@ export function ClassPage({ id }: { id: string }) {
   const detail = useQuery({ queryKey: timerKeys.class(backend.kind, id), queryFn: () => backend.getClass(id) });
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
   const [editing, setEditing] = useState<ProgramContent | null>(null);
+  const cats = useCustomCategories();
   const invalidate = () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
 
   const cls = detail.data?.class;
@@ -59,14 +61,14 @@ export function ClassPage({ id }: { id: string }) {
         Coach: <b>{coachName}</b> · conteúdo: {source === 'override' ? 'adaptado para esta aula' : source === 'program' ? `programação base “${program?.title}”` : 'sem programação publicada'}
       </PageHeader>
       <ErrorNote error={saveOverride.error ?? assign.error ?? applyToDay.error} />
-      <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+      <div className="grid gap-4 2xl:grid-cols-[2.2fr_1fr]">
         <div className="space-y-3">
           {editing ? (
             <>
               <div className="rounded-2xl border border-[var(--z3-cyan-strong)] bg-[var(--z3-cyan-soft)] p-3 text-sm">
                 Você está adaptando <b>somente a aula das {cls.startTime}</b>. As outras aulas do dia e a programação base não serão alteradas.
               </div>
-              <ProgramContentEditor value={editing} onChange={setEditing} />
+              <ClassPlanner value={editing} onChange={setEditing} startTime={cls.startTime} customCategories={cats.categories} onSaveCategory={cats.save} />
               <div className="flex flex-wrap gap-2">
                 <button className="z3-btn z3-btn-primary" disabled={saveOverride.isPending} onClick={() => saveOverride.mutate(editing)} data-testid="button-save-override"><Save size={15} /> Salvar adaptação desta aula</button>
                 <button className="z3-btn z3-btn-ghost" onClick={() => setEditing(null)}>Cancelar</button>

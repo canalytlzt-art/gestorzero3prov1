@@ -9,6 +9,8 @@ import {
   TV_LAYOUT_LABELS,
   allowedActions,
   categoryLabel,
+  classProgress,
+  transitionWarning,
   displaySeconds,
   formatClock,
   position,
@@ -17,6 +19,8 @@ import {
 import { timerKeys, useTimer, useTimerMe } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { TvStage } from '../components/tv-stage';
+import { CategoryTag, LiveBadge, ProgressTrack } from '../components/ds';
+import { BrandLogo } from '@/components/brand-logo';
 import { ConfirmButton, ConnectionPill, EmptyState, ErrorNote, PHASE_META, PhaseBadge, StatusChip } from '../components/ui';
 import { timerSummary } from '../components/block-view';
 
@@ -42,6 +46,9 @@ export function CommandCenterPage() {
   const isMine = !!session && (session.controllerUserId === '' || session.controllerName === me.data?.name || me.data?.role === 'admin' || me.data?.role === 'head_coach');
   const currentBlock = pos?.segment ? session?.content.blocks[pos.segment.blockIndex] ?? null : null;
   const nextSegment = pos && session ? session.timeline[pos.segmentIndex + 1] ?? null : null;
+  const warning = session && pos ? transitionWarning(session.timeline, pos) : null;
+  const nextBlockIndex = pos?.segment ? pos.segment.blockIndex + 1 : 0;
+  const nextBlock = session ? session.content.blocks[warning?.nextBlockIndex ?? nextBlockIndex] ?? null : null;
 
   useEffect(() => {
     setMessage(session?.message ?? '');
@@ -115,22 +122,50 @@ export function CommandCenterPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="z3-surface overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--z3-border)] px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate font-bold">{session.title}</p>
-                <p className="truncate text-xs text-[var(--z3-text-3)]">{session.coachName ? `Coach ${session.coachName}` : 'Sessão rápida'} · controle: {session.controllerName ?? '—'}</p>
-              </div>
-              {pos ? <PhaseBadge phase={pos.phase} /> : null}
+          <div className="z3-dark-surface overflow-hidden" data-testid="command-header">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+              <BrandLogo tone="dark" height={18} />
+              {pos ? <LiveBadge phase={pos.phase} dark /> : null}
+            </div>
+            <div className="px-4 pt-3">
+              <p className="truncate text-base font-bold">{session.title}</p>
+              <p className="truncate text-xs text-white/60">{session.coachName ? `Coach ${session.coachName}` : 'Cronômetro rápido'} · controle: {session.controllerName ?? '—'} · {presence?.displays ? 'TV conectada' : 'TV desconectada'}</p>
             </div>
             {pos ? (
-              <div className="px-4 py-5 text-center" style={{ background: `color-mix(in srgb, ${PHASE_META[pos.phase].color} 12%, transparent)` }}>
-                <p className="text-sm font-semibold text-[var(--z3-text-2)]">{currentBlock ? `${categoryLabel(currentBlock)} · ` : ''}{pos.segment?.label}{pos.segment?.round ? ` · ${pos.segment.round}/${pos.segment.totalRounds}` : ''}</p>
-                <p className="z3-digits mt-1 text-[clamp(4.5rem,24vw,8.5rem)] font-extrabold" data-testid="command-clock" aria-live="off">{formatClock(displaySeconds(pos) * 1000)}</p>
-                <p className="text-xs text-[var(--z3-text-3)]">Tempo esportivo {formatClock(pos.sportElapsedMs)}{nextSegment ? ` · a seguir: ${nextSegment.label}` : ''}</p>
+              <div className="px-4 pb-4 pt-3 text-center">
+                <div className="flex items-center justify-center gap-2">
+                  {currentBlock ? <CategoryTag block={currentBlock} active dark /> : null}
+                  <span className="text-sm font-semibold text-white/80">{pos.segment?.kind === 'prep' ? 'Preparação' : pos.segment?.label}{pos.segment?.round ? ` · ${pos.segment.round}/${pos.segment.totalRounds}` : ''}</span>
+                </div>
+                <p className="z3-digits mt-1 text-[clamp(4.8rem,26vw,9rem)] font-bold leading-[0.9]" style={{ color: pos.phase === 'paused' ? 'rgba(255,255,255,.55)' : '#fff' }} data-testid="command-clock" aria-live="off">{formatClock(displaySeconds(pos) * 1000)}</p>
+                <p className="text-xs text-white/60">Tempo esportivo {formatClock(pos.sportElapsedMs)}</p>
+                <div className="mt-3 space-y-2 text-left">
+                  <ProgressTrack value={pos.segmentProgress ?? 0} label="Etapa" dark />
+                  <ProgressTrack value={session ? classProgress(session.content, session.timeline, pos) : 0} label="Progresso da aula" dark tone="purple" />
+                </div>
+                <p className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-white/5 px-3 py-2 text-left text-xs text-white/70">
+                  <span>Próxima categoria</span>
+                  {nextBlock ? <span className="flex min-w-0 items-center gap-2"><CategoryTag block={nextBlock} dark /><b className="truncate text-white">{nextBlock.name || categoryLabel(nextBlock)}</b></span> : <b className="text-white">Fim da aula</b>}
+                </p>
               </div>
             ) : null}
           </div>
+
+          {warning?.show && pos ? (
+            <div className="rounded-2xl border-2 border-[var(--z3-select)] bg-[var(--z3-select-soft)] p-3" role="alert" data-testid="transition-warning">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--z3-select-ink)]">Mudança de etapa</p>
+              <p className="mt-1 flex items-baseline justify-between gap-2">
+                <span className="truncate text-base font-bold">{nextBlock ? (nextBlock.name || categoryLabel(nextBlock)) : 'Próxima etapa'}</span>
+                {pos.phase === 'transition' ? <span className="shrink-0 rounded-md bg-[var(--z3-select)] px-2 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-white">Aguardando você</span> : <span className="z3-digits text-3xl font-bold tabular-nums">{formatClock(Math.ceil((warning.remainingMs ?? 0) / 1000) * 1000)}</span>}
+              </p>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <button className="z3-btn z3-btn-primary !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock', action: 'next', expectSegment: pos.segmentIndex }, { label: 'Confirmar transição' })} data-testid="button-confirm-transition">Confirmar</button>
+                <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock.adjust', deltaMs: 60_000 }, { label: 'Adiar +1 min' })} data-testid="button-postpone">Adiar +1 min</button>
+                <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" disabled={pos.phase === 'transition'} onClick={() => void send({ type: 'clock', action: 'hold' }, { label: 'Segurar etapa' })} data-testid="button-hold">Segurar</button>
+              </div>
+              <p className="mt-2 text-[11px] text-[var(--z3-text-3)]">{pos.segment?.transition === 'auto' && pos.phase !== 'transition' ? 'Transição automática: sem intervenção, a próxima etapa começa ao fim da contagem.' : 'A próxima etapa só começa quando você confirmar.'}</p>
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2">
             {actions.includes('start') ? <button className={`${BIG} z3-btn-primary col-span-2`} onClick={() => void send({ type: 'clock', action: 'start' }, { label: 'Iniciar' })} data-testid="button-start"><Play size={22} /> Iniciar</button> : null}

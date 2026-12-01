@@ -26,6 +26,10 @@ export interface Segment {
   capMs: number | null;
   /** Último segmento do bloco. */
   blockEnd: boolean;
+  /** Regra de transição do bloco ao terminar. */
+  transition: Block["transition"];
+  /** Aviso antecipado da troca de etapa (ms antes do fim do bloco). */
+  warnBeforeMs: number;
   alerts: Block["alerts"];
 }
 
@@ -36,7 +40,7 @@ export class TimelineError extends Error {
   }
 }
 
-type Draft = Omit<Segment, "index" | "blockIndex" | "blockId" | "format" | "holdAtEnd" | "blockEnd" | "alerts">;
+type Draft = Omit<Segment, "index" | "blockIndex" | "blockId" | "format" | "holdAtEnd" | "blockEnd" | "alerts" | "transition" | "warnBeforeMs">;
 
 const sec = (value: number) => value * 1000;
 
@@ -171,9 +175,11 @@ export function compileTimeline(content: ProgramContent): Segment[] {
         blockId: block.id,
         format: block.timer.format,
         blockEnd,
-        // Transição manual: segura no fim do bloco até o coach avançar.
-        holdAtEnd: blockEnd && block.transition === "manual" && draft.durationMs !== null,
+        // Transição manual/confirmar: segura no fim do bloco até o coach avançar.
+        holdAtEnd: blockEnd && block.transition !== "auto" && draft.durationMs !== null,
         alerts: block.alerts,
+        transition: block.transition,
+        warnBeforeMs: block.warnBeforeSec * 1000,
       });
       if (segments.length > LIMITS.maxSegments) {
         throw new TimelineError(`A programação excede ${LIMITS.maxSegments} etapas de cronômetro.`);

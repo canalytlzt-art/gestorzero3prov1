@@ -109,6 +109,8 @@ export interface TimerSettings {
   institutional?: { message: string } | null;
   audio_defaults?: Partial<RoomState['audio']> | null;
   display_defaults?: Partial<RoomState['display']> | null;
+  /** Categorias personalizadas reutilizáveis no planejamento. */
+  categories?: string[] | null;
 }
 
 export interface DisplayToday {

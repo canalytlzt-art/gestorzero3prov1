@@ -4,11 +4,11 @@ Tokens: `artifacts/zero3-pro-vendas/src/styles/zero3-tokens.css` (importado em `
 
 | Token | Valor | Uso |
 |---|---|---|
-| `--z3-cyan` | #09BCD6 | destaque, preenchimento de ação primária (texto grafite) |
-| `--z3-cyan-ink` | #066F80 | texto ciano sobre fundo claro (≈5.9:1) |
+| `--z3-cyan` | **#04BEDF** (oficial, medido na logo) | destaque, preenchimento de ação primária (texto grafite) |
+| `--z3-cyan-ink` | #056F83 | texto ciano sobre fundo claro (≈5.7:1) |
 | `--z3-graphite` | #15171D | texto principal, botões escuros, fundo da TV |
-| `--z3-purple` | #8050E5 | complementar: descanso, RX/Scaled, gráficos |
-| `--z3-bg`/`--z3-surface` | #F4F6F9 / #FFFFFF | superfícies frias |
+| `--z3-purple` | **#8455EA** (oficial) | seleção: navegação ativa, abas, foco, chips, filtros, toggles, Skill/Técnica, descanso |
+| `--z3-bg`/`--z3-surface` | #F3F5F8 / #FFFFFF | superfícies frias; cabeçalhos e TV em grafite sólido |
 | Fases | prep amarelo, trabalho ciano, descanso roxo, pausa laranja, fim verde | sempre com rótulo |
 
 Tipografia: Manrope (títulos), DM Sans (texto), Barlow Condensed (dígitos do cronômetro, `tabular-nums`).
@@ -19,5 +19,7 @@ Temas: claro, `data-z3-theme="dark"`, `data-z3-theme="contrast"`. `prefers-reduc
 - Script determinístico `scripts/design/recolor-legacy-palette.mjs` reescreveu **somente literais de cor** (1.983 + 140 ocorrências em 14 arquivos): roxos → ciano/teal (escurecidos para manter contraste com texto branco), lima → roxo complementar, neutros quentes → grafite frio, brancos bege → branco frio. Vermelhos de erro intactos. Nenhuma lógica alterada; `src/lib` não tinha cores.
 - Pendências: migrar os literais legados para `var(--z3-*)` aos poucos; validação visual dos módulos legados com login real (a prévia não renderiza telas que exigem Clerk/API).
 
-## Logo
-Arquivo original `public/logo.svg` mantido sem alterações (cores antigas embutidas). O repositório `zero3-pro-store` (pasta `public/brand`) não estava acessível sem autenticação. **Pendente: arquivo oficial da nova logo.** Usos marcados com `data-logo-status="provisoria"`.
+## Logo oficial (V1.2)
+- `public/brand/zero3pro-logo-azul-roxo.png` (fundos claros) e `public/brand/zero3pro-logo-branco-azul.png` (fundos escuros), recortados dos PNGs oficiais (Adobe Illustrator, 2026-11-25) por `scripts/design/crop-logo.mjs` — só remove margem transparente, sem reamostrar/recolorir.
+- Uso exclusivo via `BrandLogo` (`src/components/brand-logo.tsx`): Gestor (cabeçalho grafite, landing, login, PDFs), TV (cabeçalho, espera, finalização, pareamento), Central de Comando e demonstração.
+- `public/logo.svg` (identidade antiga) não é mais usado. O EPS oficial não foi convertido (sem Ghostscript/Inkscape locais).

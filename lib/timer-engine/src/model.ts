@@ -185,8 +185,15 @@ export const blockSchema = z.object({
   timer: timerConfigSchema,
   /** null = usa a preparação padrão do programa. */
   prepSec: z.number().int().min(0).max(LIMITS.maxPrepSec).nullable().default(null),
-  /** Ao terminar o bloco: segue sozinho (auto) ou aguarda o coach (manual). */
-  transition: z.enum(["auto", "manual"]).default("manual"),
+  /**
+   * Ao terminar o bloco: segue sozinho (auto), aguarda o coach em silêncio (manual)
+   * ou aguarda o coach mostrando contagem de aviso para confirmar/adiar (confirm).
+   */
+  transition: z.enum(["auto", "manual", "confirm"]).default("manual"),
+  /** Duração planejada da etapa (s) — usada no planejamento quando o formato não define o tempo. */
+  plannedSec: z.number().int().min(0).max(LIMITS.maxDurationSec).nullable().default(null),
+  /** Aviso antecipado da mudança de etapa (s antes do fim). */
+  warnBeforeSec: z.number().int().min(0).max(120).default(10),
   alerts: alertsSchema.default({}),
 });
 export type Block = z.infer<typeof blockSchema>;
@@ -198,6 +205,8 @@ export const programContentSchema = z.object({
   /** Se true, a preparação conta no tempo esportivo (padrão: não conta). */
   prepCountsAsSport: z.boolean().default(false),
   publicNotes: z.string().max(LIMITS.maxText).default(""),
+  /** Duração total da aula (min) — padrão 60, editável. */
+  classDurationMin: z.number().int().min(5).max(240).default(60),
 });
 export type ProgramContent = z.infer<typeof programContentSchema>;
 export type ProgramContentInput = z.input<typeof programContentSchema>;

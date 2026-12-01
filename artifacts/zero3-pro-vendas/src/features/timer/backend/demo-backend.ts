@@ -13,6 +13,7 @@ import {
   isProgramVisible,
   permissionsFor,
   pickRelevantClass,
+  programContentSchema,
   publicProgramContent,
   publicRoomView,
   settleRoom,
@@ -104,7 +105,14 @@ export function createDemoTimerBackend(): TimerBackend {
     const raw = safeGet(STORE_KEY);
     if (raw) {
       try {
-        return JSON.parse(raw) as DemoDb;
+        const db = JSON.parse(raw) as DemoDb;
+        // Normaliza conteúdos antigos com os padrões atuais do schema (ex.: duração da aula).
+        return {
+          ...db,
+          programs: db.programs.map((p) => ({ ...p, content: programContentSchema.parse(p.content) })),
+          classes: db.classes.map((c) => ({ ...c, override: c.override ? programContentSchema.parse(c.override) : null })),
+          templates: db.templates.map((t) => ({ ...t, content: programContentSchema.parse(t.content) })),
+        };
       } catch {
         // recria
       }
@@ -381,7 +389,7 @@ export function createDemoTimerBackend(): TimerBackend {
     },
     getSettings: async () => delay(load().settings),
     putSetting: async (key, value) => {
-      require('settings.manage');
+      require(key === 'categories' ? 'program.edit' : 'settings.manage');
       const db = load();
       save({ ...db, settings: { ...db.settings, [key]: value } });
     },

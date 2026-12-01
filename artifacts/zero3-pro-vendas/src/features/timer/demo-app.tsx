@@ -4,6 +4,7 @@ import { TimerProvider } from './context';
 import type { TimerBackend } from './backend/types';
 import { TvPage } from './pages/tv-page';
 import { TimerRoutes } from './timer-module';
+import { BrandLogo } from '@/components/brand-logo';
 
 /** Casca da prévia local (somente demonstração; nunca entra no build de produção). */
 
@@ -26,16 +27,16 @@ export function DemoTimerApp({ backend, roleSwitcher }: { backend: TimerBackend;
         <div className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-3 bg-amber-400 px-4 py-2 text-center text-xs font-bold text-black" role="note" data-testid="demo-banner">
           MODO DEMONSTRAÇÃO LOCAL · dados fictícios, sem login e sem servidor (sincroniza abas deste navegador) {roleSwitcher}
         </div>
-        <header className="border-b border-[var(--z3-border)] bg-[var(--z3-surface)]">
+        <header className="border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
           <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-10">
             <div className="flex items-center gap-6">
-              <img src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/logo.svg`} alt="Zero3 PRO" className="h-10 w-[138px] rounded-[11px]" title="Logo atual do repositório (provisória até o arquivo oficial novo)" data-logo-status="provisoria" />
+              <BrandLogo tone="dark" height={24} />
               <nav className="hidden items-center gap-1 lg:flex" aria-label="Navegação principal (demonstração)">
-                {['Lançamentos', 'Check-in', 'Scoreboard', 'Gráficos'].map((label) => <span key={label} className="rounded-full px-4 py-2 text-[13px] font-semibold text-[var(--z3-text-3)]" title="Módulo exige login (não disponível na demonstração)">{label}</span>)}
-                <span className="rounded-full bg-[var(--z3-cyan-soft)] px-4 py-2 text-[13px] font-semibold text-[var(--z3-cyan-ink)]">Timer</span>
+                {['Lançamentos', 'Check-in', 'Scoreboard', 'Gráficos'].map((label) => <span key={label} className="rounded-full px-4 py-2 text-[13px] font-semibold text-white/45" title="Módulo exige login (não disponível na demonstração)">{label}</span>)}
+                <span className="z3-nav-dark rounded-full px-4 py-2 text-[13px] font-semibold" aria-current="page">Timer</span>
               </nav>
             </div>
-            <span className="z3-chip">Prévia local</span>
+            <span className="z3-chip !border-white/20 !bg-white/10 !text-white">Prévia local</span>
           </div>
         </header>
         <main className="mx-auto max-w-[1440px] px-4 pb-12 pt-6 sm:px-7 lg:px-10">

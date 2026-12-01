@@ -198,68 +198,80 @@ function BlockEditorCard({ block, index, total, expanded, onToggle, onChange, on
           <ConfirmButton className="z3-btn z3-btn-ghost !min-h-9 !px-2.5" confirmLabel="Remover" onConfirm={onRemove}><Trash2 size={15} /></ConfirmButton>
         </div>
       </div>
-      {expanded ? (
-        <div className="space-y-4 border-t border-[var(--z3-border)] p-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Categoria">
-              <select className="z3-input" value={block.category} onChange={(e) => onChange({ ...block, category: e.target.value as BlockCategory })} data-testid="select-category">
-                {BLOCK_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-              </select>
-            </Field>
-            {block.category === 'personalizada' ? (
-              <Field label="Nome da categoria"><input className="z3-input" value={block.customCategory} maxLength={40} onChange={(e) => onChange({ ...block, customCategory: e.target.value })} /></Field>
-            ) : null}
-            <Field label="Nome do bloco"><input className="z3-input" value={block.name} maxLength={80} onChange={(e) => onChange({ ...block, name: e.target.value })} data-testid="input-block-name" /></Field>
-          </div>
-          {lockTiming ? (
-            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Este bloco já começou: o tempo não pode ser reconfigurado. Use os botões de +/− tempo na Central de Comando.</p>
-          ) : (
-            <TimerConfigEditor timer={block.timer} onChange={(timer) => onChange({ ...block, timer })} />
-          )}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Preparação (s)" hint="Vazio = padrão da aula (10 s)">
-              <input type="number" min={0} max={120} className="z3-input" value={block.prepSec ?? ''} placeholder="padrão" onChange={(e) => onChange({ ...block, prepSec: e.target.value === '' ? null : Math.min(120, Math.max(0, Number(e.target.value))) })} />
-            </Field>
-            <Field label="Ao terminar o bloco">
-              <select className="z3-input" value={block.transition} onChange={(e) => onChange({ ...block, transition: e.target.value as Block['transition'] })}>
-                <option value="manual">Aguardar o coach (manual)</option>
-                <option value="auto">Seguir automaticamente</option>
-              </select>
-            </Field>
-            <fieldset className="flex flex-wrap gap-3 text-xs font-semibold text-[var(--z3-text-2)]">
-              <legend className="mb-1 text-sm">Alertas</legend>
-              {(['countdown', 'halfway', 'lastMinute', 'last10'] as const).map((key) => (
-                <label key={key} className="flex items-center gap-1">
-                  <input type="checkbox" checked={block.alerts[key]} onChange={(e) => onChange({ ...block, alerts: { ...block.alerts, [key]: e.target.checked } })} />
-                  {{ countdown: '3-2-1', halfway: 'Metade', lastMinute: 'Último minuto', last10: 'Últimos 10 s' }[key]}
-                </label>
-              ))}
-            </fieldset>
-          </div>
-          <Field label="Descrição pública (TV)" hint="Texto livre: aparece na TV exatamente como escrito.">
-            <textarea className="z3-input min-h-[96px]" value={block.description} maxLength={4000} onChange={(e) => onChange({ ...block, description: e.target.value })} data-testid="input-block-description" />
-          </Field>
-          <div>
-            <p className="mb-2 text-sm font-semibold text-[var(--z3-text-2)]">Movimentos estruturados</p>
-            <MovementsEditor block={block} onChange={onChange} listId={listId} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {(['rx', 'scaled', 'beginner'] as const).map((v) => (
-              <Field key={v} label={{ rx: 'Versão RX', scaled: 'Versão Scaled', beginner: 'Versão iniciante' }[v]}>
-                <textarea className="z3-input min-h-[64px]" value={block.variants[v]} onChange={(e) => onChange({ ...block, variants: { ...block.variants, [v]: e.target.value } })} />
-              </Field>
-            ))}
-          </div>
-          <Field label="Notas privadas dos professores" hint="Nunca aparecem na TV.">
-            <textarea className="z3-input min-h-[64px] border-dashed" value={block.coachNotes} onChange={(e) => onChange({ ...block, coachNotes: e.target.value })} data-testid="input-coach-notes" />
-          </Field>
-        </div>
-      ) : null}
+      {expanded ? <BlockDetails block={block} onChange={onChange} listId={listId} lockTiming={lockTiming} /> : null}
     </div>
   );
 }
 
-function WodImport({ onApply }: { onApply: (blocks: Block[]) => void }) {
+/** Detalhes completos de uma etapa (reutilizado pelo planejador da aula). */
+export function BlockDetails({ block, onChange, listId, lockTiming, customCategories = [] }: { block: Block; onChange: (b: Block) => void; listId: string; lockTiming?: boolean; customCategories?: string[] }) {
+  return (
+      <div className="space-y-4 border-t border-[var(--z3-border)] p-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Categoria">
+            <select className="z3-input" value={block.category} onChange={(e) => onChange({ ...block, category: e.target.value as BlockCategory })} data-testid="select-category">
+              {BLOCK_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
+            </select>
+          </Field>
+          {block.category === 'personalizada' ? (
+            <Field label="Nome da categoria" hint="Categorias salvas aparecem como sugestão.">
+              <input className="z3-input" list={`${listId}-cats`} value={block.customCategory} maxLength={40} onChange={(e) => onChange({ ...block, customCategory: e.target.value })} data-testid="input-custom-category" />
+              <datalist id={`${listId}-cats`}>{customCategories.map((c) => <option key={c} value={c} />)}</datalist>
+            </Field>
+          ) : null}
+          <Field label="Nome do bloco"><input className="z3-input" value={block.name} maxLength={80} onChange={(e) => onChange({ ...block, name: e.target.value })} data-testid="input-block-name" /></Field>
+        </div>
+        {lockTiming ? (
+          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Este bloco já começou: o tempo não pode ser reconfigurado. Use os botões de +/− tempo na Central de Comando.</p>
+        ) : (
+          <TimerConfigEditor timer={block.timer} onChange={(timer) => onChange({ ...block, timer })} />
+        )}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Preparação (s)" hint="Vazio = padrão da aula (10 s)">
+            <input type="number" min={0} max={120} className="z3-input" value={block.prepSec ?? ''} placeholder="padrão" onChange={(e) => onChange({ ...block, prepSec: e.target.value === '' ? null : Math.min(120, Math.max(0, Number(e.target.value))) })} />
+          </Field>
+          <Field label="Ao terminar o bloco">
+            <select className="z3-input" value={block.transition} onChange={(e) => onChange({ ...block, transition: e.target.value as Block['transition'] })}>
+              <option value="confirm">Avisar e aguardar confirmação</option>
+              <option value="manual">Aguardar o coach (sem aviso)</option>
+              <option value="auto">Seguir automaticamente</option>
+            </select>
+          </Field>
+          <Field label="Aviso antecipado (s)" hint="Contagem antes da troca de etapa (0 = sem aviso).">
+            <input type="number" min={0} max={120} className="z3-input" value={block.warnBeforeSec} onChange={(e) => onChange({ ...block, warnBeforeSec: Math.min(120, Math.max(0, Number(e.target.value) || 0)) })} data-testid="input-warn-before" />
+          </Field>
+          <fieldset className="flex flex-wrap gap-3 text-xs font-semibold text-[var(--z3-text-2)]">
+            <legend className="mb-1 text-sm">Alertas</legend>
+            {(['countdown', 'halfway', 'lastMinute', 'last10'] as const).map((key) => (
+              <label key={key} className="flex items-center gap-1">
+                <input type="checkbox" checked={block.alerts[key]} onChange={(e) => onChange({ ...block, alerts: { ...block.alerts, [key]: e.target.checked } })} />
+                {{ countdown: '3-2-1', halfway: 'Metade', lastMinute: 'Último minuto', last10: 'Últimos 10 s' }[key]}
+              </label>
+            ))}
+          </fieldset>
+        </div>
+        <Field label="Descrição pública (TV)" hint="Texto livre: aparece na TV exatamente como escrito.">
+          <textarea className="z3-input min-h-[96px]" value={block.description} maxLength={4000} onChange={(e) => onChange({ ...block, description: e.target.value })} data-testid="input-block-description" />
+        </Field>
+        <div>
+          <p className="mb-2 text-sm font-semibold text-[var(--z3-text-2)]">Movimentos estruturados</p>
+          <MovementsEditor block={block} onChange={onChange} listId={listId} />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(['rx', 'scaled', 'beginner'] as const).map((v) => (
+            <Field key={v} label={{ rx: 'Versão RX', scaled: 'Versão Scaled', beginner: 'Versão iniciante' }[v]}>
+              <textarea className="z3-input min-h-[64px]" value={block.variants[v]} onChange={(e) => onChange({ ...block, variants: { ...block.variants, [v]: e.target.value } })} />
+            </Field>
+          ))}
+        </div>
+        <Field label="Notas privadas dos professores" hint="Nunca aparecem na TV.">
+          <textarea className="z3-input min-h-[64px] border-dashed" value={block.coachNotes} onChange={(e) => onChange({ ...block, coachNotes: e.target.value })} data-testid="input-coach-notes" />
+        </Field>
+      </div>
+  );
+}
+
+export function WodImport({ onApply }: { onApply: (blocks: Block[]) => void }) {
   const [text, setText] = useState('');
   const [result, setResult] = useState<ReturnType<typeof parseWodText> | null>(null);
   return (

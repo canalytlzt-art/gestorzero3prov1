@@ -82,7 +82,7 @@
   --elevate-1: rgba(0, 0, 0, 0.03);
   --elevate-2: rgba(0, 0, 0, 0.08);
 
-  --background: 220 25% 97%;
+  --background: 216 27% 96%;
 
   --foreground: 222 10% 17%;
 
@@ -100,7 +100,7 @@
 
   --sidebar-border: 222 10% 88%;
 
-  --sidebar-primary: 188 74% 28%;
+  --sidebar-primary: 190 93% 27%;
 
   --sidebar-primary-foreground: 222 0% 100%;
 
@@ -116,11 +116,11 @@
 
   --popover-border: 222 10% 88%;
 
-  --primary: 188 74% 28%;
+  --primary: 190 93% 27%;
 
   --primary-foreground: 222 0% 100%;
 
-  --secondary: 259 73% 85%;
+  --secondary: 259 78% 95%;
 
   --secondary-foreground: 222 10% 17%;
 
@@ -128,7 +128,7 @@
 
   --muted-foreground: 222 10% 47%;
 
-  --accent: 259 73% 85%;
+  --accent: 259 78% 95%;
 
   --accent-foreground: 222 10% 17%;
 
@@ -137,9 +137,9 @@
   --destructive-foreground: 222 0% 100%;
 
   --input: 222 10% 88%;
-  --ring: 188 74% 28%;
-  --chart-1: 188 74% 28%;
-  --chart-2: 259 73% 58%;
+  --ring: 259 78% 63%;
+  --chart-1: 190 96% 45%;
+  --chart-2: 259 78% 63%;
   --chart-3: 29 73% 62%;
   --chart-4: 192 39% 54%;
   --chart-5: 337 43% 66%;
@@ -287,9 +287,9 @@
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
   --input: 222 10% 27%;
-  --ring: 188 92% 36%;
-  --chart-1: 188 92% 36%;
-  --chart-2: 259 73% 62%;
+  --ring: 259 85% 75%;
+  --chart-1: 190 96% 45%;
+  --chart-2: 259 85% 75%;
   --chart-3: 29 73% 68%;
   --chart-4: 192 43% 67%;
   --chart-5: 337 48% 72%;

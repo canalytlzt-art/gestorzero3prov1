@@ -32,9 +32,11 @@ export interface ClockState {
   adjustmentsMs: Record<number, number>;
   /** Tempo realmente decorrido em cada segmento já concluído. */
   completedMs: Record<number, number>;
+  /** Etapas que o coach mandou segurar no fim ("adiar transição"). Opcional p/ estados antigos. */
+  holds?: Record<number, boolean>;
 }
 
-export const CLOCK_ACTIONS = ["start", "pause", "resume", "next", "prev", "finish", "cancel", "reset"] as const;
+export const CLOCK_ACTIONS = ["start", "pause", "resume", "next", "prev", "finish", "cancel", "reset", "hold"] as const;
 export type ClockAction = (typeof CLOCK_ACTIONS)[number];
 
 export type ClockCommand =
@@ -86,6 +88,7 @@ export function initialClock(): ClockState {
     endedAt: null,
     adjustmentsMs: {},
     completedMs: {},
+    holds: {},
   };
 }
 
@@ -130,9 +133,10 @@ function walk(segments: Segment[], clock: ClockState, t: number): Walk {
     const duration = effectiveDurationMs(segments, clock, index);
     if (duration === null || elapsed < duration) break;
     const segment = segments[index];
-    if (segment.holdAtEnd || index === segments.length - 1) {
+    const held = segment.holdAtEnd || !!clock.holds?.[index];
+    if (held || index === segments.length - 1) {
       elapsed = duration;
-      awaitingNext = segment.holdAtEnd && index < segments.length - 1;
+      awaitingNext = held && index < segments.length - 1;
       complete = index === segments.length - 1;
       break;
     }
@@ -254,7 +258,9 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
       for (const [key, value] of Object.entries(clock.completedMs)) {
         if (Number(key) < target) completedMs[Number(key)] = value;
       }
-      return { ok: true, state: { ...clock, completedMs, segmentIndex: target, segmentStartedAt: t } };
+      const holds: Record<number, boolean> = {};
+      for (const [key, value] of Object.entries(clock.holds ?? {})) if (Number(key) < target) holds[Number(key)] = value;
+      return { ok: true, state: { ...clock, completedMs, holds, segmentIndex: target, segmentStartedAt: t } };
     }
     case "finish": {
       if (!live) return fail(clock, "invalid_transition", "A sessão não está em andamento.");
@@ -272,6 +278,12 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
     }
     case "reset": {
       return { ok: true, state: initialClock() };
+    }
+    case "hold": {
+      // Adiar transição: a etapa atual não avança sozinha; aguarda "avançar".
+      if (!live) return fail(clock, "invalid_transition", "Não há etapa em andamento para segurar.");
+      if (segments[clock.segmentIndex]?.durationMs === null) return fail(clock, "no_duration", "Esta etapa já aguarda o coach.");
+      return { ok: true, state: { ...clock, holds: { ...(clock.holds ?? {}), [clock.segmentIndex]: true } } };
     }
     case "adjust": {
       if (!live) return fail(clock, "invalid_transition", "Só é possível ajustar o tempo durante a sessão.");
@@ -306,9 +318,9 @@ export function allowedActions(clock: ClockState): Array<ClockAction | "adjust">
     case "waiting":
       return ["start", "cancel", "reset"];
     case "running":
-      return ["pause", "next", "prev", "finish", "cancel", "reset", "adjust"];
+      return ["pause", "next", "prev", "finish", "cancel", "reset", "adjust", "hold"];
     case "paused":
-      return ["resume", "next", "prev", "finish", "cancel", "reset", "adjust"];
+      return ["resume", "next", "prev", "finish", "cancel", "reset", "adjust", "hold"];
     case "finished":
     case "cancelled":
       return ["reset"];
@@ -325,7 +337,7 @@ export function projectedStarts(segments: Segment[], clock: ClockState, now: num
   for (let i = normalized.segmentIndex; i < segments.length; i += 1) {
     starts.set(i, at);
     const duration = effectiveDurationMs(segments, normalized, i);
-    if (duration === null || segments[i].holdAtEnd) break;
+    if (duration === null || segments[i].holdAtEnd || normalized.holds?.[i]) break;
     at += duration;
   }
   return starts;

@@ -493,7 +493,7 @@ export async function deleteTemplate(env: WorkerEnv, id: string): Promise<boolea
   return (result.meta?.changes ?? 0) > 0;
 }
 
-export const SETTINGS_KEYS = ["announcements", "audio_defaults", "display_defaults", "institutional"] as const;
+export const SETTINGS_KEYS = ["announcements", "audio_defaults", "display_defaults", "institutional", "categories"] as const;
 export type SettingsKey = (typeof SETTINGS_KEYS)[number];
 
 export async function getSettings(env: WorkerEnv): Promise<Partial<Record<SettingsKey, unknown>>> {

@@ -5,6 +5,11 @@ Legenda: **A** automatizado (arquivo) · **V** verificado na prévia local · **
 ## Linha de base (antes do Timer, 2026-11-30, Windows)
 - typecheck: OK · node:test: 142 testes, 137 ok, 1 pulado, **4 falhas pré-existentes** (exportações XLSX chamam `python3`, que no Windows aponta para o atalho da Microsoft Store) · test:workers: 11/11 · build: OK.
 
+## Resultado V1.2 (2026-12-01)
+- typecheck OK · node:test 189 testes, 184 ok, 1 pulado, 4 falhas pré-existentes (python3) · test:workers 19/19 · build OK sem demonstração.
+- Novos testes do motor: horários previstos/excedente, edição de duração por formato, inserir no início/entre/final, reordenar, transição `confirm`, `hold` (adiar), progresso da aula.
+- Prévia verificada: logos oficiais (Gestor, TV, Central), seleção em roxo, editar duração mm:ss, inserir etapas, arrastar e soltar, aviso de transição no celular e na TV, telas de espera/preparação/WOD.
+
 ## Resultado após o Timer
 - typecheck: OK · node:test: 184 testes, 179 ok, 1 pulado, 4 falhas (as mesmas pré-existentes) · test:workers: 19/19 (inclui limite de pareamento: 429 após 5 códigos pendentes por origem) · build: OK (sem código de demonstração) · `wrangler deploy --dry-run --config wrangler.test.jsonc`: OK (bindings DB, TIMER_ROOM, ASSETS).
 

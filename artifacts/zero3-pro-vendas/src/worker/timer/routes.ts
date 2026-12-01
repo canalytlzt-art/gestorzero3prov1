@@ -464,7 +464,8 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   // ---- configurações
   if (path === "/timer/settings" && method === "GET") return json(await getSettings(env));
   if (seg[1] === "settings" && seg[2] && method === "PUT") {
-    const denied = deny("settings.manage");
+    // Categorias personalizadas fazem parte da programação (Head Coach); o resto é administrativo.
+    const denied = deny(seg[2] === "categories" ? "program.edit" : "settings.manage");
     if (denied) return denied;
     if (!SETTINGS_KEYS.includes(seg[2] as SettingsKey)) return apiError(404, "Configuração desconhecida.", "setting_not_found");
     const value = await readJson(request);

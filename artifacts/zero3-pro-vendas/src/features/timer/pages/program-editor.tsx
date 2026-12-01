@@ -4,7 +4,8 @@ import { Link } from 'wouter';
 import { Archive, BookmarkPlus, Eye, EyeOff, Link2, Monitor, Save, Send } from 'lucide-react';
 import { type ProgramContent, publicProgramContent } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer } from '../context';
-import { ProgramContentEditor } from '../components/block-editor';
+import { ClassPlanner } from '../components/class-planner';
+import { useCustomCategories } from '../live/use-categories';
 import { BlockView } from '../components/block-view';
 import { TvStage } from '../components/tv-stage';
 import { Card, ConfirmButton, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
@@ -26,6 +27,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
   const [publishAt, setPublishAt] = useState('');
   const [preview, setPreview] = useState<'tv' | 'list' | null>(null);
   const program = query.data;
+  const cats = useCustomCategories();
 
   useEffect(() => {
     if (program && !draft) setDraft({ title: program.title, date: program.date, content: program.content });
@@ -78,7 +80,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
           <TvStage roomName="Prévia" room={null} pos={null} nowMs={Date.now()} preview idle={{ title: draft.title, subtitle: `Prévia · ${program.date}`, content: publicProgramContent(draft.content) }} institutional="Prévia — conteúdo público (sem notas privadas)." />
         </div>
       ) : null}
-      <div className="grid gap-4 xl:grid-cols-[1.7fr_1fr]">
+      <div className="grid gap-4 2xl:grid-cols-[2.2fr_1fr]">
         <div className="space-y-4">
           <Card>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -87,7 +89,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
             </div>
           </Card>
           {canEdit ? (
-            <ProgramContentEditor value={draft.content} onChange={(content) => setDraft({ ...draft, content })} />
+            <ClassPlanner value={draft.content} onChange={(content) => setDraft({ ...draft, content })} customCategories={cats.categories} onSaveCategory={cats.save} />
           ) : (
             <div className="space-y-3">{draft.content.blocks.map((b) => <BlockView key={b.id} block={b} privateNotes />)}</div>
           )}

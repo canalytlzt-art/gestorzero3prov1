@@ -1,6 +1,7 @@
 /*
  * Zero3 PRO — Design tokens (identidade 2026).
- * Paleta de referência: Ciano #09BCD6 · Branco #FFFFFF · Grafite #15171D · Roxo complementar #8050E5.
+ * Paleta OFICIAL (medida nos arquivos da logo): Ciano #04BEDF · Roxo #8455EA · Grafite #15171D · Branco #FFFFFF.
+ * Ciano = ações operacionais e cronômetro. Roxo = seleção, foco, navegação ativa, configurações, Skill/Técnica.
  * Regras de contraste:
  *  - Ciano é cor de destaque/preenchimento: texto SOBRE ciano usa grafite (≈ 8.6:1), nunca branco.
  *  - Texto ciano só sobre superfícies escuras (grafite). Em fundo claro, use --z3-cyan-ink.
@@ -8,19 +9,23 @@
  * Temas: claro (padrão), escuro ([data-z3-theme="dark"]) e alto contraste ([data-z3-theme="contrast"]).
  */
 :root {
-  --z3-cyan: #09bcd6;
-  --z3-cyan-strong: #0797ad;
-  --z3-cyan-ink: #066f80; /* ciano legível sobre branco (≈ 5.9:1) */
-  --z3-cyan-soft: #e2f7fa;
-  --z3-purple: #8050e5;
-  --z3-purple-ink: #6a3bd4;
-  --z3-purple-soft: #efe9fd;
+  --z3-cyan: #04bedf;
+  --z3-cyan-hover: #23c9e6;
+  --z3-cyan-strong: #039ab5;
+  --z3-cyan-ink: #056f83; /* ciano legível sobre branco (≈ 5.7:1) */
+  --z3-cyan-soft: #e3f7fb;
+  --z3-purple: #8455ea;
+  --z3-purple-ink: #6a3bd6; /* roxo legível sobre branco (≈ 6.3:1) */
+  --z3-purple-soft: #f1ebfd;
+  --z3-select: var(--z3-purple);
+  --z3-select-ink: var(--z3-purple-ink);
+  --z3-select-soft: var(--z3-purple-soft);
   --z3-graphite: #15171d;
   --z3-graphite-2: #1f222b;
   --z3-graphite-3: #2b2f3a;
   --z3-white: #ffffff;
 
-  --z3-bg: #f4f6f9;
+  --z3-bg: #f3f5f8;
   --z3-surface: #ffffff;
   --z3-surface-2: #f7f9fb;
   --z3-border: #e1e5ec;
@@ -28,7 +33,7 @@
   --z3-text: #15171d;
   --z3-text-2: #4a5160;
   --z3-text-3: #6b7280;
-  --z3-focus: #09bcd6;
+  --z3-focus: #8455ea;
 
   --z3-success: #16a34a;
   --z3-warning: #d97706;
@@ -36,8 +41,8 @@
 
   /* Fases do cronômetro (sempre acompanhadas de rótulo — cor nunca é o único sinal). */
   --z3-phase-prep: #f5b301;
-  --z3-phase-work: #09bcd6;
-  --z3-phase-rest: #8050e5;
+  --z3-phase-work: #04bedf;
+  --z3-phase-rest: #8455ea;
   --z3-phase-transition: #9aa3b2;
   --z3-phase-done: #22c55e;
   --z3-phase-paused: #f97316;
@@ -68,10 +73,11 @@
   --z3-text: #f3f5f8;
   --z3-text-2: #c3c8d2;
   --z3-text-3: #9aa1ae;
-  --z3-cyan-ink: #3fd3e8;
-  --z3-purple-ink: #a688f2;
-  --z3-cyan-soft: rgba(9, 188, 214, 0.14);
-  --z3-purple-soft: rgba(128, 80, 229, 0.18);
+  --z3-cyan-ink: #3fd3ec;
+  --z3-purple-ink: #ab8cf4;
+  --z3-cyan-soft: rgba(4, 190, 223, 0.14);
+  --z3-purple-soft: rgba(132, 85, 234, 0.2);
+  --z3-focus: #ab8cf4;
   --z3-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
@@ -139,7 +145,7 @@
   color: var(--z3-graphite);
 }
 .z3-btn-primary:hover:not(:disabled) {
-  background: #2cc9e0;
+  background: var(--z3-cyan-hover);
 }
 .z3-btn-dark {
   background: var(--z3-graphite);
@@ -183,9 +189,9 @@
   font-size: 14px;
 }
 .z3-input:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--z3-cyan) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--z3-select) 35%, transparent);
   outline-offset: 1px;
-  border-color: var(--z3-cyan-strong);
+  border-color: var(--z3-select);
 }
 .z3-digits {
   font-family: var(--z3-font-digits);
@@ -193,8 +199,91 @@
   letter-spacing: -0.01em;
   line-height: 0.9;
 }
+/* ---- Estados de seleção (roxo) e navegação ---- */
+.z3-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--z3-text-2);
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+.z3-tab:hover {
+  background: var(--z3-surface);
+}
+.z3-tab[aria-current='page'],
+.z3-tab[aria-selected='true'] {
+  background: var(--z3-select-soft);
+  color: var(--z3-select-ink);
+  border-color: color-mix(in srgb, var(--z3-select) 35%, transparent);
+}
+.z3-nav-dark {
+  color: rgba(255, 255, 255, 0.72);
+}
+.z3-nav-dark:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.z3-nav-dark[aria-current='page'] {
+  background: var(--z3-purple);
+  color: #fff;
+}
+.z3-chip[aria-pressed='true'],
+.z3-chip[aria-checked='true'],
+.z3-chip[data-selected='true'] {
+  background: var(--z3-select-soft);
+  color: var(--z3-select-ink);
+  border-color: var(--z3-select);
+}
+.z3-btn-select[aria-pressed='true'],
+.z3-btn-select[aria-checked='true'] {
+  background: var(--z3-select);
+  color: #fff;
+  border-color: var(--z3-select);
+}
+.z3-segmented {
+  display: inline-flex;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--z3-border-strong);
+  padding: 3px;
+  background: var(--z3-surface);
+}
+.z3-segmented > button {
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--z3-text-2);
+}
+.z3-segmented > button[aria-selected='true'],
+.z3-segmented > button[aria-checked='true'] {
+  background: var(--z3-select);
+  color: #fff;
+}
+input[type='checkbox'].z3-toggle,
+.z3-surface input[type='checkbox'],
+.z3-surface input[type='range'] {
+  accent-color: var(--z3-select);
+}
+.z3-row-selected {
+  outline: 2px solid var(--z3-select);
+  outline-offset: -2px;
+  background: var(--z3-select-soft);
+}
+.z3-dark-surface {
+  background: var(--z3-graphite);
+  color: #fff;
+  border-radius: var(--z3-radius-lg);
+}
 @media (prefers-reduced-motion: reduce) {
-  .z3-btn {
+  .z3-btn,
+  .z3-tab {
     transition: none;
   }
 }

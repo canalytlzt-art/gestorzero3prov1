@@ -6,6 +6,7 @@ import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowRight, BarChart3, CalendarDays, Check, CircleHelp, ClipboardList, FileText, LockKeyhole, LogOut, RefreshCw, Sparkles } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { BrandLogo, brandLogoSrc } from '@/components/brand-logo';
 import { Toaster } from '@/components/ui/toaster';
 import { PurpleSelect } from '@/components/ui/purple-select';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -59,7 +60,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${brandLogoSrc('light')}`,
   },
   variables: {
     colorPrimary: '#1A717E',
@@ -102,10 +103,10 @@ const clerkAppearance = {
   },
 };
 
-function Brand() {
+function Brand({ tone = 'light', height = 26 }: { tone?: 'light' | 'dark'; height?: number }) {
   return (
-    <Link href="/" aria-label="Zero3 PRO — início" className="wordmark inline-flex items-center no-underline" data-testid="link-brand-home">
-      <img src={`${basePath}/logo.svg`} alt="Zero3 PRO" width="138" height="40" className="h-10 w-[138px] rounded-[11px]" />
+    <Link href="/" aria-label="Zero3 PRO — início" className="inline-flex items-center no-underline" data-testid="link-brand-home">
+      <BrandLogo tone={tone} height={height} />
     </Link>
   );
 }
@@ -809,22 +810,22 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
 
   return (
     <div className="app-shell">
-      <header className="sticky top-0 z-20 border-b border-[#e6e8eb] bg-[#f4f6f9]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:px-7 lg:px-10">
           <div className="flex items-center gap-8">
-            <Brand />
+            <Brand tone="dark" height={24} />
             <nav className="hidden items-center gap-1 lg:flex" aria-label="Navegação principal">
-              {tabs.map((item) => <button key={item.id} onClick={() => setLocation(item.path)} className={`rounded-full px-4 py-2 text-[13px] font-semibold transition ${tab === item.id ? 'bg-[#e5f3f5] text-[#1c6470]' : 'text-[#71757f] hover:bg-white'}`} aria-current={tab === item.id ? 'page' : undefined} data-testid={item.testId}>{item.label}</button>)}
+              {tabs.map((item) => <button key={item.id} onClick={() => setLocation(item.path)} className={`z3-nav-dark rounded-full px-4 py-2 text-[13px] font-semibold transition`} aria-current={tab === item.id ? 'page' : undefined} data-testid={item.testId}>{item.label}</button>)}
             </nav>
           </div>
           <div className="flex items-center gap-3">
-            <div className="hidden text-right lg:block"><p className="text-xs font-bold text-[#424650]" data-testid="text-user-name">{name}</p><p className="mt-0.5 text-[10px] text-[#8b8f98]">Acesso da equipe</p></div>
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-[#bea9ea] text-xs font-extrabold text-[#341d65]" aria-label={`Perfil de ${name}`}>{initial}</div>
-            <button onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Sair da conta" title="Sair da conta" className="grid h-9 w-9 place-items-center rounded-full text-[#7a7e88] transition hover:bg-white hover:text-[#1a5e69]" data-testid="button-sign-out"><LogOut size={16} /></button>
+            <div className="hidden text-right lg:block"><p className="text-xs font-bold text-white" data-testid="text-user-name">{name}</p><p className="mt-0.5 text-[10px] text-white/60">Acesso da equipe</p></div>
+            <div className="grid h-9 w-9 place-items-center rounded-full bg-[var(--z3-purple)] text-xs font-extrabold text-white" aria-label={`Perfil de ${name}`}>{initial}</div>
+            <button onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Sair da conta" title="Sair da conta" className="grid h-9 w-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white" data-testid="button-sign-out"><LogOut size={16} /></button>
           </div>
         </div>
-        <nav className="flex gap-1 border-t border-[#e8eaed] px-3 py-2 lg:hidden" aria-label="Navegação principal">
-          {tabs.map((item) => <button key={item.id} onClick={() => setLocation(item.path)} className={`flex-1 rounded-xl py-2.5 text-xs font-bold ${tab === item.id ? 'bg-[#e5f3f5] text-[#1c6470]' : 'text-[#71757f]'}`} aria-current={tab === item.id ? 'page' : undefined} data-testid={`${item.testId}-mobile`}>{item.label}</button>)}
+        <nav className="flex gap-1 overflow-x-auto border-t border-white/10 px-3 py-2 lg:hidden" aria-label="Navegação principal">
+          {tabs.map((item) => <button key={item.id} onClick={() => setLocation(item.path)} className={`z3-nav-dark flex-1 whitespace-nowrap rounded-xl px-2 py-2.5 text-xs font-bold`} aria-current={tab === item.id ? 'page' : undefined} data-testid={`${item.testId}-mobile`}>{item.label}</button>)}
         </nav>
       </header>
       <main className="mx-auto max-w-[1440px] px-4 pb-12 pt-8 sm:px-7 md:pt-10 lg:px-10">
@@ -832,7 +833,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
           <div className="mb-7 flex flex-col justify-between gap-4 md:mb-8 md:flex-row md:items-end">
             <div>
               <p className="eyebrow text-[9px] font-bold text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> {activeTab.eyebrow}</p>
-              <h1 className="mt-2 font-[family-name:var(--app-font-serif)] text-[clamp(2.3rem,4vw,3.4rem)] font-extrabold leading-none tracking-[-.075em] text-[#2e3139]">{activeTab.label}<span className="ml-2 text-[#825ad7]">.</span></h1>
+              <h1 className="mt-2 font-[family-name:var(--app-font-serif)] text-[clamp(2.3rem,4vw,3.4rem)] font-extrabold leading-none tracking-[-.075em] text-[#2e3139]">{activeTab.label}<span className="ml-2 text-[var(--z3-cyan)]">.</span></h1>
             </div>
             <div className="flex items-center gap-2 text-xs font-medium text-[#797d87]"><CalendarDays size={15} className="text-[#207380]" /> Acompanhe o ritmo do time</div>
           </div>

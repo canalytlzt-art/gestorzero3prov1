@@ -25,7 +25,7 @@ export function QuickTimerPage() {
   const [busy, setBusy] = useState(false);
   const favorites = useQuery({ queryKey: timerKeys.templates(backend.kind), queryFn: () => backend.listTemplates(), enabled: canLibrary });
   const saveFavorite = useMutation({
-    mutationFn: () => backend.saveTemplate({ name: timerSummary(block), category: 'quick', description: 'Favorito de cronômetro', content: { blocks: [block], defaultPrepSec: prep, prepCountsAsSport: false, publicNotes: '' }, favorite: true, kind: 'quick_timer' }),
+    mutationFn: () => backend.saveTemplate({ name: timerSummary(block), category: 'quick', description: 'Favorito de cronômetro', content: { blocks: [block], defaultPrepSec: prep, prepCountsAsSport: false, publicNotes: '', classDurationMin: 60 }, favorite: true, kind: 'quick_timer' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.templates(backend.kind) }),
   });
   const live = room?.session && (room.session.clock.status === 'running' || room.session.clock.status === 'paused');
