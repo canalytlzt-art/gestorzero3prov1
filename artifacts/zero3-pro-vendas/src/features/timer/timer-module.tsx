@@ -4,6 +4,7 @@ import { Link, Route, Switch, useLocation } from 'wouter';
 import { can, type TimerPermission } from '@workspace/timer-engine';
 import { TimerProvider, timerKeys, useTimer, useTimerMe } from './context';
 import { createHttpTimerBackend } from './backend/http-backend';
+import { createDemoTimerBackend } from './backend/demo-backend';
 import type { TimerBackend } from './backend/types';
 import { OverviewPage } from './pages/overview';
 import { CalendarPage } from './pages/calendar';
@@ -67,7 +68,9 @@ export function TimerRoutes() {
 }
 
 let httpBackend: TimerBackend | null = null;
-const getHttpBackend = () => (httpBackend ??= createHttpTimerBackend());
+// Na prévia local (VITE_ZERO3_DEMO=1) o Timer usa o backend de demonstração do navegador.
+const getHttpBackend = () =>
+  (httpBackend ??= import.meta.env.VITE_ZERO3_DEMO === '1' ? createDemoTimerBackend() : createHttpTimerBackend());
 
 /** Módulo do Timer dentro do Gestor (Workspace). */
 export default function TimerModule() {

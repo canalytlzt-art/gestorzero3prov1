@@ -25,4 +25,6 @@
 ```powershell
 node scripts/dev/timer-demo.mjs
 ```
-Gestor: http://127.0.0.1:5173/demo/timer · TV: http://127.0.0.1:5173/demo/tv (abas do mesmo navegador sincronizam). O banner amarelo indica dados fictícios; o seletor "Perfil simulado" alterna Administrador/Head Coach/Coach.
+- **Gestor completo:** http://127.0.0.1:5173/ — Lançamentos, Check-in, Scoreboard, Gráficos e Timer com o design real.
+  A API local (`artifacts/zero3-pro-vendas/dev/demo-api-plugin.ts`) roda a **lógica real do Worker** sobre SQLite em memória (`node:sqlite`, migrations reais) com dados fictícios recriados a cada início; o Clerk é substituído por um usuário fictício (`dev/clerk-shim.tsx`). Nada disso entra no build de produção.
+- **Timer isolado:** http://127.0.0.1:5173/demo/timer · **TV:** http://127.0.0.1:5173/demo/tv (abas do mesmo navegador sincronizam). O seletor "Perfil simulado" alterna Administrador/Head Coach/Coach.

@@ -27,12 +27,17 @@ if (!basePath) {
   );
 }
 
+// Prévia local (node scripts/dev/timer-demo.mjs): API com a lógica real do Worker sobre SQLite em
+// memória + usuário fictício no lugar do Clerk. Nunca ativa no build de produção.
+const demoPreview = process.env.VITE_ZERO3_DEMO === '1' && process.env.NODE_ENV !== 'production';
+
 export default defineConfig({
   base: basePath,
   plugins: [
     react(),
     tailwindcss({ optimize: false }),
     runtimeErrorOverlay(),
+    ...(demoPreview ? [await import('./dev/demo-api-plugin').then((m) => m.zero3DemoApi())] : []),
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
       ? [
@@ -48,18 +53,23 @@ export default defineConfig({
       : []),
   ],
   resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, 'src'),
-      '@assets': path.resolve(
-        import.meta.dirname,
-        '..',
-        '..',
-        'attached_assets',
-      ),
-    },
+    alias: [
+      ...(demoPreview
+        ? [
+            { find: /^@clerk\/react$/, replacement: path.resolve(import.meta.dirname, 'dev/clerk-shim.tsx') },
+            { find: /^@clerk\/react\/internal$/, replacement: path.resolve(import.meta.dirname, 'dev/clerk-internal-shim.ts') },
+          ]
+        : []),
+      { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+      {
+        find: '@assets',
+        replacement: path.resolve(import.meta.dirname, '..', '..', 'attached_assets'),
+      },
+    ],
     dedupe: ['react', 'react-dom'],
   },
   root: path.resolve(import.meta.dirname),
+  ...(demoPreview ? { optimizeDeps: { exclude: ['@clerk/react'] } } : {}),
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
