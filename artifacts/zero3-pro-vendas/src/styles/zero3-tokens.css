@@ -1,0 +1,200 @@
+/*
+ * Zero3 PRO — Design tokens (identidade 2026).
+ * Paleta de referência: Ciano #09BCD6 · Branco #FFFFFF · Grafite #15171D · Roxo complementar #8050E5.
+ * Regras de contraste:
+ *  - Ciano é cor de destaque/preenchimento: texto SOBRE ciano usa grafite (≈ 8.6:1), nunca branco.
+ *  - Texto ciano só sobre superfícies escuras (grafite). Em fundo claro, use --z3-cyan-ink.
+ *  - Roxo complementar é secundário (gráficos, selos, descanso no Timer) — nunca a cor dominante.
+ * Temas: claro (padrão), escuro ([data-z3-theme="dark"]) e alto contraste ([data-z3-theme="contrast"]).
+ */
+:root {
+  --z3-cyan: #09bcd6;
+  --z3-cyan-strong: #0797ad;
+  --z3-cyan-ink: #066f80; /* ciano legível sobre branco (≈ 5.9:1) */
+  --z3-cyan-soft: #e2f7fa;
+  --z3-purple: #8050e5;
+  --z3-purple-ink: #6a3bd4;
+  --z3-purple-soft: #efe9fd;
+  --z3-graphite: #15171d;
+  --z3-graphite-2: #1f222b;
+  --z3-graphite-3: #2b2f3a;
+  --z3-white: #ffffff;
+
+  --z3-bg: #f4f6f9;
+  --z3-surface: #ffffff;
+  --z3-surface-2: #f7f9fb;
+  --z3-border: #e1e5ec;
+  --z3-border-strong: #c9d0db;
+  --z3-text: #15171d;
+  --z3-text-2: #4a5160;
+  --z3-text-3: #6b7280;
+  --z3-focus: #09bcd6;
+
+  --z3-success: #16a34a;
+  --z3-warning: #d97706;
+  --z3-danger: #dc2626;
+
+  /* Fases do cronômetro (sempre acompanhadas de rótulo — cor nunca é o único sinal). */
+  --z3-phase-prep: #f5b301;
+  --z3-phase-work: #09bcd6;
+  --z3-phase-rest: #8050e5;
+  --z3-phase-transition: #9aa3b2;
+  --z3-phase-done: #22c55e;
+  --z3-phase-paused: #f97316;
+
+  --z3-radius-sm: 10px;
+  --z3-radius: 16px;
+  --z3-radius-lg: 24px;
+  --z3-shadow: 0 1px 2px rgba(21, 23, 29, 0.06), 0 8px 24px rgba(21, 23, 29, 0.06);
+  --z3-shadow-lg: 0 24px 60px rgba(21, 23, 29, 0.14);
+  --z3-space-1: 4px;
+  --z3-space-2: 8px;
+  --z3-space-3: 12px;
+  --z3-space-4: 16px;
+  --z3-space-6: 24px;
+  --z3-space-8: 32px;
+
+  --z3-font-display: 'Manrope', 'DM Sans', system-ui, sans-serif;
+  --z3-font-body: 'DM Sans', system-ui, sans-serif;
+  --z3-font-digits: 'Barlow Condensed', 'DM Sans', system-ui, sans-serif;
+}
+
+[data-z3-theme='dark'] {
+  --z3-bg: #0e1015;
+  --z3-surface: #15171d;
+  --z3-surface-2: #1b1e26;
+  --z3-border: #2b2f3a;
+  --z3-border-strong: #3a3f4c;
+  --z3-text: #f3f5f8;
+  --z3-text-2: #c3c8d2;
+  --z3-text-3: #9aa1ae;
+  --z3-cyan-ink: #3fd3e8;
+  --z3-purple-ink: #a688f2;
+  --z3-cyan-soft: rgba(9, 188, 214, 0.14);
+  --z3-purple-soft: rgba(128, 80, 229, 0.18);
+  --z3-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+[data-z3-theme='contrast'] {
+  --z3-bg: #000000;
+  --z3-surface: #000000;
+  --z3-surface-2: #0b0b0b;
+  --z3-border: #ffffff;
+  --z3-border-strong: #ffffff;
+  --z3-text: #ffffff;
+  --z3-text-2: #ffffff;
+  --z3-text-3: #e5e7eb;
+  --z3-cyan: #22e3ff;
+  --z3-cyan-ink: #22e3ff;
+  --z3-purple: #b79bff;
+  --z3-purple-ink: #c7b3ff;
+  --z3-cyan-soft: #002a30;
+  --z3-purple-soft: #1d1036;
+  --z3-phase-prep: #ffd400;
+  --z3-phase-work: #22e3ff;
+  --z3-phase-rest: #c7b3ff;
+  --z3-phase-paused: #ff9d4d;
+}
+
+/* Componentes utilitários do design system (uso opt-in; não alteram telas existentes). */
+.z3-surface {
+  background: var(--z3-surface);
+  border: 1px solid var(--z3-border);
+  border-radius: var(--z3-radius-lg);
+  box-shadow: var(--z3-shadow);
+  color: var(--z3-text);
+}
+.z3-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--z3-text-3);
+}
+.z3-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.z3-btn:focus-visible,
+.z3-focus:focus-visible {
+  outline: 3px solid var(--z3-focus);
+  outline-offset: 2px;
+}
+.z3-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.z3-btn-primary {
+  background: var(--z3-cyan);
+  color: var(--z3-graphite);
+}
+.z3-btn-primary:hover:not(:disabled) {
+  background: #2cc9e0;
+}
+.z3-btn-dark {
+  background: var(--z3-graphite);
+  color: var(--z3-white);
+}
+.z3-btn-dark:hover:not(:disabled) {
+  background: var(--z3-graphite-3);
+}
+.z3-btn-ghost {
+  background: transparent;
+  color: var(--z3-text);
+  border-color: var(--z3-border-strong);
+}
+.z3-btn-ghost:hover:not(:disabled) {
+  background: var(--z3-surface-2);
+}
+.z3-btn-danger {
+  background: var(--z3-danger);
+  color: var(--z3-white);
+}
+.z3-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--z3-surface-2);
+  color: var(--z3-text-2);
+  border: 1px solid var(--z3-border);
+}
+.z3-input {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--z3-border-strong);
+  background: var(--z3-surface);
+  color: var(--z3-text);
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.z3-input:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--z3-cyan) 55%, transparent);
+  outline-offset: 1px;
+  border-color: var(--z3-cyan-strong);
+}
+.z3-digits {
+  font-family: var(--z3-font-digits);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 0.9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .z3-btn {
+    transition: none;
+  }
+}

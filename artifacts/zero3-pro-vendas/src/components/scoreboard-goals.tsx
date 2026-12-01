@@ -187,18 +187,18 @@ export default function ScoreboardGoals({
   return (
     <>
       <section
-        className="rounded-[22px] border border-[#e7e1e9] bg-[#fffefc] px-4 py-4 shadow-[0_8px_28px_rgba(47,39,62,.035)] sm:px-5"
+        className="rounded-[22px] border border-[#e2e4e8] bg-[#fdfdfe] px-4 py-4 shadow-[0_8px_28px_rgba(47,39,62,.035)] sm:px-5"
         aria-labelledby="scoreboard-goal-heading"
         data-testid="card-scoreboard-goal"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="eyebrow text-[9px] font-bold text-[#8a8491]">objetivo comercial</p>
-            <h2 id="scoreboard-goal-heading" className="mt-1 flex items-center gap-2 text-base font-extrabold tracking-[-.035em] text-[#332d40]">
-              <Target size={17} className="text-[#7656b8]" />
+            <p className="eyebrow text-[9px] font-bold text-[#848891]">objetivo comercial</p>
+            <h2 id="scoreboard-goal-heading" className="mt-1 flex items-center gap-2 text-base font-extrabold tracking-[-.035em] text-[#31343c]">
+              <Target size={17} className="text-[#1a717e]" />
               Meta mensal de faturamento
             </h2>
-            <p className="mt-1 text-[11px] text-[#827b8b]">
+            <p className="mt-1 text-[11px] text-[#7b808b]">
               {selectedPlanLabel} <span aria-hidden="true">·</span> {periodLabel}
             </p>
           </div>
@@ -206,28 +206,28 @@ export default function ScoreboardGoals({
             type="button"
             onClick={openDialog}
             disabled={isLoading || isError}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-[#ded7e7] bg-white px-3.5 text-xs font-bold text-[#5d4a78] transition hover:bg-[#f7f4fa] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-[#d4e7ea] bg-white px-3.5 text-xs font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="button-define-sales-goal"
           >
             Definir meta
           </button>
         </div>
 
-        <div className="mt-4 grid gap-2 border-t border-[#efebf0] pt-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl bg-[#f8f6f9] px-3.5 py-3" data-testid="scoreboard-goal-realized">
-            <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#817b89]">Realizado</p>
-            <p className="mt-1 text-sm font-extrabold tabular-nums text-[#40374e]">{formatCents(actualCents)}</p>
+        <div className="mt-4 grid gap-2 border-t border-[#ecedef] pt-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl bg-[#f7f7f8] px-3.5 py-3" data-testid="scoreboard-goal-realized">
+            <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Realizado</p>
+            <p className="mt-1 text-sm font-extrabold tabular-nums text-[#3c4049]">{formatCents(actualCents)}</p>
           </div>
 
           {comparisonMode === 'partial-range' ? (
-            <div className="rounded-xl border border-[#e9e0c8] bg-[#fcf8ed] px-3.5 py-3 sm:col-span-1 xl:col-span-3" data-testid="status-scoreboard-goal-partial-range">
+            <div className="rounded-xl border border-[#e9e0c8] bg-[#f2f4f7] px-3.5 py-3 sm:col-span-1 xl:col-span-3" data-testid="status-scoreboard-goal-partial-range">
               <p className="text-xs font-bold text-[#725d2d]">Comparação mensal não aplicável</p>
               <p className="mt-1 text-[11px] leading-5 text-[#827248]">O recorte não representa meses completos. O faturamento filtrado continua sendo exibido, mas a comparação com metas mensais não é automática.</p>
               {!isLoading && !isError && noConfiguredGoals && <p className="mt-1 text-[11px] font-semibold text-[#827248]">Meta não definida para este plano e período.</p>}
             </div>
           ) : isLoading ? (
-            <div className="flex items-center gap-2 rounded-xl bg-[#f8f6f9] px-3.5 py-3 text-xs text-[#817b89]" data-testid="status-scoreboard-goal-loading">
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#d8d0e2] border-t-[#7656b8]" />
+            <div className="flex items-center gap-2 rounded-xl bg-[#f7f7f8] px-3.5 py-3 text-xs text-[#7b7f89]" data-testid="status-scoreboard-goal-loading">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#cce3e6] border-t-[#1a717e]" />
               Carregando metas…
             </div>
           ) : isError ? (
@@ -238,17 +238,17 @@ export default function ScoreboardGoals({
               </button>
             </div>
           ) : goalComparison.status === 'invalid' ? (
-            <div className="rounded-xl bg-[#f8f6f9] px-3.5 py-3 text-xs text-[#817b89]" data-testid="status-scoreboard-goal-invalid">
+            <div className="rounded-xl bg-[#f7f7f8] px-3.5 py-3 text-xs text-[#7b7f89]" data-testid="status-scoreboard-goal-invalid">
               Selecione um período válido para consultar a meta correspondente.
             </div>
           ) : goalComparison.status === 'none' ? (
-            <div className="rounded-xl bg-[#f8f6f9] px-3.5 py-3" data-testid="status-scoreboard-goal-undefined">
-              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#817b89]">Meta</p>
-              <p className="mt-1 text-sm font-extrabold text-[#625a6d]">Meta não definida</p>
-              <p className="mt-1 text-[10px] leading-4 text-[#8a8491]">Defina uma meta mensal para comparar este plano e período.</p>
+            <div className="rounded-xl bg-[#f7f7f8] px-3.5 py-3" data-testid="status-scoreboard-goal-undefined">
+              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Meta</p>
+              <p className="mt-1 text-sm font-extrabold text-[#5a606d]">Meta não definida</p>
+              <p className="mt-1 text-[10px] leading-4 text-[#848891]">Defina uma meta mensal para comparar este plano e período.</p>
             </div>
           ) : goalComparison.status === 'partial' ? (
-            <div className="rounded-xl border border-[#e9e0c8] bg-[#fcf8ed] px-3.5 py-3 sm:col-span-1 xl:col-span-3" data-testid="status-scoreboard-goal-partial-coverage">
+            <div className="rounded-xl border border-[#e9e0c8] bg-[#f2f4f7] px-3.5 py-3 sm:col-span-1 xl:col-span-3" data-testid="status-scoreboard-goal-partial-coverage">
               <p className="text-xs font-bold text-[#725d2d]">Cobertura parcial de metas</p>
               <p className="mt-1 text-[11px] leading-5 text-[#827248]">
                 Meta cadastrada para {configuredGoalCount} de {monthKeys.length} meses. Cadastre as metas restantes para comparar o período; o percentual não é exibido com cobertura incompleta.
@@ -256,27 +256,27 @@ export default function ScoreboardGoals({
             </div>
           ) : goalComparison.status === 'complete' ? (
             <>
-              <div className="rounded-xl bg-[#f8f6f9] px-3.5 py-3" data-testid="scoreboard-goal-target">
-                <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#817b89]">Meta</p>
-                <p className="mt-1 text-sm font-extrabold tabular-nums text-[#40374e]">{formatCents(goalComparison.targetCents)}</p>
+              <div className="rounded-xl bg-[#f7f7f8] px-3.5 py-3" data-testid="scoreboard-goal-target">
+                <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Meta</p>
+                <p className="mt-1 text-sm font-extrabold tabular-nums text-[#3c4049]">{formatCents(goalComparison.targetCents)}</p>
               </div>
-              <div className="rounded-xl bg-[#f8f6f9] px-3.5 py-3" data-testid="scoreboard-goal-difference">
-                <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#817b89]">{goalComparison.attainment === 'above' ? 'Excedente' : 'Valor que falta'}</p>
-                <p className="mt-1 text-sm font-extrabold tabular-nums text-[#40374e]">{formatCents(goalComparison.differenceCents)}</p>
+              <div className="rounded-xl bg-[#f7f7f8] px-3.5 py-3" data-testid="scoreboard-goal-difference">
+                <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">{goalComparison.attainment === 'above' ? 'Excedente' : 'Valor que falta'}</p>
+                <p className="mt-1 text-sm font-extrabold tabular-nums text-[#3c4049]">{formatCents(goalComparison.differenceCents)}</p>
               </div>
-              <div className="rounded-xl bg-[#f0edf4] px-3.5 py-3" data-testid="scoreboard-goal-percent">
-                <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#777080]">Atingimento</p>
-                <p className="mt-1 text-sm font-extrabold tabular-nums text-[#392f4b]">{formatGoalPercent(goalComparison.achievementTenthsPercent)}</p>
+              <div className="rounded-xl bg-[#ebf4f6] px-3.5 py-3" data-testid="scoreboard-goal-percent">
+                <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#707580]">Atingimento</p>
+                <p className="mt-1 text-sm font-extrabold tabular-nums text-[#164e56]">{formatGoalPercent(goalComparison.achievementTenthsPercent)}</p>
               </div>
             </>
           ) : null}
         </div>
 
         {goalComparison.status === 'complete' && goalComparison.attainment === 'equal' && (
-          <p className="mt-2 text-[10px] font-semibold text-[#55772c]" data-testid="text-scoreboard-goal-met">Meta atingida.</p>
+          <p className="mt-2 text-[10px] font-semibold text-[#41257e]" data-testid="text-scoreboard-goal-met">Meta atingida.</p>
         )}
         {goalComparison.status === 'complete' && goalComparison.attainment === 'above' && (
-          <p className="mt-2 text-[10px] font-semibold text-[#55772c]" data-testid="text-scoreboard-goal-exceeded">O faturamento está acima da meta.</p>
+          <p className="mt-2 text-[10px] font-semibold text-[#41257e]" data-testid="text-scoreboard-goal-exceeded">O faturamento está acima da meta.</p>
         )}
       </section>
 
@@ -286,39 +286,39 @@ export default function ScoreboardGoals({
           if (!saveGoal.isPending) setDialogOpen(open);
         }}
       >
-        <DialogContent className="max-w-md border-[#e7e1e9] bg-[#fffefc] p-6 sm:rounded-[24px]">
+        <DialogContent className="max-w-md border-[#e2e4e8] bg-[#fdfdfe] p-6 sm:rounded-[24px]">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-lg font-extrabold tracking-[-.035em] text-[#332d40]">Definir meta mensal</DialogTitle>
-            <DialogDescription className="text-xs leading-5 text-[#827b8b]">
+            <DialogTitle className="text-lg font-extrabold tracking-[-.035em] text-[#31343c]">Definir meta mensal</DialogTitle>
+            <DialogDescription className="text-xs leading-5 text-[#7b808b]">
               A meta será salva para o mês e o plano escolhidos e poderá ser ajustada depois.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={(event) => void handleSave(event)} className="space-y-4">
-            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Mês
+            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Mês
               <input
                 type="month"
                 value={goalMonth}
                 onChange={(event) => updateGoalMonth(event.target.value)}
                 required
                 data-testid="input-sales-goal-month"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e2ea] bg-[#fcfbfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#342d43] outline-none focus:border-[#9477bf]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[#217684]"
               />
             </label>
 
-            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Plano ou produto
+            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Plano ou produto
               <select
                 value={goalScope}
                 onChange={(event) => updateGoalScope(event.target.value)}
                 data-testid="select-sales-goal-scope"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e2ea] bg-[#fcfbfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#342d43] outline-none focus:border-[#9477bf]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[#217684]"
               >
                 <option value="">Todos os planos (meta geral)</option>
                 {products.map((product) => <option key={product.key} value={product.key}>{product.name}</option>)}
               </select>
             </label>
 
-            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Meta mensal de faturamento (R$)
+            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Meta mensal de faturamento (R$)
               <input
                 type="text"
                 inputMode="decimal"
@@ -328,9 +328,9 @@ export default function ScoreboardGoals({
                 maxLength={20}
                 required
                 data-testid="input-sales-goal-amount"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e2ea] bg-[#fcfbfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#342d43] outline-none placeholder:text-[#aaa4b0] focus:border-[#9477bf]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none placeholder:text-[#a4a8b0] focus:border-[#217684]"
               />
-              <span className="mt-1.5 block text-[10px] font-medium normal-case tracking-normal text-[#938c9b]">Informe um valor positivo com até duas casas decimais.</span>
+              <span className="mt-1.5 block text-[10px] font-medium normal-case tracking-normal text-[#8c919b]">Informe um valor positivo com até duas casas decimais.</span>
             </label>
 
             {saveError && <p className="rounded-xl bg-[#fff0ed] px-3.5 py-2.5 text-xs font-semibold text-[#9c483f]" role="alert" data-testid="status-sales-goal-save-error">{saveError}</p>}
@@ -340,7 +340,7 @@ export default function ScoreboardGoals({
                 type="button"
                 onClick={() => setDialogOpen(false)}
                 disabled={saveGoal.isPending}
-                className="h-10 rounded-xl border border-[#e3dfe7] px-4 text-sm font-bold text-[#716a79] transition hover:bg-[#f8f6fa] disabled:opacity-50"
+                className="h-10 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] transition hover:bg-[#f6fafa] disabled:opacity-50"
                 data-testid="button-cancel-sales-goal"
               >
                 Cancelar
@@ -348,7 +348,7 @@ export default function ScoreboardGoals({
               <button
                 type="submit"
                 disabled={saveGoal.isPending || !goalMonth || parseBrlCents(goalAmount) === null || Boolean(goalScope && !selectedScopeProduct)}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#7656b8] px-4 text-sm font-bold text-white transition hover:bg-[#6848a9] disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white transition hover:bg-[#1a6a76] disabled:cursor-wait disabled:opacity-60"
                 data-testid="button-save-sales-goal"
               >
                 {saveGoal.isPending && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />}

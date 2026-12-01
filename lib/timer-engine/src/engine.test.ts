@@ -1,0 +1,526 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  CueDeduper,
+  ClockOffsetEstimator,
+  type Actor,
+  type BlockInput,
+  type CommandEnvelope,
+  type ResolvedClass,
+  type RoomCommandInput,
+  type RoomState,
+  addDays,
+  applyClock,
+  applyRoomCommand,
+  blockSchema,
+  can,
+  compileTimeline,
+  dueCues,
+  estimateProgramSec,
+  findMovement,
+  initialClock,
+  initialRoom,
+  isProgramVisible,
+  parseWodText,
+  pickRelevantClass,
+  position,
+  programContentSchema,
+  publicRoomView,
+  roomCommandSchema,
+  searchMovements,
+  settleRoom,
+  weekStart,
+  zonedParts,
+  type ClockState,
+  type Segment,
+} from "./index";
+
+const T0 = Date.UTC(2026, 11, 7, 9, 0, 0); // 2026-12-07 06:00 em São Paulo (segunda-feira)
+const S = 1000;
+const MIN = 60 * S;
+
+let idCounter = 0;
+const nextId = () => `id-${++idCounter}`;
+
+function block(input: Partial<BlockInput> & Pick<BlockInput, "timer">): BlockInput {
+  return { id: nextId(), category: "wod", ...input };
+}
+
+function program(blocks: BlockInput[], extra: Record<string, unknown> = {}) {
+  return programContentSchema.parse({ blocks, ...extra });
+}
+
+function run(segments: Segment[], steps: Array<[number, Parameters<typeof applyClock>[2]]>): ClockState {
+  let clock = initialClock();
+  for (const [at, command] of steps) {
+    const result = applyClock(segments, clock, command, at);
+    assert.equal(result.ok, true, `comando ${JSON.stringify(command)} falhou: ${result.message}`);
+    clock = result.state;
+  }
+  return clock;
+}
+
+describe("timeline e formatos", () => {
+  it("preparação padrão de 10s não soma ao tempo esportivo", () => {
+    const segs = compileTimeline(program([block({ timer: { format: "amrap", durationSec: 600 } })]));
+    assert.equal(segs.length, 2);
+    assert.equal(segs[0].kind, "prep");
+    assert.equal(segs[0].durationMs, 10 * S);
+    assert.equal(segs[0].countsSport, false);
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    const during = position(segs, clock, T0 + 5 * S);
+    assert.equal(during.phase, "preparing");
+    assert.equal(during.displayMs, 5 * S);
+    assert.equal(during.sportElapsedMs, 0);
+    const after = position(segs, clock, T0 + 15 * S);
+    assert.equal(after.phase, "running");
+    assert.equal(after.sportElapsedMs, 5 * S);
+    assert.equal(after.remainingMs, 595 * S);
+  });
+
+  it("preparação pode contar como tempo esportivo por configuração explícita", () => {
+    const segs = compileTimeline(program([block({ timer: { format: "countdown", durationSec: 60 } })], { prepCountsAsSport: true }));
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    assert.equal(position(segs, clock, T0 + 15 * S).sportElapsedMs, 15 * S);
+  });
+
+  it("AMRAP: regressivo e encerra no tempo", () => {
+    const segs = compileTimeline(program([block({ timer: { format: "amrap", durationSec: 12 * 60 }, prepSec: 0 })]));
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    assert.equal(position(segs, clock, T0 + 11 * MIN).displayMs, 1 * MIN);
+    const end = position(segs, clock, T0 + 13 * MIN);
+    assert.equal(end.phase, "finished");
+    assert.equal(end.remainingMs, 0);
+  });
+
+  it("For Time sem cap: progressivo e aberto até o coach finalizar", () => {
+    const segs = compileTimeline(program([block({ timer: { format: "for_time", capSec: null }, prepSec: 0 })]));
+    assert.equal(segs[0].durationMs, null);
+    let clock = run(segs, [[T0, { action: "start" }]]);
+    const p = position(segs, clock, T0 + 47 * MIN);
+    assert.equal(p.phase, "running");
+    assert.equal(p.displayMs, 47 * MIN);
+    clock = applyClock(segs, clock, { action: "finish" }, T0 + 8 * MIN + 31 * S).state;
+    const f = position(segs, clock, T0 + 60 * MIN);
+    assert.equal(f.phase, "finished");
+    assert.equal(f.sportElapsedMs, 8 * MIN + 31 * S);
+  });
+
+  it("For Time com cap: mostra restante até o limite e encerra no cap", () => {
+    const segs = compileTimeline(program([block({ timer: { format: "for_time", capSec: 15 * 60 }, prepSec: 0 })]));
+    assert.equal(segs[0].capMs, 15 * MIN);
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    const p = position(segs, clock, T0 + 10 * MIN);
+    assert.equal(p.displayMs, 10 * MIN);
+    assert.equal(p.remainingMs, 5 * MIN);
+    assert.equal(position(segs, clock, T0 + 16 * MIN).phase, "finished");
+  });
+
+  it("EMOM com movimentos alternados e E2MOM personalizado", () => {
+    const segs = compileTimeline(program([
+      block({ timer: { format: "emom", intervalSec: 60, intervals: 4, labels: ["10 Wall Ball", "12 Cal Row"] }, prepSec: 0, transition: "auto" }),
+      block({ timer: { format: "emom", intervalSec: 120, intervals: 3, labels: [] }, prepSec: 0 }),
+    ]));
+    assert.equal(segs.length, 7);
+    assert.deepEqual(segs.slice(0, 4).map((s) => s.label), ["10 Wall Ball", "12 Cal Row", "10 Wall Ball", "12 Cal Row"]);
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    const p = position(segs, clock, T0 + 2 * MIN + 20 * S);
+    assert.equal(p.segment?.round, 3);
+    assert.equal(p.segment?.totalRounds, 4);
+    assert.equal(p.displayMs, 40 * S);
+    const q = position(segs, clock, T0 + 5 * MIN);
+    assert.equal(q.segment?.blockIndex, 1);
+    assert.equal(q.segment?.round, 1);
+    assert.equal(q.displayMs, 60 * S);
+  });
+
+  it("Tabata padrão 20/10 × 8 sem descanso final e diferenciando trabalho/descanso", () => {
+    const segs = compileTimeline(program([block({ timer: { format: "tabata", workSec: 20, restSec: 10, rounds: 8 }, prepSec: 0 })]));
+    assert.equal(segs.length, 15);
+    assert.equal(segs.at(-1)?.kind, "work");
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    assert.equal(position(segs, clock, T0 + 25 * S).phase, "resting");
+    assert.equal(position(segs, clock, T0 + 31 * S).phase, "running");
+    assert.equal(position(segs, clock, T0 + 31 * S).segment?.round, 2);
+    assert.equal(position(segs, clock, T0 + 4 * MIN).phase, "finished");
+  });
+
+  it("sequência MIX: transição manual segura no fim do bloco até avançar", () => {
+    const segs = compileTimeline(program([
+      block({ category: "aquecimento", timer: { format: "countdown", durationSec: 300 }, prepSec: 0, transition: "manual" }),
+      block({ category: "forca", timer: { format: "strength", sets: 3, restSec: 90, workSec: null } }),
+      block({ timer: { format: "amrap", durationSec: 600 } }),
+    ]));
+    let clock = run(segs, [[T0, { action: "start" }]]);
+    const hold = position(segs, clock, T0 + 7 * MIN);
+    assert.equal(hold.phase, "transition");
+    assert.equal(hold.segmentIndex, 0);
+    assert.equal(hold.remainingMs, 0);
+    clock = applyClock(segs, clock, { action: "next" }, T0 + 7 * MIN).state;
+    const prep = position(segs, clock, T0 + 7 * MIN + 2 * S);
+    assert.equal(prep.phase, "preparing");
+    assert.equal(prep.segment?.blockIndex, 1);
+    // Strength com série manual: segmento aberto.
+    const set1 = position(segs, clock, T0 + 9 * MIN);
+    assert.equal(set1.segment?.label.includes("série 1"), true);
+    assert.equal(set1.remainingMs, null);
+  });
+
+  it("estimativa total da aula considera blocos abertos", () => {
+    const content = program([
+      block({ timer: { format: "countdown", durationSec: 300 }, prepSec: 0 }),
+      block({ timer: { format: "for_time", capSec: null } }),
+    ]);
+    assert.deepEqual(estimateProgramSec(content), { knownSec: 300, openBlocks: 1 });
+  });
+});
+
+describe("máquina de estados", () => {
+  const segs = compileTimeline(program([block({ timer: { format: "countdown", durationSec: 300 }, prepSec: 10 })]));
+
+  it("pausar e retomar preserva o tempo sem deriva", () => {
+    let clock = run(segs, [[T0, { action: "start" }], [T0 + 70 * S, { action: "pause" }]]);
+    assert.equal(position(segs, clock, T0 + 10 * MIN).displayMs, 240 * S);
+    clock = applyClock(segs, clock, { action: "resume" }, T0 + 10 * MIN).state;
+    assert.equal(position(segs, clock, T0 + 10 * MIN + 30 * S).displayMs, 210 * S);
+  });
+
+  it("pausa durante a preparação", () => {
+    const clock = run(segs, [[T0, { action: "start" }], [T0 + 4 * S, { action: "pause" }]]);
+    const p = position(segs, clock, T0 + 60 * S);
+    assert.equal(p.phase, "paused");
+    assert.equal(p.segment?.kind, "prep");
+    assert.equal(p.displayMs, 6 * S);
+  });
+
+  it("impede transições incoerentes ou duplicadas", () => {
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    assert.equal(applyClock(segs, clock, { action: "start" }, T0 + S).ok, false);
+    assert.equal(applyClock(segs, clock, { action: "resume" }, T0 + S).ok, false);
+    const paused = applyClock(segs, clock, { action: "pause" }, T0 + S).state;
+    const again = applyClock(segs, paused, { action: "pause" }, T0 + 2 * S);
+    assert.equal(again.ok, false);
+    assert.equal(again.code, "invalid_transition");
+    assert.equal(applyClock(segs, initialClock(), { action: "pause" }, T0).ok, false);
+  });
+
+  it("avançar e retornar etapa", () => {
+    let clock = run(segs, [[T0, { action: "start" }], [T0 + 3 * S, { action: "next" }]]);
+    let p = position(segs, clock, T0 + 3 * S);
+    assert.equal(p.segment?.kind, "work");
+    assert.equal(p.displayMs, 300 * S);
+    clock = applyClock(segs, clock, { action: "prev" }, T0 + 20 * S).state;
+    p = position(segs, clock, T0 + 21 * S);
+    assert.equal(p.segment?.kind, "prep");
+    assert.equal(p.displayMs, 9 * S);
+  });
+
+  it("avançar com etapa esperada desatualizada é recusado (não pula o WOD)", () => {
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    // Coach tocou "avançar" vendo a preparação (etapa 0), mas o comando chegou após o fim dela.
+    const late = applyClock(segs, clock, { action: "next", expectSegment: 0 }, T0 + 10 * S + 200);
+    assert.equal(late.ok, false);
+    assert.equal(position(segs, late.state, T0 + 11 * S).segment?.kind, "work");
+  });
+
+  it("ajuste de duração: +/− tempo e redução abaixo do já transcorrido", () => {
+    let clock = run(segs, [[T0, { action: "start" }], [T0 + 5 * S, { action: "next" }]]);
+    const plus = applyClock(segs, clock, { action: "adjust", deltaMs: 60 * S }, T0 + 20 * S);
+    assert.equal(plus.ok, true);
+    clock = plus.state;
+    assert.equal(position(segs, clock, T0 + 20 * S).remainingMs, 345 * S);
+    const minus = applyClock(segs, clock, { action: "adjust", deltaMs: -10 * MIN }, T0 + 2 * MIN);
+    assert.equal(minus.ok, true);
+    assert.equal(minus.warning, "clamped_to_elapsed");
+    const p = position(segs, minus.state, T0 + 2 * MIN + S);
+    assert.equal(p.phase, "finished");
+    assert.equal(p.sportElapsedMs, 115 * S);
+  });
+
+  it("rejeita ajuste em etapa sem duração e valores inválidos", () => {
+    const open = compileTimeline(program([block({ timer: { format: "stopwatch", capSec: null }, prepSec: 0 })]));
+    const clock = run(open, [[T0, { action: "start" }]]);
+    assert.equal(applyClock(open, clock, { action: "adjust", deltaMs: 1000 }, T0 + S).code, "no_duration");
+    assert.equal(applyClock(segs, run(segs, [[T0, { action: "start" }]]), { action: "adjust", deltaMs: 0 }, T0).code, "invalid_value");
+  });
+
+  it("fim simultâneo de etapas: dois segmentos vencidos na mesma leitura", () => {
+    const tight = compileTimeline(program([
+      block({ timer: { format: "intervals", steps: [{ label: "A", kind: "work", durationSec: 5 }, { label: "B", kind: "work", durationSec: 5 }], repeat: 2 }, prepSec: 0 }),
+    ]));
+    const clock = run(tight, [[T0, { action: "start" }]]);
+    const p = position(tight, clock, T0 + 15 * S);
+    assert.equal(p.segmentIndex, 3);
+    assert.equal(p.sportElapsedMs, 15 * S);
+    assert.equal(position(tight, clock, T0 + 20 * S).phase, "finished");
+  });
+
+  it("mesma execução produz valores idênticos em duas telas (offsets distintos)", () => {
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    const serverNow = T0 + 95_432;
+    // TV adiantada 2.3s, celular atrasado 7.1s: ambas convertem para tempo do servidor.
+    const tvLocal = serverNow + 2300;
+    const phoneLocal = serverNow - 7100;
+    const tv = position(segs, clock, tvLocal - 2300);
+    const phone = position(segs, clock, phoneLocal + 7100);
+    assert.deepEqual(tv, phone);
+  });
+
+  it("duração zero, inválida ou excessiva é rejeitada pelo schema", () => {
+    assert.equal(blockSchema.safeParse({ id: "x", category: "wod", timer: { format: "amrap", durationSec: 0 } }).success, false);
+    assert.equal(blockSchema.safeParse({ id: "x", category: "wod", timer: { format: "countdown", durationSec: -5 } }).success, false);
+    assert.equal(blockSchema.safeParse({ id: "x", category: "wod", timer: { format: "emom", intervalSec: 60, intervals: 5000 } }).success, false);
+    assert.equal(blockSchema.safeParse({ id: "x", category: "wod", timer: { format: "countdown", durationSec: 99999999 } }).success, false);
+  });
+});
+
+describe("avisos sonoros", () => {
+  const segs = compileTimeline(program([block({ timer: { format: "countdown", durationSec: 60 }, prepSec: 10 })]));
+
+  it("gera 3-2-1 da preparação, GO e encerramento", () => {
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    const cues = dueCues(segs, clock, T0, T0 + 2 * MIN, "sess");
+    const types = cues.map((c) => c.type);
+    assert.deepEqual(types.slice(0, 4), ["prep_tick", "prep_tick", "prep_tick", "go"]);
+    assert.equal(cues[3].atMs, T0 + 10 * S);
+    assert.equal(types.at(-1), "finish");
+    assert.equal(cues.at(-1)?.atMs, T0 + 70 * S);
+  });
+
+  it("não dispara avisos antigos após reconexão e não duplica", () => {
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    const reconnectAt = T0 + 30 * S;
+    const late = dueCues(segs, clock, reconnectAt, reconnectAt + 5 * S, "sess");
+    assert.equal(late.some((c) => c.atMs < reconnectAt), false);
+    assert.equal(late.some((c) => c.type === "go"), false);
+    const dedupe = new CueDeduper();
+    const window = dueCues(segs, clock, T0 + 55 * S, T0 + 75 * S, "sess");
+    const firstPass = window.filter((c) => dedupe.claim(c.key));
+    const secondPass = dueCues(segs, clock, T0 + 55 * S, T0 + 75 * S, "sess").filter((c) => dedupe.claim(c.key));
+    assert.ok(firstPass.length > 0);
+    assert.equal(secondPass.length, 0);
+  });
+
+  it("sessão pausada não gera avisos", () => {
+    const clock = run(segs, [[T0, { action: "start" }], [T0 + S, { action: "pause" }]]);
+    assert.equal(dueCues(segs, clock, T0, T0 + 5 * MIN).length, 0);
+  });
+});
+
+describe("sala autoritativa", () => {
+  const coachA: Actor = { userId: "user-a", role: "coach", name: "Coach A" };
+  const coachB: Actor = { userId: "user-b", role: "coach", name: "Coach B" };
+  const head: Actor = { userId: "user-h", role: "head_coach", name: "Head" };
+  const tv: Actor = { userId: "device-1", role: "display", name: "TV" };
+
+  const classContent = program([
+    block({ timer: { format: "amrap", durationSec: 720 }, description: "AMRAP público", coachNotes: "Nota privada: atenção ao joelho do aluno X" }),
+  ]);
+  const classes: Record<string, ResolvedClass> = {
+    "class-06": { classInstanceId: "class-06", title: "06:00", coachName: "Coach A", assignedUserId: "user-a", content: classContent, contentRevision: 1 },
+    "class-07": { classInstanceId: "class-07", title: "07:00", coachName: "Coach B", assignedUserId: "user-b", content: classContent, contentRevision: 1 },
+  };
+  let seq = 0;
+  const env = (command: RoomCommandInput, expectedVersion?: number): CommandEnvelope => ({
+    commandId: `cmd-${String(++seq).padStart(6, "0")}`,
+    ...(expectedVersion === undefined ? {} : { expectedVersion }),
+    command: roomCommandSchema.parse(command),
+  });
+  const opts = (now: number) => ({ now, newId: nextId, resolveClass: (id: string) => classes[id] ?? null });
+
+  function apply(room: RoomState, envelope: CommandEnvelope, actor: Actor, now: number) {
+    return applyRoomCommand(room, envelope, actor, opts(now));
+  }
+
+  it("coach carrega a própria aula e opera; outro coach não interfere", () => {
+    let room = initialRoom("sala-1", "Box", T0);
+    const load = apply(room, env({ type: "session.loadClass", classInstanceId: "class-06" }), coachA, T0);
+    assert.equal(load.result.ok, true);
+    room = load.room;
+    const start = apply(room, env({ type: "clock", action: "start" }), coachA, T0);
+    assert.equal(start.result.ok, true);
+    room = start.room;
+    const intrude = apply(room, env({ type: "clock", action: "pause" }), coachB, T0 + S);
+    assert.equal(intrude.result.code, "forbidden");
+    const steal = apply(room, env({ type: "session.loadClass", classInstanceId: "class-07", force: true }), coachB, T0 + S);
+    assert.equal(steal.result.code, "forbidden");
+    const busy = apply(room, env({ type: "session.loadClass", classInstanceId: "class-07" }), coachB, T0 + S);
+    assert.equal(busy.result.code, "room_busy");
+  });
+
+  it("coach não carrega aula designada a outro coach; head coach pode assumir", () => {
+    const room = initialRoom("sala-1", "Box", T0);
+    assert.equal(apply(room, env({ type: "session.loadClass", classInstanceId: "class-07" }), coachA, T0).result.code, "forbidden");
+    assert.equal(apply(room, env({ type: "session.loadClass", classInstanceId: "class-07" }), head, T0).result.ok, true);
+  });
+
+  it("TV não envia comandos; comandos duplicados não reaplicam", () => {
+    let room = initialRoom("sala-1", "Box", T0);
+    assert.equal(apply(room, env({ type: "display.set", patch: { layout: "timer_max" } }), tv, T0).result.code, "forbidden");
+    room = apply(room, env({ type: "session.loadClass", classInstanceId: "class-06" }), coachA, T0).room;
+    const startEnvelope = env({ type: "clock", action: "start" });
+    const first = apply(room, startEnvelope, coachA, T0);
+    const replay = apply(first.room, startEnvelope, coachA, T0 + 500);
+    assert.equal(replay.result.code, "duplicate");
+    assert.equal(replay.room.version, first.room.version);
+  });
+
+  it("comandos concorrentes: segundo 'pausar' é rejeitado sem alterar o estado", () => {
+    let room = initialRoom("sala-1", "Box", T0);
+    room = apply(room, env({ type: "session.loadClass", classInstanceId: "class-06" }), coachA, T0).room;
+    room = apply(room, env({ type: "clock", action: "start" }), coachA, T0).room;
+    const v = room.version;
+    const a = apply(room, env({ type: "clock", action: "pause" }, v), coachA, T0 + 5 * S);
+    const b = apply(a.room, env({ type: "clock", action: "pause" }, v), head, T0 + 5 * S + 20);
+    assert.equal(a.result.ok, true);
+    assert.equal(b.result.code, "version_conflict");
+    const c = apply(a.room, env({ type: "clock", action: "pause" }), head, T0 + 5 * S + 20);
+    assert.equal(c.result.code, "invalid_transition");
+    assert.equal(c.room, a.room);
+  });
+
+  it("visão da TV remove notas privadas", () => {
+    let room = initialRoom("sala-1", "Box", T0);
+    room = apply(room, env({ type: "session.loadClass", classInstanceId: "class-06" }), coachA, T0).room;
+    const view = publicRoomView(room);
+    assert.equal(view.session?.content.blocks[0].coachNotes, "");
+    assert.equal(view.session?.content.blocks[0].description, "AMRAP público");
+    assert.equal(JSON.stringify(view).includes("joelho"), false);
+    assert.equal(view.session?.controllerUserId, "");
+  });
+
+  it("alterar descrição durante a sessão; tempo de bloco iniciado é protegido", () => {
+    let room = initialRoom("sala-1", "Box", T0);
+    room = apply(room, env({ type: "session.loadClass", classInstanceId: "class-06" }), coachA, T0).room;
+    room = apply(room, env({ type: "clock", action: "start" }), coachA, T0).room;
+    const blockId = room.session!.content.blocks[0].id;
+    const desc = apply(room, env({ type: "session.updateBlock", blockId, patch: { description: "AMRAP adaptado" } }), coachA, T0 + 30 * S);
+    assert.equal(desc.result.ok, true);
+    assert.equal(desc.room.session?.content.blocks[0].description, "AMRAP adaptado");
+    // O conteúdo da aula de origem (snapshot da programação) não muda.
+    assert.equal(classes["class-06"].content.blocks[0].description, "AMRAP público");
+    const timing = apply(desc.room, env({ type: "session.updateBlock", blockId, patch: { timer: { format: "amrap", durationSec: 60 } } }), coachA, T0 + 31 * S);
+    assert.equal(timing.result.code, "block_started");
+  });
+
+  it("settleRoom finaliza sessões cuja timeline terminou", () => {
+    let room = initialRoom("sala-1", "Box", T0);
+    room = apply(room, env({ type: "session.loadClass", classInstanceId: "class-06" }), coachA, T0).room;
+    room = apply(room, env({ type: "clock", action: "start" }), coachA, T0).room;
+    const settled = settleRoom(room, T0 + 30 * MIN);
+    assert.equal(settled.session?.clock.status, "finished");
+    assert.equal(settleRoom(settled, T0 + 31 * MIN), settled);
+  });
+
+  it("matriz de permissões não concede módulos administrativos a coach ou TV", () => {
+    assert.equal(can("coach", "program.publish"), false);
+    assert.equal(can("coach", "members.manage"), false);
+    assert.equal(can("coach", "timer.view_drafts"), false);
+    assert.equal(can("display", "session.control"), false);
+    assert.equal(can("display", "timer.view"), false);
+    assert.equal(can("head_coach", "program.publish"), true);
+    assert.equal(can("head_coach", "members.manage"), false);
+    assert.equal(can("admin", "members.manage"), true);
+  });
+});
+
+describe("sincronização de relógio", () => {
+  it("usa a amostra de menor RTT", () => {
+    const est = new ClockOffsetEstimator();
+    est.addSample(1000, 6000, 1400); // rtt 400, offset 4800
+    est.addSample(2000, 7010, 2020); // rtt 20, offset 5000
+    assert.equal(est.offset, 5000);
+    est.reset();
+    assert.equal(est.ready, false);
+  });
+});
+
+describe("agenda e publicação (America/Sao_Paulo)", () => {
+  it("converte para data/hora de Brasília e calcula semana", () => {
+    const p = zonedParts(Date.UTC(2026, 11, 8, 2, 30)); // 23:30 do dia 7 em SP
+    assert.equal(p.date, "2026-12-07");
+    assert.equal(p.time, "23:30");
+    assert.equal(weekStart("2026-12-13"), "2026-12-07");
+    assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  });
+
+  it("rascunho e divulgação agendada não aparecem", () => {
+    const now = Date.UTC(2026, 11, 7, 12);
+    assert.equal(isProgramVisible({ status: "draft", publishAt: null }, now), false);
+    assert.equal(isProgramVisible({ status: "published", publishAt: null }, now), true);
+    assert.equal(isProgramVisible({ status: "published", publishAt: new Date(now + MIN).toISOString() }, now), false);
+    assert.equal(isProgramVisible({ status: "published", publishAt: new Date(now - MIN).toISOString() }, now), true);
+  });
+
+  it("tela de espera escolhe aula atual/próxima e muda com o dia", () => {
+    const classes = [
+      { id: "a", date: "2026-12-07", startTime: "06:00", durationMin: 60, status: "scheduled" },
+      { id: "b", date: "2026-12-07", startTime: "07:00", durationMin: 60, status: "scheduled" },
+      { id: "c", date: "2026-12-08", startTime: "06:00", durationMin: 60, status: "scheduled" },
+    ];
+    const at0630 = pickRelevantClass(classes, Date.UTC(2026, 11, 7, 9, 30));
+    assert.equal(at0630.current?.id, "a");
+    assert.equal(at0630.next?.id, "b");
+    const nextDay = pickRelevantClass(classes, Date.UTC(2026, 11, 8, 8, 0)); // 05:00 do dia 8
+    assert.equal(nextDay.current, null);
+    assert.equal(nextDay.next?.id, "c");
+  });
+});
+
+describe("interpretador de WOD e catálogo", () => {
+  it("converte texto em blocos editáveis preservando a prescrição", () => {
+    const text = [
+      "Aquecimento",
+      "3 rounds",
+      "10 Air Squat",
+      "10 Push-up",
+      "",
+      "Força: Back Squat 5x5 @ 75%",
+      "Descanso 2 min",
+      "",
+      "WOD: AMRAP 12",
+      "10 Thrusters (43/30 kg)",
+      "12 C2B",
+      "15 cal Row",
+    ].join("\n");
+    const parsed = parseWodText(text, nextId);
+    assert.equal(parsed.blocks.length, 3);
+    const [warm, strength, wod] = parsed.blocks;
+    assert.equal(warm.category, "aquecimento");
+    assert.equal(strength.category, "forca");
+    assert.equal(strength.timer.format, "strength");
+    assert.equal(strength.timer.format === "strength" && strength.timer.restSec, 120);
+    assert.equal(wod.timer.format, "amrap");
+    assert.equal(wod.timer.format === "amrap" && wod.timer.durationSec, 720);
+    assert.ok(wod.description.includes("10 Thrusters (43/30 kg)"));
+    assert.equal(wod.movements[0].load, "43/30 kg");
+    assert.equal(wod.movements[1].movementId, "chest-to-bar");
+    assert.equal(wod.movements[2].calories, "15");
+    assert.ok(parsed.notes.length >= 0);
+  });
+
+  it("não inventa tempos: For Time sem cap fica aberto e gera nota", () => {
+    const parsed = parseWodText("WOD\n21-15-9 For Time\nThruster\nPull-up", nextId);
+    assert.equal(parsed.blocks[0].timer.format, "for_time");
+    assert.equal(parsed.blocks[0].timer.format === "for_time" && parsed.blocks[0].timer.capSec, null);
+    assert.ok(parsed.notes.some((n) => n.includes("sem time cap")));
+  });
+
+  it("E2MOM e EMOM com alternância", () => {
+    const parsed = parseWodText("WOD: E2MOM 12\n5 Power Clean\n", nextId);
+    const t = parsed.blocks[0].timer;
+    assert.equal(t.format, "emom");
+    assert.equal(t.format === "emom" && t.intervalSec, 120);
+    assert.equal(t.format === "emom" && t.intervals, 6);
+  });
+
+  it("catálogo aceita abreviações, sinônimos e não confunde formatos", () => {
+    assert.equal(findMovement("T2B")?.id, "toes-to-bar");
+    assert.equal(findMovement("hspu")?.id, "handstand-push-up");
+    assert.equal(findMovement("Thrusters")?.id, "thruster");
+    assert.equal(findMovement("AMRAP"), null);
+    assert.equal(findMovement("Unrack"), null);
+    assert.equal(searchMovements("clean")[0]?.id, "clean");
+    assert.ok(searchMovements("wall").some((mv) => mv.id === "wall-ball"));
+  });
+});

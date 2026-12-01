@@ -16,6 +16,7 @@ export default defineConfig({
       miniflare: {
         compatibilityDate: "2026-10-26",
         d1Databases: { DB: "zero3-vitest-local-only" },
+        durableObjects: { TIMER_ROOM: { className: "TimerRoom", useSQLite: true } },
         bindings: {
           TEST_MIGRATIONS: migrations,
           CLERK_SECRET_KEY: "sk_test_fixture_not_a_credential",

@@ -29,8 +29,8 @@ const weekDays = [
   { value: 1, label: 'Seg' }, { value: 2, label: 'Ter' }, { value: 3, label: 'Qua' },
   { value: 4, label: 'Qui' }, { value: 5, label: 'Sex' }, { value: 6, label: 'Sáb' }, { value: 7, label: 'Dom' },
 ];
-const inputClass = 'h-10 w-full rounded-xl border border-[#ded7e7] bg-white px-3 text-sm text-[#30283c] outline-none focus:border-[#7656b8]';
-const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#ded7e7] bg-white px-3.5 text-xs font-bold text-[#5d4a78] transition hover:bg-[#f7f4fa] disabled:cursor-not-allowed disabled:opacity-50';
+const inputClass = 'h-10 w-full rounded-xl border border-[#d4e7ea] bg-white px-3 text-sm text-[#2d3037] outline-none focus:border-[#1a717e]';
+const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-3.5 text-xs font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50';
 
 function freshSelection(): OccupancyBackupSelection {
   return { mode: 'months', months: [getSaoPauloMonthKey()], startTimes: [], weekdays: [] };
@@ -288,22 +288,22 @@ export default function OccupancyReportsDialog({
       <button
         type="button"
         onClick={() => { setOpen(true); setBackupError(null); }}
-        className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#ded7e7] bg-white px-4 text-sm font-bold text-[#5d4a78] transition hover:bg-[#f7f4fa]"
+        className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa]"
         data-testid="button-occupancy-reports"
       >
         <FileSpreadsheet size={15} /> Relatórios e backup
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto border-[#e7e1e9] bg-[#fffefc] p-5 sm:rounded-[24px] sm:p-6">
+        <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto border-[#e2e4e8] bg-[#fdfdfe] p-5 sm:rounded-[24px] sm:p-6">
           <DialogHeader>
-            <DialogTitle className="text-xl font-extrabold tracking-[-.04em] text-[#171522]">Relatórios de check-in e ocupação</DialogTitle>
-            <DialogDescription className="text-sm text-[#77717f]">
+            <DialogTitle className="text-xl font-extrabold tracking-[-.04em] text-[#124249]">Relatórios de check-in e ocupação</DialogTitle>
+            <DialogDescription className="text-sm text-[#71757f]">
               Estes filtros não alteram os gráficos. A seleção fica salva apenas para sua conta e não contém dados de vendas.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 rounded-2xl border border-[#e7e1e9] bg-white p-4 md:grid-cols-2">
-            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">
+          <div className="grid gap-4 rounded-2xl border border-[#e2e4e8] bg-white p-4 md:grid-cols-2">
+            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">
               Período
               <select className={`${inputClass} mt-1.5`} value={selection.mode} onChange={(event) => changeMode(event.target.value as OccupancyBackupSelection['mode'])} data-testid="select-occupancy-report-mode">
                 <option value="months">Um ou vários meses</option>
@@ -312,7 +312,7 @@ export default function OccupancyReportsDialog({
                 <option value="all">Todo o histórico</option>
               </select>
             </label>
-            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">
+            <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">
               Modalidade
               <select
                 className={`${inputClass} mt-1.5`}
@@ -327,7 +327,7 @@ export default function OccupancyReportsDialog({
 
             {selection.mode === 'months' && (
               <div className="md:col-span-2">
-                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Meses selecionados</label>
+                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Meses selecionados</label>
                 <div className="mt-1.5 flex gap-2">
                   <input type="month" className={inputClass} value={monthToAdd} onChange={(event) => setMonthToAdd(event.target.value)} data-testid="input-occupancy-report-month" />
                   <button type="button" className={buttonClass} onClick={() => setSelection({
@@ -337,19 +337,19 @@ export default function OccupancyReportsDialog({
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {(selection.months ?? []).map((month) => (
-                    <button key={month} type="button" onClick={() => setSelection({ ...selection, months: (selection.months ?? []).filter((item) => item !== month) })} className="rounded-full bg-[#f0eafb] px-3 py-1.5 text-xs font-bold text-[#6845a6]" aria-label={`Remover ${month}`}>{month} ×</button>
+                    <button key={month} type="button" onClick={() => setSelection({ ...selection, months: (selection.months ?? []).filter((item) => item !== month) })} className="rounded-full bg-[#e9f9fc] px-3 py-1.5 text-xs font-bold text-[#186976]" aria-label={`Remover ${month}`}>{month} ×</button>
                   ))}
                 </div>
               </div>
             )}
             {selection.mode === 'quarter' && (
               <div className="grid grid-cols-2 gap-3 md:col-span-2">
-                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Ano
+                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Ano
                   <select className={`${inputClass} mt-1.5`} value={selection.year ?? ''} onChange={(event) => setSelection({ ...selection, year: Number(event.target.value) })}>
                     {years.map((year) => <option key={year} value={year}>{year}</option>)}
                   </select>
                 </label>
-                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Trimestre
+                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Trimestre
                   <select className={`${inputClass} mt-1.5`} value={selection.quarter ?? 1} onChange={(event) => setSelection({ ...selection, quarter: Number(event.target.value) })}>
                     {[1, 2, 3, 4].map((quarter) => <option key={quarter} value={quarter}>{quarter}º trimestre</option>)}
                   </select>
@@ -358,74 +358,74 @@ export default function OccupancyReportsDialog({
             )}
             {selection.mode === 'range' && (
               <div className="grid grid-cols-2 gap-3 md:col-span-2">
-                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Data inicial
+                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Data inicial
                   <input type="date" className={`${inputClass} mt-1.5`} value={selection.fromDate ?? ''} onChange={(event) => setSelection({ ...selection, fromDate: event.target.value })} data-testid="input-occupancy-report-from" />
                 </label>
-                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Data final
+                <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Data final
                   <input type="date" className={`${inputClass} mt-1.5`} value={selection.toDate ?? ''} onChange={(event) => setSelection({ ...selection, toDate: event.target.value })} data-testid="input-occupancy-report-to" />
                 </label>
               </div>
             )}
 
             <fieldset className="min-w-0">
-              <legend className="text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Horários iniciais</legend>
+              <legend className="text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Horários iniciais</legend>
               <div className="mt-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto">
                 {timeOptions.length ? timeOptions.map((time) => (
-                  <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold ${selection.startTimes?.includes(time) ? 'border-[#7656b8] bg-[#f0eafb] text-[#6845a6]' : 'border-[#e7e1e9] bg-white text-[#6f6877]'}`}>
-                    <input type="checkbox" checked={selection.startTimes?.includes(time) ?? false} onChange={() => toggleTime(time)} className="accent-[#7656b8]" />{time}
+                  <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold ${selection.startTimes?.includes(time) ? 'border-[#1a717e] bg-[#e9f9fc] text-[#186976]' : 'border-[#e2e4e8] bg-white text-[#686d77]'}`}>
+                    <input type="checkbox" checked={selection.startTimes?.includes(time) ?? false} onChange={() => toggleTime(time)} className="accent-[#1a717e]" />{time}
                   </label>
-                )) : <span className="text-xs text-[#9992a0]">Sem horários cadastrados.</span>}
+                )) : <span className="text-xs text-[#9296a0]">Sem horários cadastrados.</span>}
               </div>
             </fieldset>
             <fieldset className="min-w-0">
-              <legend className="text-[10px] font-bold uppercase tracking-[.1em] text-[#817b89]">Dias da semana</legend>
+              <legend className="text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Dias da semana</legend>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {weekDays.map((day) => (
-                  <label key={day.value} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1.5 text-xs font-semibold ${selection.weekdays?.includes(day.value) ? 'border-[#7656b8] bg-[#f0eafb] text-[#6845a6]' : 'border-[#e7e1e9] bg-white text-[#6f6877]'}`}>
-                    <input type="checkbox" checked={selection.weekdays?.includes(day.value) ?? false} onChange={() => toggleWeekday(day.value)} className="accent-[#7656b8]" />{day.label}
+                  <label key={day.value} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1.5 text-xs font-semibold ${selection.weekdays?.includes(day.value) ? 'border-[#1a717e] bg-[#e9f9fc] text-[#186976]' : 'border-[#e2e4e8] bg-white text-[#686d77]'}`}>
+                    <input type="checkbox" checked={selection.weekdays?.includes(day.value) ?? false} onChange={() => toggleWeekday(day.value)} className="accent-[#1a717e]" />{day.label}
                   </label>
                 ))}
               </div>
             </fieldset>
           </div>
 
-          <p className="text-xs leading-relaxed text-[#77717f]">
+          <p className="text-xs leading-relaxed text-[#71757f]">
             Datas inicial e final são inclusivas. Horário e dia da semana filtram aulas diárias; resumos mensais só entram em intervalos que cobrem o mês completo.
           </p>
           {queryProblem && <p role="alert" className="rounded-xl bg-[#fff3f1] px-3 py-2 text-xs font-semibold text-[#a24f45]">{queryProblem}</p>}
           {recordsQuery.isError && <p role="alert" className="rounded-xl bg-[#fff3f1] px-3 py-2 text-xs font-semibold text-[#a24f45]">{errorText(recordsQuery.error)}</p>}
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#f7f4fa] p-3 sm:grid-cols-4" aria-live="polite" data-testid="occupancy-report-preview">
-            <div><span className="block text-[10px] uppercase text-[#817b89]">Registros</span><strong>{recordsQuery.isLoading ? '…' : formatInteger(records.length)}</strong></div>
-            <div><span className="block text-[10px] uppercase text-[#817b89]">Aulas medidas</span><strong>{recordsQuery.isLoading ? '…' : formatInteger(measuredRecords.length)}</strong></div>
-            <div><span className="block text-[10px] uppercase text-[#817b89]">Presenças / vagas</span><strong>{recordsQuery.isLoading ? '…' : `${formatInteger(presencesTotal)} / ${formatInteger(capacityTotal)}`}</strong></div>
-            <div><span className="block text-[10px] uppercase text-[#817b89]">Taxa de ocupação ponderada</span><strong>{recordsQuery.isLoading ? '…' : pct(weightedPercentage)}</strong></div>
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#f4f9fa] p-3 sm:grid-cols-4" aria-live="polite" data-testid="occupancy-report-preview">
+            <div><span className="block text-[10px] uppercase text-[#7b7f89]">Registros</span><strong>{recordsQuery.isLoading ? '…' : formatInteger(records.length)}</strong></div>
+            <div><span className="block text-[10px] uppercase text-[#7b7f89]">Aulas medidas</span><strong>{recordsQuery.isLoading ? '…' : formatInteger(measuredRecords.length)}</strong></div>
+            <div><span className="block text-[10px] uppercase text-[#7b7f89]">Presenças / vagas</span><strong>{recordsQuery.isLoading ? '…' : `${formatInteger(presencesTotal)} / ${formatInteger(capacityTotal)}`}</strong></div>
+            <div><span className="block text-[10px] uppercase text-[#7b7f89]">Taxa de ocupação ponderada</span><strong>{recordsQuery.isLoading ? '…' : pct(weightedPercentage)}</strong></div>
           </div>
           {!recordsQuery.isLoading && !recordsQuery.isError && records.length === 0 && !queryProblem && (
-            <p className="rounded-xl border border-dashed border-[#d8cde5] px-3 py-2 text-xs text-[#6f6877]" data-testid="occupancy-report-empty">Sem registros para os filtros selecionados; não serão criadas aulas fictícias.</p>
+            <p className="rounded-xl border border-dashed border-[#cce3e6] px-3 py-2 text-xs text-[#686d77]" data-testid="occupancy-report-empty">Sem registros para os filtros selecionados; não serão criadas aulas fictícias.</p>
           )}
-          {legacyCount > 0 && <p className="text-xs text-[#77717f]">{legacyCount} registro(s) legado(s) sem presenças/vagas serão preservados separadamente, sem inventar contagens.</p>}
+          {legacyCount > 0 && <p className="text-xs text-[#71757f]">{legacyCount} registro(s) legado(s) sem presenças/vagas serão preservados separadamente, sem inventar contagens.</p>}
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#d7f500] px-4 text-xs font-extrabold text-[#262b15] hover:bg-[#c9e600] disabled:opacity-50" onClick={() => void exportWorkbook()} disabled={recordsQuery.isLoading || recordsQuery.isFetching || !!queryProblem} data-testid="button-export-occupancy-xlsx"><FileSpreadsheet size={14} /> Excel (.xlsx)</button>
+            <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#571bda] px-4 text-xs font-extrabold text-[#331d63] hover:bg-[#5219cd] disabled:opacity-50" onClick={() => void exportWorkbook()} disabled={recordsQuery.isLoading || recordsQuery.isFetching || !!queryProblem} data-testid="button-export-occupancy-xlsx"><FileSpreadsheet size={14} /> Excel (.xlsx)</button>
             <button type="button" className={buttonClass} onClick={exportCsv} disabled={recordsQuery.isLoading || recordsQuery.isFetching || !!queryProblem} data-testid="button-export-occupancy-csv"><FileText size={14} /> CSV</button>
             <button type="button" className={buttonClass} onClick={() => void exportBackup()} disabled={recordsQuery.isFetching || createBackup.isPending || !!queryProblem} data-testid="button-export-occupancy-backup"><Download size={14} /> {createBackup.isPending ? 'Gerando backup…' : 'Backup JSON'}</button>
             <button type="button" className={`${buttonClass} ml-auto`} onClick={() => void recordsQuery.refetch()} disabled={recordsQuery.isFetching || !!queryProblem} data-testid="button-refresh-occupancy-report"><RefreshCw size={14} className={recordsQuery.isFetching ? 'animate-spin' : ''} /> Atualizar prévia</button>
           </div>
           {backupError && <p role="alert" className="rounded-xl bg-[#fff3f1] px-3 py-2 text-xs font-semibold text-[#a24f45]" data-testid="occupancy-report-export-error">{backupError}</p>}
-          {backupNotice && <p role="status" className="rounded-xl bg-[#edf8d7] px-3 py-2 text-xs font-semibold text-[#50652a]" data-testid="occupancy-report-backup-notice">{backupNotice}</p>}
+          {backupNotice && <p role="status" className="rounded-xl bg-[#e1d7f8] px-3 py-2 text-xs font-semibold text-[#39206f]" data-testid="occupancy-report-backup-notice">{backupNotice}</p>}
 
-          <section className="space-y-3 rounded-2xl border border-[#e7e1e9] bg-white p-4" aria-labelledby="occupancy-restore-heading">
+          <section className="space-y-3 rounded-2xl border border-[#e2e4e8] bg-white p-4" aria-labelledby="occupancy-restore-heading">
             <div>
-              <h3 id="occupancy-restore-heading" className="text-sm font-extrabold text-[#252033]">Restaurar backup de check-ins</h3>
-              <p className="mt-1 text-xs text-[#77717f]">A prévia detecta IDs repetidos e aulas coincidentes. Nada muda antes da confirmação; dados financeiros não são alterados.</p>
+              <h3 id="occupancy-restore-heading" className="text-sm font-extrabold text-[#13454D]">Restaurar backup de check-ins</h3>
+              <p className="mt-1 text-xs text-[#71757f]">A prévia detecta IDs repetidos e aulas coincidentes. Nada muda antes da confirmação; dados financeiros não são alterados.</p>
             </div>
             <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void readBackup(event)} data-testid="input-occupancy-backup-file" />
             <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()} disabled={previewRestore.isPending || restoreBackup.isPending} data-testid="button-select-occupancy-backup"><Upload size={14} /> {previewRestore.isPending ? 'Validando backup…' : 'Selecionar arquivo JSON'}</button>
             {restoreError && <p role="alert" className="rounded-xl bg-[#fff3f1] px-3 py-2 text-xs font-semibold text-[#a24f45]" data-testid="occupancy-restore-error">{restoreError}</p>}
-            {restoreNotice && <p role="status" className="rounded-xl bg-[#edf8d7] px-3 py-2 text-xs font-semibold text-[#50652a]" data-testid="occupancy-restore-notice">{restoreNotice}</p>}
+            {restoreNotice && <p role="status" className="rounded-xl bg-[#e1d7f8] px-3 py-2 text-xs font-semibold text-[#39206f]" data-testid="occupancy-restore-notice">{restoreNotice}</p>}
             {uploadedBackup && restorePreview && (
-              <div className="space-y-3 rounded-xl bg-[#f7f4fa] p-3" data-testid="occupancy-restore-preview">
-                <p className="text-xs font-bold text-[#4c3c64]">{uploadedBackup.period}: {uploadedBackup.counts.records} check-in(s), {uploadedBackup.counts.modalities} modalidade(s).{uploadedBackup.partial ? ' Backup parcial.' : ' Todo o histórico ativo de check-ins.'}</p>
+              <div className="space-y-3 rounded-xl bg-[#f4f9fa] p-3" data-testid="occupancy-restore-preview">
+                <p className="text-xs font-bold text-[#185660]">{uploadedBackup.period}: {uploadedBackup.counts.records} check-in(s), {uploadedBackup.counts.modalities} modalidade(s).{uploadedBackup.partial ? ' Backup parcial.' : ' Todo o histórico ativo de check-ins.'}</p>
                 <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                   <span>Novos: <strong>{restorePreview.counts.recordsToInsert}</strong></span>
                   <span>Idênticos: <strong>{restorePreview.counts.recordsIdentical}</strong></span>
@@ -435,21 +435,21 @@ export default function OccupancyReportsDialog({
                 {restorePreview.conflicts.map((conflict) => {
                   const key = `${conflict.entityType}:${conflict.backupId}`;
                   return (
-                    <div key={key} className="grid gap-2 rounded-lg border border-[#e4ddeb] bg-white p-3 sm:grid-cols-[1fr_220px] sm:items-center">
-                      <p className="text-xs text-[#5f5867]">{conflict.reason}<span className="mt-1 block text-[10px] text-[#8a8491]">Backup: {conflict.backupId} · existente: {conflict.existingId}</span></p>
+                    <div key={key} className="grid gap-2 rounded-lg border border-[#dbebed] bg-white p-3 sm:grid-cols-[1fr_220px] sm:items-center">
+                      <p className="text-xs text-[#585d67]">{conflict.reason}<span className="mt-1 block text-[10px] text-[#848891]">Backup: {conflict.backupId} · existente: {conflict.existingId}</span></p>
                       <select className={inputClass} value={restoreActions[key] ?? 'ignore'} onChange={(event) => setRestoreActions({ ...restoreActions, [key]: event.target.value as OccupancyBackupRestoreAction['action'] })} aria-label={`Ação para conflito ${conflict.backupId}`}>
                         {conflict.options.map((action) => <option key={action} value={action}>{conflictActionLabel(action)}</option>)}
                       </select>
                     </div>
                   );
                 })}
-                <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#7656b8] px-4 text-xs font-bold text-white hover:bg-[#6845a6] disabled:opacity-50" onClick={() => setConfirmRestore(true)} disabled={restoreBackup.isPending} data-testid="button-confirm-occupancy-restore">Revisar e confirmar restauração</button>
+                <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#1a717e] px-4 text-xs font-bold text-white hover:bg-[#186976] disabled:opacity-50" onClick={() => setConfirmRestore(true)} disabled={restoreBackup.isPending} data-testid="button-confirm-occupancy-restore">Revisar e confirmar restauração</button>
               </div>
             )}
           </section>
 
           <AlertDialog open={confirmRestore} onOpenChange={setConfirmRestore}>
-            <AlertDialogContent className="rounded-[22px] border-[#e7e1e9] bg-[#fffefc]">
+            <AlertDialogContent className="rounded-[22px] border-[#e2e4e8] bg-[#fdfdfe]">
               <AlertDialogHeader>
                 <AlertDialogTitle>Confirmar restauração dos check-ins?</AlertDialogTitle>
                 <AlertDialogDescription>

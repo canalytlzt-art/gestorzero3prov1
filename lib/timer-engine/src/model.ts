@@ -1,0 +1,269 @@
+import { z } from "zod";
+
+/**
+ * Domínio do Zero3 PRO Timer.
+ *
+ * Conceitos separados (não misturar):
+ * - ProgramContent: conteúdo de treino (blocos). Usado pela programação diária,
+ *   pela adaptação de uma aula e pelos modelos da biblioteca.
+ * - Programação diária (D1 `timer_programs`): data + conteúdo + status de publicação.
+ * - Instância de aula (D1 `timer_class_instances`): horário/coach/vínculo com a programação,
+ *   com adaptação própria opcional.
+ * - Sessão ativa (Durable Object): snapshot congelado do conteúdo + relógio.
+ * - Modelo reutilizável (D1 `timer_templates`): só existe quando salvo explicitamente.
+ */
+
+export const BLOCK_CATEGORIES = [
+  "briefing",
+  "aquecimento",
+  "mobilidade",
+  "ativacao",
+  "skill",
+  "tecnica",
+  "forca",
+  "weightlifting",
+  "ginastica",
+  "condicionamento",
+  "wod",
+  "core",
+  "acessorios",
+  "descanso",
+  "volta_calma",
+  "personalizada",
+] as const;
+export type BlockCategory = (typeof BLOCK_CATEGORIES)[number];
+
+export const CATEGORY_LABELS: Record<BlockCategory, string> = {
+  briefing: "Briefing",
+  aquecimento: "Aquecimento",
+  mobilidade: "Mobilidade",
+  ativacao: "Ativação",
+  skill: "Skill",
+  tecnica: "Técnica",
+  forca: "Força",
+  weightlifting: "Weightlifting",
+  ginastica: "Ginástica",
+  condicionamento: "Condicionamento",
+  wod: "WOD",
+  core: "Core",
+  acessorios: "Acessórios",
+  descanso: "Descanso",
+  volta_calma: "Volta à calma",
+  personalizada: "Personalizada",
+};
+
+export const TIMER_FORMATS = [
+  "none",
+  "amrap",
+  "for_time",
+  "rounds_for_time",
+  "emom",
+  "tabata",
+  "intervals",
+  "strength",
+  "countdown",
+  "stopwatch",
+] as const;
+export type TimerFormat = (typeof TIMER_FORMATS)[number];
+
+export const FORMAT_LABELS: Record<TimerFormat, string> = {
+  none: "Sem cronômetro",
+  amrap: "AMRAP",
+  for_time: "For Time",
+  rounds_for_time: "Rounds For Time",
+  emom: "EMOM",
+  tabata: "Tabata",
+  intervals: "Intervalos",
+  strength: "Strength",
+  countdown: "Countdown",
+  stopwatch: "Stopwatch",
+};
+
+/** Limites de segurança: evitam timelines gigantes ou durações absurdas. */
+export const LIMITS = {
+  maxDurationSec: 4 * 60 * 60,
+  maxIntervalSec: 60 * 60,
+  maxRounds: 100,
+  maxIntervals: 120,
+  maxSteps: 20,
+  maxBlocks: 40,
+  maxSegments: 2000,
+  maxPrepSec: 120,
+  maxText: 4000,
+} as const;
+
+const durationSec = z.number().int().min(1).max(LIMITS.maxDurationSec);
+const optionalCapSec = z.number().int().min(1).max(LIMITS.maxDurationSec).nullable();
+const intervalSec = z.number().int().min(1).max(LIMITS.maxIntervalSec);
+const rounds = z.number().int().min(1).max(LIMITS.maxRounds);
+
+export const timerConfigSchema = z.discriminatedUnion("format", [
+  z.object({ format: z.literal("none") }),
+  z.object({ format: z.literal("amrap"), durationSec }),
+  z.object({ format: z.literal("for_time"), capSec: optionalCapSec }),
+  z.object({ format: z.literal("rounds_for_time"), rounds, capSec: optionalCapSec }),
+  z.object({
+    format: z.literal("emom"),
+    intervalSec,
+    intervals: z.number().int().min(1).max(LIMITS.maxIntervals),
+    /** Movimentos alternados por intervalo (minuto 1: A, minuto 2: B...). */
+    labels: z.array(z.string().max(80)).max(LIMITS.maxSteps).default([]),
+  }),
+  z.object({
+    format: z.literal("tabata"),
+    workSec: intervalSec,
+    restSec: z.number().int().min(0).max(LIMITS.maxIntervalSec),
+    rounds,
+  }),
+  z.object({
+    format: z.literal("intervals"),
+    steps: z
+      .array(
+        z.object({
+          label: z.string().max(80).default(""),
+          kind: z.enum(["work", "rest"]),
+          durationSec: intervalSec,
+        }),
+      )
+      .min(1)
+      .max(LIMITS.maxSteps),
+    repeat: rounds,
+  }),
+  z.object({
+    format: z.literal("strength"),
+    sets: z.number().int().min(1).max(30),
+    restSec: z.number().int().min(0).max(LIMITS.maxIntervalSec),
+    /** null = série concluída manualmente pelo coach. */
+    workSec: intervalSec.nullable(),
+  }),
+  z.object({ format: z.literal("countdown"), durationSec }),
+  z.object({ format: z.literal("stopwatch"), capSec: optionalCapSec }),
+]);
+export type TimerConfig = z.infer<typeof timerConfigSchema>;
+
+export const movementLineSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** Nome livre (aceita nomes personalizados). */
+  name: z.string().max(120),
+  /** Referência opcional ao catálogo. */
+  movementId: z.string().max(64).nullable().default(null),
+  reps: z.string().max(60).default(""),
+  load: z.string().max(60).default(""),
+  percent: z.string().max(30).default(""),
+  distance: z.string().max(30).default(""),
+  calories: z.string().max(30).default(""),
+  unit: z.string().max(20).default(""),
+  notes: z.string().max(400).default(""),
+});
+export type MovementLine = z.infer<typeof movementLineSchema>;
+
+export const alertsSchema = z.object({
+  countdown: z.boolean().default(true),
+  halfway: z.boolean().default(false),
+  lastMinute: z.boolean().default(true),
+  last10: z.boolean().default(true),
+});
+export type BlockAlerts = z.infer<typeof alertsSchema>;
+
+export const blockSchema = z.object({
+  id: z.string().min(1).max(64),
+  category: z.enum(BLOCK_CATEGORIES),
+  customCategory: z.string().max(40).default(""),
+  name: z.string().max(80).default(""),
+  /** Texto público exibido na TV. */
+  description: z.string().max(LIMITS.maxText).default(""),
+  /** Notas privadas dos professores: nunca vão para a TV. */
+  coachNotes: z.string().max(LIMITS.maxText).default(""),
+  movements: z.array(movementLineSchema).max(40).default([]),
+  variants: z
+    .object({
+      rx: z.string().max(LIMITS.maxText).default(""),
+      scaled: z.string().max(LIMITS.maxText).default(""),
+      beginner: z.string().max(LIMITS.maxText).default(""),
+    })
+    .default({}),
+  timer: timerConfigSchema,
+  /** null = usa a preparação padrão do programa. */
+  prepSec: z.number().int().min(0).max(LIMITS.maxPrepSec).nullable().default(null),
+  /** Ao terminar o bloco: segue sozinho (auto) ou aguarda o coach (manual). */
+  transition: z.enum(["auto", "manual"]).default("manual"),
+  alerts: alertsSchema.default({}),
+});
+export type Block = z.infer<typeof blockSchema>;
+export type BlockInput = z.input<typeof blockSchema>;
+
+export const programContentSchema = z.object({
+  blocks: z.array(blockSchema).max(LIMITS.maxBlocks).default([]),
+  defaultPrepSec: z.number().int().min(0).max(LIMITS.maxPrepSec).default(10),
+  /** Se true, a preparação conta no tempo esportivo (padrão: não conta). */
+  prepCountsAsSport: z.boolean().default(false),
+  publicNotes: z.string().max(LIMITS.maxText).default(""),
+});
+export type ProgramContent = z.infer<typeof programContentSchema>;
+export type ProgramContentInput = z.input<typeof programContentSchema>;
+
+export function emptyProgramContent(): ProgramContent {
+  return programContentSchema.parse({});
+}
+
+/** Conteúdo público: remove notas privadas (usado para TV e pessoas sem autorização). */
+export function publicProgramContent(content: ProgramContent): ProgramContent {
+  return {
+    ...content,
+    blocks: content.blocks.map((block) => ({ ...block, coachNotes: "" })),
+  };
+}
+
+export function categoryLabel(block: Pick<Block, "category" | "customCategory">): string {
+  if (block.category === "personalizada" && block.customCategory.trim()) {
+    return block.customCategory.trim();
+  }
+  return CATEGORY_LABELS[block.category];
+}
+
+/** Duração estimada de um bloco em segundos (null quando depende do coach). */
+export function estimateBlockSec(block: Block, defaultPrepSec = 10): number | null {
+  const t = block.timer;
+  let core: number | null;
+  switch (t.format) {
+    case "none":
+      core = null;
+      break;
+    case "amrap":
+    case "countdown":
+      core = t.durationSec;
+      break;
+    case "for_time":
+    case "rounds_for_time":
+    case "stopwatch":
+      core = t.capSec;
+      break;
+    case "emom":
+      core = t.intervalSec * t.intervals;
+      break;
+    case "tabata":
+      core = t.workSec * t.rounds + t.restSec * Math.max(0, t.rounds - 1);
+      break;
+    case "intervals":
+      core = t.steps.reduce((sum, step) => sum + step.durationSec, 0) * t.repeat;
+      break;
+    case "strength":
+      core = t.workSec === null ? null : t.workSec * t.sets + t.restSec * Math.max(0, t.sets - 1);
+      break;
+  }
+  if (core === null) return null;
+  const prep = t.format === "none" ? 0 : (block.prepSec ?? defaultPrepSec);
+  return core + prep;
+}
+
+/** Estimativa total da aula; blocos manuais entram como desconhecidos. */
+export function estimateProgramSec(content: ProgramContent): { knownSec: number; openBlocks: number } {
+  let knownSec = 0;
+  let openBlocks = 0;
+  for (const block of content.blocks) {
+    const sec = estimateBlockSec(block, content.defaultPrepSec);
+    if (sec === null) openBlocks += 1;
+    else knownSec += sec;
+  }
+  return { knownSec, openBlocks };
+}

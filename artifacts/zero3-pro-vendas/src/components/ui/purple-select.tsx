@@ -19,7 +19,7 @@ export function PurpleSelect({ value, options, onValueChange, testId, className 
     <Select value={value} onValueChange={onValueChange}>
       <SelectTrigger
         className={cn(
-          'h-10 w-full justify-between border-[#e7e2ea] bg-[#fffefc] px-3 text-xs font-medium text-[#443d50] shadow-none focus:ring-2 focus:ring-[#9477bf]/20',
+          'h-10 w-full justify-between border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium text-[#3f444e] shadow-none focus:ring-2 focus:ring-[#217684]/20',
           className,
         )}
         data-testid={testId}
@@ -31,7 +31,7 @@ export function PurpleSelect({ value, options, onValueChange, testId, className 
         side="bottom"
         align="start"
         sideOffset={4}
-        className="z-[80] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] border-[#5c4088] bg-[#65479c] p-1 text-white shadow-[0_12px_32px_rgba(40,30,60,.28)]"
+        className="z-[80] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] border-[#1a5f69] bg-[#1c6470] p-1 text-white shadow-[0_12px_32px_rgba(40,30,60,.28)]"
       >
         {options.map((option, index) => (
           <SelectItem

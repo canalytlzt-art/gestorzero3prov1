@@ -253,22 +253,22 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
   };
 
   return <Dialog open={open} onOpenChange={close}>
-    <DialogContent className="max-h-[92dvh] w-[min(96vw,1100px)] overflow-hidden border-[#e7e1e9] bg-[#fffefc] p-0 text-[#332d40] sm:max-w-[1100px]" aria-describedby="occupancy-import-description">
+    <DialogContent className="max-h-[92dvh] w-[min(96vw,1100px)] overflow-hidden border-[#e2e4e8] bg-[#fdfdfe] p-0 text-[#31343c] sm:max-w-[1100px]" aria-describedby="occupancy-import-description">
       <div className="flex max-h-[92dvh] flex-col">
-        <DialogHeader className="border-b border-[#ece7ee] px-5 py-5 pr-12 sm:px-7">
+        <DialogHeader className="border-b border-[#e8eaed] px-5 py-5 pr-12 sm:px-7">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#eee8f7] text-[#7656b8]"><FileSpreadsheet size={18}/></span>
-            <div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#8a8491]">Importação · etapa 3 de 6</p><DialogTitle className="mt-1 text-xl font-extrabold tracking-[-.04em]">Importar check-ins</DialogTitle>
-              <DialogDescription id="occupancy-import-description" className="mt-1 text-xs leading-5 text-[#77717f]">A planilha é lida neste navegador. Os bytes não são enviados nem armazenados.</DialogDescription></div>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#e7f6f8] text-[#1a717e]"><FileSpreadsheet size={18}/></span>
+            <div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#848891]">Importação · etapa 3 de 6</p><DialogTitle className="mt-1 text-xl font-extrabold tracking-[-.04em]">Importar check-ins</DialogTitle>
+              <DialogDescription id="occupancy-import-description" className="mt-1 text-xs leading-5 text-[#71757f]">A planilha é lida neste navegador. Os bytes não são enviados nem armazenados.</DialogDescription></div>
           </div>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="space-y-5 p-4 sm:p-6">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#cfc4dc] bg-[#faf8fc] px-4 py-5 text-center transition hover:bg-[#f5f1f9]">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#c0dce0] bg-[#f8fcfc] px-4 py-5 text-center transition hover:bg-[#f1f8f9]">
               <input className="sr-only" type="file" accept=".xlsx,.csv" disabled={busy} onChange={(event) => void handleFile(event.target.files?.[0])} aria-label="Selecionar planilha XLSX ou CSV"/>
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-[#7656b8] shadow-sm"><Upload size={16}/></span>
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-[#1a717e] shadow-sm"><Upload size={16}/></span>
               <span className="mt-2 text-xs font-extrabold">{filename || "Selecionar arquivo XLSX ou CSV"}</span>
-              <span className="mt-1 text-[10px] text-[#8a8491]">O arquivo permanece somente na memória desta sessão.</span>
+              <span className="mt-1 text-[10px] text-[#848891]">O arquivo permanece somente na memória desta sessão.</span>
             </label>
             {parsed && <>
               <div className="grid grid-cols-3 gap-2" aria-label="Resumo da importação">
@@ -276,45 +276,45 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
                 <Count label="Já importados" value={counts.known} color="violet"/>
                 <Count label="Revisar" value={counts.attention} color="rose"/>
               </div>
-              <section className="rounded-2xl border border-[#ece7ee] bg-white p-4">
-                <div className="flex items-center justify-between gap-2"><div><h3 className="text-xs font-extrabold">Abas da planilha</h3><p className="mt-1 text-[10px] text-[#8a8491]">{parsed.sheets.length} abas · {parsed.blankCount} linhas vazias ignoradas</p></div></div>
-                <div className="mt-3 flex flex-wrap gap-2">{parsed.sheets.map((sheet) => <label key={sheet.name} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[11px] font-bold ${sheet.selected ? "border-[#c7b7dd] bg-[#f5f1fa] text-[#5d4a78]" : "border-[#ebe7ed] bg-[#fbfafb] text-[#837d89]"}`}>
-                  <input type="checkbox" checked={sheet.selected} onChange={() => toggleSheet(sheet.name)} className="accent-[#7656b8]"/>
+              <section className="rounded-2xl border border-[#e8eaed] bg-white p-4">
+                <div className="flex items-center justify-between gap-2"><div><h3 className="text-xs font-extrabold">Abas da planilha</h3><p className="mt-1 text-[10px] text-[#848891]">{parsed.sheets.length} abas · {parsed.blankCount} linhas vazias ignoradas</p></div></div>
+                <div className="mt-3 flex flex-wrap gap-2">{parsed.sheets.map((sheet) => <label key={sheet.name} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[11px] font-bold ${sheet.selected ? "border-[#278b9a] bg-[#f1f9fa] text-[#1a5d68]" : "border-[#e8e9ec] bg-[#fafafb] text-[#7d8189]"}`}>
+                  <input type="checkbox" checked={sheet.selected} onChange={() => toggleSheet(sheet.name)} className="accent-[#1a717e]"/>
                   <span>{sheet.name}</span><span className="font-mono text-[9px] opacity-70">{sheet.entryCount}</span>{sheet.hidden && <span className="text-[9px]">oculta</span>}
                 </label>)}</div>
               </section>
-              {modalityAssociations.length > 0 && <section className="space-y-3 rounded-2xl border border-[#e7def1] bg-[#faf8fc] p-4">
-                <div><h3 className="text-xs font-extrabold text-[#51445f]">Confirmar modalidade semelhante</h3><p className="mt-1 text-[10px] leading-4 text-[#817b89]">Nenhuma associação é automática. Se os nomes significarem a mesma modalidade, associe aqui uma vez para este envio.</p></div>
-                {modalityAssociations.map(({ sourceName, target }) => <label key={sourceName} className="grid gap-2 text-[10px] font-semibold text-[#5c5367] sm:grid-cols-[1fr_260px] sm:items-center">
+              {modalityAssociations.length > 0 && <section className="space-y-3 rounded-2xl border border-[#ddeff2] bg-[#f8fcfc] p-4">
+                <div><h3 className="text-xs font-extrabold text-[#494e5a]">Confirmar modalidade semelhante</h3><p className="mt-1 text-[10px] leading-4 text-[#7b7f89]">Nenhuma associação é automática. Se os nomes significarem a mesma modalidade, associe aqui uma vez para este envio.</p></div>
+                {modalityAssociations.map(({ sourceName, target }) => <label key={sourceName} className="grid gap-2 text-[10px] font-semibold text-[#545966] sm:grid-cols-[1fr_260px] sm:items-center">
                   <span><b>{sourceName}</b> na planilha corresponde a {target.name} já cadastrado?</span>
-                  <select value={modalityMappings[sourceName] ?? ""} onChange={(event) => void updateModalityMapping(sourceName, event.target.value)} className="h-10 rounded-lg border border-[#d9cee5] bg-white px-3 text-xs font-semibold text-[#51445f]">
+                  <select value={modalityMappings[sourceName] ?? ""} onChange={(event) => void updateModalityMapping(sourceName, event.target.value)} className="h-10 rounded-lg border border-[#cce3e7] bg-white px-3 text-xs font-semibold text-[#494e5a]">
                     <option value="">Manter como modalidade separada</option>
                     <option value={target.id}>Associar a {target.name}</option>
                   </select>
                 </label>)}
                 {modalitiesQuery.isError && <p role="status" className="text-[10px] text-[#8e3d33]">Não foi possível carregar modalidades existentes; a importação manterá os nomes da planilha separados.</p>}
               </section>}
-              {(parsed.missingYear || parsed.scaleDecisions.length > 0) && <section className="space-y-3 rounded-2xl border border-[#e9d9a7] bg-[#fffaf0] p-4">
+              {(parsed.missingYear || parsed.scaleDecisions.length > 0) && <section className="space-y-3 rounded-2xl border border-[#e9d9a7] bg-[#f6f7f9] p-4">
                 <div><h3 className="text-xs font-extrabold text-[#665126]">Confirmações necessárias</h3><p className="mt-1 text-[10px] leading-4 text-[#81724c]">A prévia só libera após resolver todas as escolhas. Nenhum valor será ajustado sem sua confirmação.</p></div>
                 {parsed.missingYear && <label className="block text-[10px] font-bold uppercase tracking-[.08em] text-[#81724c]">Ano dos períodos sem ano
-                  <input type="number" min="1900" max="2199" value={year} onChange={(e) => setYear(e.target.value)} placeholder={parsed.yearsFound.length ? `Ex.: ${parsed.yearsFound[0]}` : "AAAA"} className="mt-1.5 h-10 w-full max-w-[200px] rounded-lg border border-[#e7dcbf] bg-white px-3 text-sm font-semibold text-[#443d50]"/>
+                  <input type="number" min="1900" max="2199" value={year} onChange={(e) => setYear(e.target.value)} placeholder={parsed.yearsFound.length ? `Ex.: ${parsed.yearsFound[0]}` : "AAAA"} className="mt-1.5 h-10 w-full max-w-[200px] rounded-lg border border-[#e7dcbf] bg-white px-3 text-sm font-semibold text-[#3f444e]"/>
                 </label>}
                 {parsed.scaleDecisions.map((decision) => <fieldset key={decision.key} className="rounded-xl border border-[#eee4ca] bg-white p-3">
                   <legend className="px-1 text-[10px] font-bold text-[#665126]">{decision.sheet} · coluna {decision.column}</legend>
                   <p className="text-[10px] text-[#81724c]">Exemplo encontrado: <b className="font-mono">{decision.example}</b></p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {(["percent", "fraction"] as const).map((choice) => <label key={choice} className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[10px] font-bold ${scales[decision.key] === choice ? "border-[#9b8757] bg-[#fff8e6]" : "border-[#eee9dd]"}`}>
+                    {(["percent", "fraction"] as const).map((choice) => <label key={choice} className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[10px] font-bold ${scales[decision.key] === choice ? "border-[#9b8757] bg-[#eff1f6]" : "border-[#dfe3ec]"}`}>
                       <input type="radio" name={`scale-${decision.key}`} checked={scales[decision.key] === choice} onChange={() => setScales((value) => ({ ...value, [decision.key]: choice }))} className="accent-[#8a7139]"/>
                       {choice === "percent" ? "0–100 representa percentual" : "0–1 representa fração"}
                     </label>)}
                   </div>
                 </fieldset>)}
-                <button type="button" onClick={() => void resolveOptions()} disabled={!choicesResolved || busy} className={`${button} bg-[#7656b8] text-white hover:bg-[#6748a7]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Check size={14}/>} Aplicar escolhas e conferir</button>
+                <button type="button" onClick={() => void resolveOptions()} disabled={!choicesResolved || busy} className={`${button} bg-[#1a717e] text-white hover:bg-[#1a6975]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Check size={14}/>} Aplicar escolhas e conferir</button>
               </section>}
-              <section className="overflow-hidden rounded-2xl border border-[#ece7ee] bg-white">
-                <div className="flex flex-col gap-1 border-b border-[#ece7ee] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-xs font-extrabold">Revisão das linhas</h3><p className="mt-1 text-[10px] text-[#8a8491]">Origem preservada por aba e célula. Linhas pendentes, ignoradas ou sobrepostas nunca são enviadas.</p></div><span className="text-[10px] font-semibold text-[#8a8491]">{items.length} linhas analisadas</span></div>
+              <section className="overflow-hidden rounded-2xl border border-[#e8eaed] bg-white">
+                <div className="flex flex-col gap-1 border-b border-[#e8eaed] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-xs font-extrabold">Revisão das linhas</h3><p className="mt-1 text-[10px] text-[#848891]">Origem preservada por aba e célula. Linhas pendentes, ignoradas ou sobrepostas nunca são enviadas.</p></div><span className="text-[10px] font-semibold text-[#848891]">{items.length} linhas analisadas</span></div>
                 <div className="max-h-[min(40dvh,420px)] overflow-auto">
-                  <ul className="divide-y divide-[#f0edf1]">
+                  <ul className="divide-y divide-[#edeef1]">
                     {items.map(({ local, remote, conflictUpdate, keepBothConfirmed, included }) => {
                       const blocked = overlapBlocked.has(local.index);
                       const duplicateKey = duplicateKeyByIndex.get(local.index);
@@ -330,11 +330,11 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
                           ? `Este escopo também aparece em ${duplicatePeer?.local.sourceSheet} · ${duplicatePeer?.local.sourceCell}. Importe só uma linha ou confirme que são aulas diferentes.`
                           : remote?.message || local.reason || "Aguardando conferência da base.";
                       return <li key={local.index} className="grid gap-2 px-4 py-3 sm:grid-cols-[22px_minmax(130px,.8fr)_minmax(150px,1fr)_minmax(200px,1.5fr)_auto] sm:items-center">
-                        <input type="checkbox" aria-label={`Incluir linha ${local.sourceSheet} ${local.sourceCell}`} checked={included} disabled={local.status !== "ready" || !selectedSheets.has(local.sourceSheet) || remote?.status === "already_imported" || remote?.status === "duplicate_in_file"} onChange={(e) => toggleRow(local.index, e.target.checked)} className="accent-[#7656b8]"/>
-                        <div className="min-w-0"><p className="truncate text-[11px] font-extrabold">{local.modalityName || "Modalidade não identificada"}</p><p className="mt-1 font-mono text-[9px] text-[#8a8491]">{local.sourceSheet} · {local.sourceCell}</p></div>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-[#5c5367]">
+                        <input type="checkbox" aria-label={`Incluir linha ${local.sourceSheet} ${local.sourceCell}`} checked={included} disabled={local.status !== "ready" || !selectedSheets.has(local.sourceSheet) || remote?.status === "already_imported" || remote?.status === "duplicate_in_file"} onChange={(e) => toggleRow(local.index, e.target.checked)} className="accent-[#1a717e]"/>
+                        <div className="min-w-0"><p className="truncate text-[11px] font-extrabold">{local.modalityName || "Modalidade não identificada"}</p><p className="mt-1 font-mono text-[9px] text-[#848891]">{local.sourceSheet} · {local.sourceCell}</p></div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-[#545966]">
                           <span>{formatPeriod(local.period)}{local.kind === "daily" && local.period && getWeekdayName(local.period) ? ` · ${getWeekdayName(local.period)}` : ""}</span>
-                          <span className="rounded bg-[#f3f0f5] px-1.5 py-0.5">{local.kind === "daily" ? "Diário" : local.kind === "monthly" ? "Mensal" : "Tipo —"}</span>
+                          <span className="rounded bg-[#f1f2f4] px-1.5 py-0.5">{local.kind === "daily" ? "Diário" : local.kind === "monthly" ? "Mensal" : "Tipo —"}</span>
                           {(local.startTime || local.endTime) && <span className="tabular-nums">{local.startTime || "—"}{local.endTime ? `–${local.endTime}` : ""}</span>}
                           {(local.presences !== null || local.capacity !== null) && <span className="tabular-nums">{local.presences ?? "—"}/{local.capacity ?? "—"}</span>}
                           {local.aggregatorPresences !== null && <span className="tabular-nums">Agregadores: {local.aggregatorPresences}</span>}
@@ -342,31 +342,31 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
                           {local.reportedPercentage !== null && <span className="tabular-nums">Planilha: {pct(local.reportedPercentage)}</span>}
                         </div>
                         <div className="min-w-0"><span className={`inline-flex rounded-full px-2 py-1 text-[9px] font-extrabold ${badgeClass(shownStatus)}`}>{statusLabel(shownStatus)}</span>
-                          <p className="mt-1 text-[10px] leading-4 text-[#817b89]">{rowMessage}</p>
-                          {remote?.status === "conflict" && remote.existingRecord && <p className="mt-1 text-[10px] text-[#746b7c]">Atual: {remote.existingRecord.modalityName} · {formatPeriod(remote.existingRecord.period)}{remote.existingRecord.kind === "daily" && getWeekdayName(remote.existingRecord.period) ? ` · ${getWeekdayName(remote.existingRecord.period)}` : ""} · {remote.existingRecord.startTime || "sem horário"} · {remote.existingRecord.presences ?? "—"}/{remote.existingRecord.capacity ?? "—"} · Agregadores: {remote.existingRecord.aggregatorPresences ?? "Não informado"} · {pct(remote.existingRecord.percentage)}</p>}
+                          <p className="mt-1 text-[10px] leading-4 text-[#7b7f89]">{rowMessage}</p>
+                          {remote?.status === "conflict" && remote.existingRecord && <p className="mt-1 text-[10px] text-[#6b707c]">Atual: {remote.existingRecord.modalityName} · {formatPeriod(remote.existingRecord.period)}{remote.existingRecord.kind === "daily" && getWeekdayName(remote.existingRecord.period) ? ` · ${getWeekdayName(remote.existingRecord.period)}` : ""} · {remote.existingRecord.startTime || "sem horário"} · {remote.existingRecord.presences ?? "—"}/{remote.existingRecord.capacity ?? "—"} · Agregadores: {remote.existingRecord.aggregatorPresences ?? "Não informado"} · {pct(remote.existingRecord.percentage)}</p>}
                         </div>
                         <div className="space-y-2">
                           {remote?.status === "conflict" && local.status === "ready" && <label className="inline-flex items-center gap-2 text-[10px] font-bold text-[#8e3d33]"><input type="checkbox" checked={conflictUpdate} onChange={(e) => toggleConflict(local.index, e.target.checked)} className="accent-[#a24f45]"/> Atualizar registro existente</label>}
-                          {local.status === "ready" && (remote?.status === "conflict" || (localDuplicate && remote?.status === "new")) && <label className="flex items-start gap-2 text-[10px] font-bold leading-4 text-[#695287]">
-                            <input type="checkbox" checked={keepBothConfirmed} onChange={(e) => toggleKeepBoth(local.index, e.target.checked)} className="mt-0.5 accent-[#7656b8]"/>
+                          {local.status === "ready" && (remote?.status === "conflict" || (localDuplicate && remote?.status === "new")) && <label className="flex items-start gap-2 text-[10px] font-bold leading-4 text-[#1B626D]">
+                            <input type="checkbox" checked={keepBothConfirmed} onChange={(e) => toggleKeepBoth(local.index, e.target.checked)} className="mt-0.5 accent-[#1a717e]"/>
                             <span>Confirmo que são aulas distintas; manter ambas</span>
                           </label>}
                         </div>
                       </li>;
                     })}
-                    {!items.length && <li className="px-4 py-8 text-center text-xs text-[#8a8491]">{previewing ? "Conferindo planilha…" : "Aplique as confirmações para exibir a prévia."}</li>}
+                    {!items.length && <li className="px-4 py-8 text-center text-xs text-[#848891]">{previewing ? "Conferindo planilha…" : "Aplique as confirmações para exibir a prévia."}</li>}
                   </ul>
                 </div>
               </section>
             </>}
             {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-[#f1d0ca] bg-[#fff3f1] px-3.5 py-3 text-xs font-semibold leading-5 text-[#8e3d33]"><AlertCircle size={15} className="mt-0.5 shrink-0"/><span>{error}</span></div>}
-            {(progress || results.length > 0) && <div className="rounded-xl bg-[#f5f2f7] px-4 py-3 text-xs" role="status" aria-live="polite"><p className="font-bold text-[#51465f]">{progress || "Importação parcial"}</p>{results.length > 0 && <p className="mt-1 text-[10px] text-[#817b89]">{results.length} respostas processadas · {results.filter((r) => r.status === "inserted").length} novas · {results.filter((r) => r.status === "updated").length} atualizadas · {results.filter((r) => ["conflict", "duplicate_in_batch"].includes(r.status)).length} pendentes</p>}</div>}
+            {(progress || results.length > 0) && <div className="rounded-xl bg-[#f1f7f8] px-4 py-3 text-xs" role="status" aria-live="polite"><p className="font-bold text-[#4a4f5b]">{progress || "Importação parcial"}</p>{results.length > 0 && <p className="mt-1 text-[10px] text-[#7b7f89]">{results.length} respostas processadas · {results.filter((r) => r.status === "inserted").length} novas · {results.filter((r) => r.status === "updated").length} atualizadas · {results.filter((r) => ["conflict", "duplicate_in_batch"].includes(r.status)).length} pendentes</p>}</div>}
           </div>
         </div>
-        <div className="flex flex-col-reverse gap-2 border-t border-[#ece7ee] bg-[#fffefc] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <button type="button" onClick={() => close(false)} disabled={busy} className={`${button} border border-[#ded7e7] bg-white text-[#5d4a78] hover:bg-[#f7f4fa]`}><X size={14}/> Fechar</button>
-          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"><span className="text-center text-[10px] font-semibold text-[#817b89]">{commitReady.length} linhas prontas para importar</span>
-            <button type="button" onClick={() => void commit()} disabled={!commitReady.length || !choicesResolved || busy} aria-busy={busy} className={`${button} bg-[#d7f500] text-[#262b15] hover:bg-[#c9e600]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Upload size={14}/>} Importar selecionadas</button>
+        <div className="flex flex-col-reverse gap-2 border-t border-[#e8eaed] bg-[#fdfdfe] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <button type="button" onClick={() => close(false)} disabled={busy} className={`${button} border border-[#d4e7ea] bg-white text-[#1a5d68] hover:bg-[#f4f9fa]`}><X size={14}/> Fechar</button>
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"><span className="text-center text-[10px] font-semibold text-[#7b7f89]">{commitReady.length} linhas prontas para importar</span>
+            <button type="button" onClick={() => void commit()} disabled={!commitReady.length || !choicesResolved || busy} aria-busy={busy} className={`${button} bg-[#571bda] text-[#331d63] hover:bg-[#5219cd]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Upload size={14}/>} Importar selecionadas</button>
           </div>
         </div>
       </div>
@@ -375,14 +375,14 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
 }
 
 function Count({ label, value, color }: { label: string; value: number; color: "lime" | "violet" | "rose" }) {
-  const colors = { lime: "bg-[#f1f7df] text-[#526c27]", violet: "bg-[#f2edf8] text-[#624b82]", rose: "bg-[#fff1ee] text-[#985348]" };
+  const colors = { lime: "bg-[#e7dff7] text-[#3b2172]", violet: "bg-[#ecf7f9] text-[#1b606a]", rose: "bg-[#fff1ee] text-[#985348]" };
   return <div className={`rounded-xl px-3 py-2.5 ${colors[color]}`}><p className="text-[9px] font-bold uppercase tracking-[.09em] opacity-75">{label}</p><p className="mt-0.5 font-mono text-lg font-bold tabular-nums">{value}</p></div>;
 }
 function badgeClass(status?: string) {
-  if (status === "new" || status === "ready") return "bg-[#edf5dc] text-[#58742b]";
-  if (status === "already_imported") return "bg-[#f1edf6] text-[#695685]";
+  if (status === "new" || status === "ready") return "bg-[#e4dcf5] text-[#3f247b]";
+  if (status === "already_imported") return "bg-[#edf5f6] text-[#636978]";
   if (status === "conflict" || status === "pending") return "bg-[#fff0ec] text-[#9c5144]";
-  return "bg-[#f2f0f2] text-[#77717f]";
+  return "bg-[#f0f1f2] text-[#71757f]";
 }
 function toPreviewInput(
   entry: ParsedOccupancyImport["entries"][number],

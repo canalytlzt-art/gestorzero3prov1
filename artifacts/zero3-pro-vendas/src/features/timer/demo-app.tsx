@@ -1,0 +1,49 @@
+import { useMemo, type ReactNode } from 'react';
+import { useLocation } from 'wouter';
+import { TimerProvider } from './context';
+import type { TimerBackend } from './backend/types';
+import { TvPage } from './pages/tv-page';
+import { TimerRoutes } from './timer-module';
+
+/** Casca da prévia local (somente demonstração; nunca entra no build de produção). */
+
+export function DemoTimerApp({ backend, roleSwitcher }: { backend: TimerBackend; roleSwitcher: ReactNode }) {
+  const [location] = useLocation();
+  const content = useMemo(() => <TimerRoutes />, []);
+  if (location.startsWith('/demo/tv')) {
+    return (
+      <TimerProvider backend={backend} base="/demo/timer" tvPath="/demo/tv">
+        <div className="relative">
+          <TvPage />
+          <div className="pointer-events-none fixed left-2 top-2 z-50 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold uppercase text-black" data-testid="demo-badge">Demonstração · dados fictícios</div>
+        </div>
+      </TimerProvider>
+    );
+  }
+  return (
+    <TimerProvider backend={backend} base="/demo/timer" tvPath="/demo/tv">
+      <div className="min-h-[100dvh] bg-[var(--z3-bg)] text-[var(--z3-text)]">
+        <div className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-3 bg-amber-400 px-4 py-2 text-center text-xs font-bold text-black" role="note" data-testid="demo-banner">
+          MODO DEMONSTRAÇÃO LOCAL · dados fictícios, sem login e sem servidor (sincroniza abas deste navegador) {roleSwitcher}
+        </div>
+        <header className="border-b border-[var(--z3-border)] bg-[var(--z3-surface)]">
+          <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-10">
+            <div className="flex items-center gap-6">
+              <img src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/logo.svg`} alt="Zero3 PRO" className="h-10 w-[138px] rounded-[11px]" title="Logo atual do repositório (provisória até o arquivo oficial novo)" data-logo-status="provisoria" />
+              <nav className="hidden items-center gap-1 lg:flex" aria-label="Navegação principal (demonstração)">
+                {['Lançamentos', 'Check-in', 'Scoreboard', 'Gráficos'].map((label) => <span key={label} className="rounded-full px-4 py-2 text-[13px] font-semibold text-[var(--z3-text-3)]" title="Módulo exige login (não disponível na demonstração)">{label}</span>)}
+                <span className="rounded-full bg-[var(--z3-cyan-soft)] px-4 py-2 text-[13px] font-semibold text-[var(--z3-cyan-ink)]">Timer</span>
+              </nav>
+            </div>
+            <span className="z3-chip">Prévia local</span>
+          </div>
+        </header>
+        <main className="mx-auto max-w-[1440px] px-4 pb-12 pt-6 sm:px-7 lg:px-10">
+          <p className="z3-eyebrow">zero3 pro / treinos e aulas</p>
+          <h1 className="mb-5 mt-1 font-[family-name:var(--z3-font-display)] text-[clamp(2rem,4vw,3rem)] font-extrabold tracking-[-0.06em]">Timer<span className="text-[var(--z3-cyan)]">.</span></h1>
+          {content}
+        </main>
+      </div>
+    </TimerProvider>
+  );
+}

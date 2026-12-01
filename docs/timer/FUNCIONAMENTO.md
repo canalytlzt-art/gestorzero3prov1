@@ -1,0 +1,28 @@
+# Zero3 PRO Timer — Como funciona (guia de uso)
+
+## Para o Head Coach
+1. **Timer → Calendário** (mensal/semanal/diária) ou **Programação semanal**.
+2. Clique no dia → **Criar programação** → monte os blocos (Briefing, Aquecimento, Mobilidade, Skill, Força, WOD…). Cada bloco tem formato de cronômetro, tempos, rounds, movimentos (com sugestões, aceita nomes livres), cargas, versões RX/Scaled/Iniciante, notas privadas e alertas.
+3. **Colar WOD em texto** transforma o texto em blocos; revise as sugestões antes de salvar.
+4. **Prévia na TV** mostra exatamente o que a TV exibirá (sem notas privadas).
+5. **Salvar rascunho** → **Publicar agora** ou **Agendar divulgação**.
+6. **Vincular a todas as aulas do dia** usa a programação como base de cada horário.
+7. Semana pronta? **Duplicar para a próxima semana** (gera rascunhos).
+
+## Para o Coach
+1. **Visão geral** mostra suas aulas de hoje.
+2. Na aula: **Adaptar** muda só aquele horário (descrição, movimentos, tempos, descansos, RX/Scaled).
+3. **Central de Comando** (celular): carregar a aula → **Iniciar** → pausar/continuar, avançar etapa, ±10 s/±1 min, marcar rounds, mensagem na TV, painel da TV, silenciar, alerta.
+4. **Cronômetro rápido**: escolha o tipo, ajuste e **Iniciar na TV** — sem cadastrar aula.
+
+## Na TV
+1. Abra `/tv` no navegador da TV. Sem pareamento, aparece um código de 6 caracteres.
+2. Um administrador digita o código em **Salas e dispositivos → Parear TV**.
+3. Toque em **Ativar som e tela cheia** uma vez (exigência dos navegadores).
+4. Ociosa, a TV mostra a aula do horário/próxima aula, avisos e mensagem institucional; atualiza sozinha na virada do dia; nunca inicia aula sozinha.
+
+## Prévia local (sem login)
+```powershell
+node scripts/dev/timer-demo.mjs
+```
+Gestor: http://127.0.0.1:5173/demo/timer · TV: http://127.0.0.1:5173/demo/tv (abas do mesmo navegador sincronizam). O banner amarelo indica dados fictícios; o seletor "Perfil simulado" alterna Administrador/Head Coach/Coach.

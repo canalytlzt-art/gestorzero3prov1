@@ -18,5 +18,11 @@
       "migrations_dir": "../../scripts/d1/migrations"
     }
   ],
+  // Zero3 PRO Timer: estado ao vivo de cada sala (Durable Object SQLite, disponível no plano Free).
+  // Adicionado somente ao ambiente de teste; wrangler.jsonc (produção) não foi alterado.
+  "durable_objects": {
+    "bindings": [{ "name": "TIMER_ROOM", "class_name": "TimerRoom" }]
+  },
+  "migrations": [{ "tag": "timer-v1", "new_sqlite_classes": ["TimerRoom"] }],
   "workers_dev": true
 }

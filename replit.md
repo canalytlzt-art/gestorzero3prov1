@@ -44,7 +44,7 @@ Aplicativo administrativo para vendas, Scoreboard financeira, ocupação das aul
 
 ## Product
 
-O escopo deste gestor inclui vendas, produtos, cancelamentos/estornos, metas, Scoreboard financeira, ocupação, modalidades, importação de planilhas, gráficos, relatórios e backups/restaurações. Não incorporar funcionalidades de leaderboard esportivo, baterias ou modo TV sem comprovar que pertencem a este produto.
+O escopo deste gestor inclui vendas, produtos, cancelamentos/estornos, metas, Scoreboard financeira, ocupação, modalidades, importação de planilhas, gráficos, relatórios e backups/restaurações. Desde 2026-11-30, inclui também o módulo **Zero3 PRO Timer** (programação de aulas, cronômetros, Central de Comando e modo TV), autorizado pelo responsável — ver `docs/timer/`. Leaderboard esportivo e baterias continuam fora do escopo sem aprovação. O Timer existe apenas no Worker (exceção aprovada à paridade com o Express).
 
 ## User preferences
 
@@ -53,7 +53,7 @@ O escopo deste gestor inclui vendas, produtos, cancelamentos/estornos, metas, Sc
 
 ## Gotchas
 
-- `wrangler.test.jsonc` ainda referencia o mesmo `database_id` da configuração principal; não fazer deploy de teste até substituí-lo pelo ID real do D1 isolado.
+- `wrangler.test.jsonc` usa um `database_id` placeholder (zeros); não fazer deploy de teste até substituí-lo pelo ID real do D1 isolado. Ele também declara o Durable Object `TimerRoom` (somente teste).
 - O snapshot local em `.local/cloudflare-prep/` e arquivos SQLite são privados; nunca adicioná-los ao Git.
 - O importador `scripts/d1/import_snapshot_to_d1.py` é local-only e deve continuar usando `--local` e seu `--persist-to` explícito.
 - A configuração de Runtime do Worker, as variáveis de build `VITE_*` e o processo Express são camadas separadas.

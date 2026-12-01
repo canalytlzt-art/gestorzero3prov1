@@ -147,7 +147,7 @@ export function DownloadPdfButton({
       type="button"
       onClick={() => { void beginDashboardPdf(scope, title, period); }}
       disabled={disabled}
-      className={`dashboard-pdf-hide inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#e5ddec] bg-[#faf8fc] font-bold text-[#65479c] transition hover:bg-[#f0eaf6] disabled:cursor-not-allowed disabled:opacity-50 ${compact ? 'h-8 px-2.5 text-[10px]' : 'h-9 px-3 text-xs'}`}
+      className={`dashboard-pdf-hide inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#dbebee] bg-[#f8fcfc] font-bold text-[#1c6470] transition hover:bg-[#e9f5f7] disabled:cursor-not-allowed disabled:opacity-50 ${compact ? 'h-8 px-2.5 text-[10px]' : 'h-9 px-3 text-xs'}`}
       aria-label={`Baixar PDF de ${title}`}
       data-testid={`button-download-pdf-${scope}`}
     >

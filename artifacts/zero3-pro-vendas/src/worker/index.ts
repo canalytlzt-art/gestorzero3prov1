@@ -3,6 +3,9 @@ import { apiError, json, routeError } from "./http";
 import type { WorkerEnv } from "./types";
 import { handleSalesRequest } from "./sales";
 import { handleOccupancyRequest } from "./occupancy";
+import { handleTimerPublicRequest, handleTimerRequest } from "./timer/routes";
+
+export { TimerRoom } from "./timer/room-do";
 
 const API_PREFIX = "/api";
 const CLERK_PROXY_PREFIX = `${API_PREFIX}/__clerk`;
@@ -13,6 +16,7 @@ const API_ROOTS = [
   "/products",
   "/sales",
   "/sales-goals",
+  "/timer",
 ] as const;
 
 async function handleApi(request: Request, env: WorkerEnv): Promise<Response> {
@@ -36,6 +40,12 @@ async function handleApi(request: Request, env: WorkerEnv): Promise<Response> {
         "access-control-max-age": "600",
       },
     });
+  }
+
+  // Timer: pareamento e leitura da TV (cookie de dispositivo, sem sessão Clerk).
+  if (path.startsWith("/timer/")) {
+    const publicResponse = await handleTimerPublicRequest(request, env, path);
+    if (publicResponse) return publicResponse;
   }
 
   const validation = await getAuthContext(request, env);
@@ -73,6 +83,11 @@ async function handleApi(request: Request, env: WorkerEnv): Promise<Response> {
       authorized: auth.authorized,
       code: auth.authorized ? "authorized" : "admin_not_allowlisted",
     });
+  }
+  // Timer tem perfis próprios (coach/head coach) resolvidos no backend; não libera outras rotas.
+  if (path === "/timer" || path.startsWith("/timer/")) {
+    const timerResponse = await handleTimerRequest(request, env, auth, path);
+    if (timerResponse) return timerResponse;
   }
   if (!auth.authorized) {
     return apiError(

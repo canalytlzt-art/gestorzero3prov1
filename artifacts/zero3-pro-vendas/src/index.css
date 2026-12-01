@@ -1,8 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap');
 @layer theme, base, clerk, components, utilities;
 @import 'tailwindcss';
 @import '@clerk/themes/shadcn.css';
 @import 'tw-animate-css';
+@import './styles/zero3-tokens.css';
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
@@ -81,64 +82,64 @@
   --elevate-1: rgba(0, 0, 0, 0.03);
   --elevate-2: rgba(0, 0, 0, 0.08);
 
-  --background: 42 36% 97%;
+  --background: 220 25% 97%;
 
-  --foreground: 254 19% 17%;
+  --foreground: 222 10% 17%;
 
-  --border: 255 19% 88%;
+  --border: 222 10% 88%;
 
-  --card: 0 0% 100%;
+  --card: 222 0% 100%;
 
-  --card-foreground: 254 19% 17%;
+  --card-foreground: 222 10% 17%;
 
-  --card-border: 255 19% 90%;
+  --card-border: 222 10% 90%;
 
-  --sidebar: 250 35% 95%;
+  --sidebar: 188 39% 95%;
 
-  --sidebar-foreground: 254 19% 17%;
+  --sidebar-foreground: 222 10% 17%;
 
-  --sidebar-border: 255 19% 88%;
+  --sidebar-border: 222 10% 88%;
 
-  --sidebar-primary: 263 46% 48%;
+  --sidebar-primary: 188 74% 28%;
 
-  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-primary-foreground: 222 0% 100%;
 
-  --sidebar-accent: 85 73% 85%;
+  --sidebar-accent: 259 73% 85%;
 
-  --sidebar-accent-foreground: 254 19% 17%;
+  --sidebar-accent-foreground: 222 10% 17%;
 
-  --sidebar-ring: 263 46% 48%;
+  --sidebar-ring: 188 74% 28%;
 
-  --popover: 0 0% 100%;
+  --popover: 222 0% 100%;
 
-  --popover-foreground: 254 19% 17%;
+  --popover-foreground: 222 10% 17%;
 
-  --popover-border: 255 19% 88%;
+  --popover-border: 222 10% 88%;
 
-  --primary: 263 46% 48%;
+  --primary: 188 74% 28%;
 
-  --primary-foreground: 0 0% 100%;
+  --primary-foreground: 222 0% 100%;
 
-  --secondary: 85 73% 85%;
+  --secondary: 259 73% 85%;
 
-  --secondary-foreground: 254 19% 17%;
+  --secondary-foreground: 222 10% 17%;
 
-  --muted: 250 28% 94%;
+  --muted: 188 35% 94%;
 
-  --muted-foreground: 252 10% 47%;
+  --muted-foreground: 222 10% 47%;
 
-  --accent: 85 73% 85%;
+  --accent: 259 73% 85%;
 
-  --accent-foreground: 254 19% 17%;
+  --accent-foreground: 222 10% 17%;
 
   --destructive: 0 68% 52%;
 
-  --destructive-foreground: 0 0% 100%;
+  --destructive-foreground: 222 0% 100%;
 
-  --input: 255 19% 88%;
-  --ring: 263 46% 48%;
-  --chart-1: 263 46% 48%;
-  --chart-2: 85 73% 58%;
+  --input: 222 10% 88%;
+  --ring: 188 74% 28%;
+  --chart-1: 188 74% 28%;
+  --chart-2: 259 73% 58%;
   --chart-3: 29 73% 62%;
   --chart-4: 192 39% 54%;
   --chart-5: 337 43% 66%;
@@ -230,65 +231,65 @@
   --elevate-1: rgba(255, 255, 255, 0.04);
   --elevate-2: rgba(255, 255, 255, 0.09);
 
-  --background: 254 19% 12%;
+  --background: 222 10% 12%;
 
-  --foreground: 42 36% 96%;
+  --foreground: 220 25% 96%;
 
-  --border: 254 14% 27%;
+  --border: 222 10% 27%;
 
-  --card: 254 18% 16%;
+  --card: 222 10% 16%;
 
-  --card-foreground: 42 36% 96%;
+  --card-foreground: 220 25% 96%;
 
-  --card-border: 254 14% 27%;
+  --card-border: 222 10% 27%;
 
-  --sidebar: 254 21% 10%;
+  --sidebar: 222 10% 10%;
 
-  --sidebar-foreground: 42 36% 96%;
+  --sidebar-foreground: 220 25% 96%;
 
-  --sidebar-border: 254 14% 27%;
+  --sidebar-border: 222 10% 27%;
 
-  --sidebar-primary: 263 62% 72%;
+  --sidebar-primary: 188 92% 36%;
 
-  --sidebar-primary-foreground: 254 19% 12%;
+  --sidebar-primary-foreground: 222 10% 12%;
 
-  --sidebar-accent: 85 48% 28%;
+  --sidebar-accent: 259 55% 28%;
 
-  --sidebar-accent-foreground: 42 36% 96%;
+  --sidebar-accent-foreground: 220 25% 96%;
 
-  --sidebar-ring: 263 62% 72%;
+  --sidebar-ring: 188 92% 36%;
 
-  --popover: 254 18% 16%;
+  --popover: 222 10% 16%;
 
-  --popover-foreground: 42 36% 96%;
+  --popover-foreground: 220 25% 96%;
 
-  --popover-border: 254 14% 27%;
+  --popover-border: 222 10% 27%;
 
-  --primary: 263 62% 72%;
+  --primary: 188 92% 36%;
 
-  --primary-foreground: 254 19% 12%;
+  --primary-foreground: 222 10% 12%;
 
-  --secondary: 85 48% 28%;
+  --secondary: 259 55% 28%;
 
-  --secondary-foreground: 42 36% 96%;
+  --secondary-foreground: 220 25% 96%;
 
-  --muted: 254 14% 22%;
+  --muted: 222 10% 22%;
 
-  --muted-foreground: 252 12% 69%;
+  --muted-foreground: 222 10% 69%;
 
-  --accent: 85 48% 28%;
+  --accent: 259 55% 28%;
 
-  --accent-foreground: 42 36% 96%;
+  --accent-foreground: 220 25% 96%;
 
   --destructive: 0 62% 52%;
 
-  --destructive-foreground: 0 0% 100%;
+  --destructive-foreground: 222 0% 100%;
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
-  --input: 254 14% 27%;
-  --ring: 263 62% 72%;
-  --chart-1: 263 62% 72%;
-  --chart-2: 85 73% 62%;
+  --input: 222 10% 27%;
+  --ring: 188 92% 36%;
+  --chart-1: 188 92% 36%;
+  --chart-2: 259 73% 62%;
   --chart-3: 29 73% 68%;
   --chart-4: 192 43% 67%;
   --chart-5: 337 48% 72%;
@@ -337,7 +338,7 @@
 }
 
 @layer components {
-  .app-shell { min-height: 100dvh; background: #f7f5f1; }
+  .app-shell { min-height: 100dvh; background: #f1f3f7; }
   .wordmark { font-family: var(--app-font-serif); letter-spacing: -0.075em; }
   .eyebrow { letter-spacing: .15em; text-transform: uppercase; }
   .page-enter { animation: rise-in .45s cubic-bezier(.2,.75,.25,1) both; }
@@ -529,7 +530,7 @@
     border: 0 !important;
     border-radius: 0 !important;
     background: #fff !important;
-    color: #342d40 !important;
+    color: #31343c !important;
   }
 
   body[data-zero3-pdf-scope] [data-pdf-hide-on-export] { display: none !important; }
@@ -577,7 +578,7 @@
   body[data-zero3-pdf-scope="complete-goals"] .dashboard-pdf-goals-content { max-width: 270mm; margin: 5mm auto 0; }
   body[data-zero3-pdf-scope="complete-goals"] .dashboard-pdf-goals-content h2 {
     margin: 0 0 3mm;
-    color: #594275;
+    color: #195B65;
     font-size: 13pt;
     font-weight: 800;
     break-after: avoid-page;
@@ -634,7 +635,7 @@
     border: 0 !important;
     border-radius: 0 !important;
     background: #fff !important;
-    color: #342d40 !important;
+    color: #31343c !important;
   }
 
   [data-testid="grid-complete-management-charts"] {
@@ -695,7 +696,7 @@
   }
   body[data-zero3-pdf-scope="complete-full"][data-zero3-pdf-details="true"] .dashboard-pdf-appendix-card h2 {
     margin: 0 0 1.5mm;
-    color: #594275;
+    color: #195B65;
     font-size: 11pt;
     font-weight: 800;
     break-after: avoid-page;
@@ -722,7 +723,7 @@
     gap: 6mm;
     margin-bottom: 1mm;
     padding: 0 0 3mm;
-    border-bottom: 0.35mm solid #e9e4eb;
+    border-bottom: 0.35mm solid #e5e7ea;
   }
   .dashboard-pdf-page-heading img {
     display: block;
@@ -734,11 +735,11 @@
     display: grid;
     gap: 1mm;
     min-width: 0;
-    color: #342d40;
+    color: #31343c;
   }
   .dashboard-pdf-page-title p {
     margin: 0;
-    color: #7655a8;
+    color: #1d6a76;
     font-size: 7pt;
     font-weight: 800;
     letter-spacing: 0.12em;
@@ -751,7 +752,7 @@
   }
   .dashboard-pdf-page-title span,
   .dashboard-pdf-page-updated {
-    color: #62596d;
+    color: #595f6d;
     font-size: 7pt;
     line-height: 1.35;
   }
@@ -763,9 +764,9 @@
   [data-testid^="chart-complete-"] {
     min-width: 0 !important;
     padding: 3mm !important;
-    border: 0.3mm solid #e9e4eb !important;
+    border: 0.3mm solid #e5e7ea !important;
     border-radius: 3mm !important;
-    background: #fffefc !important;
+    background: #fdfdfe !important;
     box-shadow: none !important;
     break-inside: avoid-page;
     page-break-inside: avoid;
@@ -864,7 +865,7 @@
     margin-inline: auto;
   }
   .dashboard-pdf-chart svg text {
-    fill: #62596d !important;
+    fill: #595f6d !important;
     font-size: 8px !important;
   }
   [data-testid="chart-complete-aggregators"] .dashboard-pdf-chart {
@@ -896,14 +897,14 @@
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    color: #342d40;
+    color: #31343c;
   }
   .dashboard-pdf-table thead { display: table-header-group; }
   .dashboard-pdf-table tfoot { display: table-row-group; }
   .dashboard-pdf-table tr { break-inside: avoid; page-break-inside: avoid; }
   .dashboard-pdf-table th,
   .dashboard-pdf-table td {
-    border: 0.2mm solid #e9e4eb;
+    border: 0.2mm solid #e5e7ea;
     padding: 1mm 0.8mm;
     font-size: 7.1pt;
     line-height: 1.25;
@@ -918,17 +919,17 @@
     line-height: 1.15;
   }
   .dashboard-pdf-table th {
-    background: #f1ebf7 !important;
-    color: #594275;
+    background: #eaf6f8 !important;
+    color: #195B65;
     font-size: 6.7pt;
     font-weight: 800;
   }
-  .dashboard-pdf-table tbody tr:nth-child(even) { background: #faf8fc !important; }
+  .dashboard-pdf-table tbody tr:nth-child(even) { background: #f8fcfc !important; }
   .dashboard-pdf-table tfoot td {
-    background: #f5f8ef !important;
-    color: #455238;
+    background: #f1edfa !important;
+    color: #3E424C;
   }
-  .dashboard-pdf-empty { text-align: center !important; color: #716879; }
+  .dashboard-pdf-empty { text-align: center !important; color: #686D79; }
 
   body[data-zero3-pdf-scope]:not([data-zero3-pdf-scope="complete-full"]) [data-pdf-panel] {
     width: 100%;

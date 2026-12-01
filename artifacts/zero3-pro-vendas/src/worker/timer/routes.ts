@@ -1,0 +1,477 @@
+import {
+  DATE_RE,
+  TIME_RE,
+  can,
+  isValidDate,
+  permissionsFor,
+  pickRelevantClass,
+  programContentSchema,
+  zonedParts,
+  addDays,
+} from "@workspace/timer-engine";
+import { z } from "zod";
+import { apiError, json, readJson } from "../http";
+import type { AuthContext, WorkerEnv } from "../types";
+import {
+  DEVICE_COOKIE,
+  PAIRING_COOKIE,
+  type TimerActor,
+  buildCookie,
+  clearCookie,
+  normalizePairingCode,
+  pairingCode,
+  parseCookies,
+  randomToken,
+  requirePermission,
+  resolveDevice,
+  resolveTimerActor,
+  sha256Hex,
+} from "./access";
+import { INTERNAL_HEADERS } from "./room-do";
+import {
+  SETTINGS_KEYS,
+  type SettingsKey,
+  copyProgram,
+  copyWeek,
+  createAdHocClass,
+  createProgram,
+  deleteTemplate,
+  effectiveClassContent,
+  ensureClass,
+  getClass,
+  getProgram,
+  getRoom,
+  getSettings,
+  getTemplate,
+  httpError,
+  listClasses,
+  listDevices,
+  listMembers,
+  listPrograms,
+  listRooms,
+  listSlots,
+  listTemplates,
+  newId,
+  putSetting,
+  saveTemplate,
+  updateClass,
+  updateProgram,
+  upsertMember,
+  upsertRoom,
+  upsertSlot,
+  visiblePrograms,
+} from "./store";
+
+const PAIRING_TTL_SEC = 10 * 60;
+/** Códigos pendentes simultâneos (todas as origens) e por origem, dentro da validade de 10 min. */
+export const PAIRING_MAX_ACTIVE = 20;
+export const PAIRING_MAX_PER_ORIGIN = 5;
+const DEVICE_COOKIE_TTL_SEC = 400 * 24 * 60 * 60;
+
+async function body<S extends z.ZodTypeAny>(request: Request, schema: S): Promise<z.output<S>> {
+  const parsed = schema.safeParse(await readJson(request));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw httpError(400, `Dados inválidos${issue ? `: ${issue.path.join(".") || "corpo"} — ${issue.message}` : "."}`, "invalid_request");
+  }
+  return parsed.data;
+}
+
+function range(url: URL): { from: string; to: string } {
+  const from = url.searchParams.get("from") ?? "";
+  const to = url.searchParams.get("to") ?? from;
+  if (!isValidDate(from) || !isValidDate(to) || to < from) throw httpError(400, "Período inválido.", "invalid_range");
+  if (Date.parse(to) - Date.parse(from) > 62 * 86_400_000) throw httpError(400, "Período máximo de 62 dias.", "range_too_large");
+  return { from, to };
+}
+
+/** Identidade estável usada pelo DO: e-mail verificado (vincula o coach designado da aula). */
+function doUserId(actor: TimerActor): string {
+  if (actor.role === "display") return actor.userId;
+  return actor.email ? `email:${actor.email.toLowerCase()}` : `clerk:${actor.userId}`;
+}
+
+async function forwardToRoom(env: WorkerEnv, request: Request, roomId: string, actor: TimerActor, suffix: "ws" | "state" | "command"): Promise<Response> {
+  if (!env.TIMER_ROOM) {
+    return apiError(503, "Sessões ao vivo indisponíveis neste ambiente (Durable Object não configurado).", "timer_live_unavailable");
+  }
+  const room = await getRoom(env, roomId);
+  if (!room || !room.active) return apiError(404, "Sala não encontrada.", "room_not_found");
+  if (actor.role === "display" && actor.roomId !== roomId) return apiError(403, "Esta TV está vinculada a outra sala.", "device_room_mismatch");
+  const headers = new Headers(request.headers);
+  for (const key of Object.values(INTERNAL_HEADERS)) headers.delete(key);
+  headers.set(INTERNAL_HEADERS.role, actor.role);
+  headers.set(INTERNAL_HEADERS.user, doUserId(actor));
+  headers.set(INTERNAL_HEADERS.name, encodeURIComponent(actor.name ?? ""));
+  headers.set(INTERNAL_HEADERS.room, room.id);
+  headers.set(INTERNAL_HEADERS.roomName, encodeURIComponent(room.name));
+  headers.delete("cookie");
+  const stub = env.TIMER_ROOM.get(env.TIMER_ROOM.idFromName(room.id));
+  const init: RequestInit = { method: request.method, headers };
+  if (suffix === "command") init.body = await request.text();
+  return stub.fetch(new Request(`https://timer-room/${suffix}`, init));
+}
+
+// ============================================================== rotas públicas (TV)
+
+/**
+ * Rotas sem sessão Clerk: pareamento e leitura da TV (cookie HttpOnly do dispositivo).
+ * Retorna null para deixar a requisição seguir o fluxo autenticado normal.
+ */
+export async function handleTimerPublicRequest(request: Request, env: WorkerEnv, path: string): Promise<Response | null> {
+  const method = request.method;
+
+  if (path === "/timer/pairing/start" && method === "POST") {
+    const code = pairingCode();
+    const secret = randomToken();
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    await env.DB.prepare("DELETE FROM timer_pairing_codes WHERE expires_at < ?").bind(nowIso).run();
+    // Limite de tentativas: rota pública não pode encher o banco nem permitir varredura de códigos.
+    const origin = request.headers.get("cf-connecting-ip") ?? "local";
+    const originHash = await sha256Hex(`pair:${origin}`);
+    const counts = await env.DB.prepare(
+      "SELECT COUNT(*) AS total, SUM(CASE WHEN origin_hash = ? THEN 1 ELSE 0 END) AS mine FROM timer_pairing_codes WHERE claimed_at IS NULL",
+    ).bind(originHash).first<{ total: number; mine: number | null }>();
+    if ((counts?.total ?? 0) >= PAIRING_MAX_ACTIVE || (counts?.mine ?? 0) >= PAIRING_MAX_PER_ORIGIN) {
+      const response = apiError(429, "Muitos pedidos de pareamento. Aguarde alguns minutos e tente novamente.", "pairing_rate_limited");
+      response.headers.set("retry-after", "120");
+      return response;
+    }
+    await env.DB.prepare("INSERT INTO timer_pairing_codes (code, secret_hash, origin_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(code, await sha256Hex(secret), originHash, new Date(now + PAIRING_TTL_SEC * 1000).toISOString(), nowIso)
+      .run();
+    const response = json({ code, expiresAt: new Date(now + PAIRING_TTL_SEC * 1000).toISOString() }, 201);
+    response.headers.append("set-cookie", buildCookie(PAIRING_COOKIE, secret, request, PAIRING_TTL_SEC));
+    return response;
+  }
+
+  if (path === "/timer/pairing/status" && method === "GET") {
+    const secret = parseCookies(request.headers.get("cookie"))[PAIRING_COOKIE];
+    if (!secret) return apiError(404, "Nenhum pareamento em andamento.", "pairing_missing");
+    const row = await env.DB.prepare("SELECT code, device_id, device_token, expires_at FROM timer_pairing_codes WHERE secret_hash = ?")
+      .bind(await sha256Hex(secret)).first<{ code: string; device_id: string | null; device_token: string | null; expires_at: string }>();
+    if (!row || Date.parse(row.expires_at) < Date.now()) return apiError(410, "Código expirado. Gere um novo código.", "pairing_expired");
+    if (!row.device_id || !row.device_token) return json({ paired: false, code: row.code, expiresAt: row.expires_at });
+    // Entrega o token uma única vez e apaga o registro temporário.
+    await env.DB.prepare("DELETE FROM timer_pairing_codes WHERE code = ?").bind(row.code).run();
+    const device = await env.DB.prepare("SELECT room_id FROM timer_devices WHERE id = ?").bind(row.device_id).first<{ room_id: string }>();
+    const response = json({ paired: true, roomId: device?.room_id ?? null });
+    response.headers.append("set-cookie", buildCookie(DEVICE_COOKIE, row.device_token, request, DEVICE_COOKIE_TTL_SEC));
+    response.headers.append("set-cookie", clearCookie(PAIRING_COOKIE, request));
+    return response;
+  }
+
+  if (path.startsWith("/timer/display/")) {
+    const device = await resolveDevice(env, request);
+    if (!device || !device.roomId) return null; // segue para o fluxo Clerk (usuário logado pode ver a TV)
+    return handleDisplay(request, env, path, device, device.roomId);
+  }
+  return null;
+}
+
+async function handleDisplay(request: Request, env: WorkerEnv, path: string, actor: TimerActor, roomId: string): Promise<Response> {
+  if (path === "/timer/display/ws" && request.method === "GET") return forwardToRoom(env, request, roomId, actor, "ws");
+  if (path === "/timer/display/state" && request.method === "GET") return forwardToRoom(env, request, roomId, actor, "state");
+  if (path === "/timer/display/today" && request.method === "GET") {
+    const now = Date.now();
+    const today = zonedParts(now).date;
+    const room = await getRoom(env, roomId);
+    const classes = (await listClasses(env, today, addDays(today, 1))).filter((c) => c.roomId === roomId && c.status !== "cancelled");
+    const items = [];
+    for (const cls of classes) {
+      let content = null;
+      if (cls.id) {
+        const full = await getClass(env, cls.id);
+        if (full) content = (await effectiveClassContent(env, full, { canSeeDrafts: false, publicOnly: true, nowMs: now })).content;
+      } else {
+        // Aula ainda não materializada: usa a programação publicada do dia, se for única.
+        const programs = visiblePrograms(await listPrograms(env, cls.date, cls.date), false, now);
+        if (programs.length === 1) content = programContentSchema.parse({ ...programs[0].content, blocks: programs[0].content.blocks.map((b) => ({ ...b, coachNotes: "" })) });
+      }
+      items.push({ ...cls, content });
+    }
+    const coaches = await listMembers(env);
+    const settings = await getSettings(env);
+    const relevant = pickRelevantClass(items.map((c) => ({ ...c, id: c.id ?? `${c.slotId}:${c.date}` })), now);
+    return json({
+      room,
+      serverNow: now,
+      today,
+      classes: items.map((c) => ({ ...c, coachName: coaches.find((m) => m.id === c.coachId)?.displayName ?? null })),
+      currentKey: relevant.current?.id ?? null,
+      nextKey: relevant.next?.id ?? null,
+      announcements: settings.announcements ?? null,
+      institutional: settings.institutional ?? null,
+    });
+  }
+  return apiError(404, "Rota não encontrada.", "route_not_found");
+}
+
+// ============================================================== rotas autenticadas (Clerk)
+
+const memberInput = z.object({
+  email: z.string().trim().toLowerCase().email().max(200),
+  displayName: z.string().trim().min(1).max(80),
+  role: z.enum(["head_coach", "coach"]),
+  active: z.boolean().default(true),
+});
+const roomInput = z.object({ name: z.string().trim().min(1).max(60), active: z.boolean().default(true) });
+const slotInput = z.object({
+  roomId: z.string().min(1).max(64),
+  weekday: z.number().int().min(0).max(6),
+  startTime: z.string().regex(TIME_RE),
+  durationMin: z.number().int().min(5).max(240),
+  title: z.string().trim().min(1).max(60),
+  defaultCoachId: z.string().max(64).nullable().default(null),
+  active: z.boolean().default(true),
+});
+const programCreate = z.object({ date: z.string().regex(DATE_RE), title: z.string().trim().min(1).max(80), content: programContentSchema });
+const programPatch = z.object({
+  expectedRevision: z.number().int().min(1),
+  date: z.string().regex(DATE_RE).optional(),
+  title: z.string().trim().min(1).max(80).optional(),
+  content: programContentSchema.optional(),
+});
+const publishInput = z.object({ expectedRevision: z.number().int().min(1), publishAt: z.string().datetime().nullable().default(null) });
+const classPatch = z.object({
+  expectedRevision: z.number().int().min(1),
+  title: z.string().trim().min(1).max(60).optional(),
+  startTime: z.string().regex(TIME_RE).optional(),
+  durationMin: z.number().int().min(5).max(240).optional(),
+  coachId: z.string().max(64).nullable().optional(),
+  programId: z.string().max(64).nullable().optional(),
+  override: programContentSchema.nullable().optional(),
+  status: z.enum(["scheduled", "cancelled"]).optional(),
+});
+const templateInput = z.object({
+  name: z.string().trim().min(1).max(80),
+  category: z.string().trim().max(40).default("wod"),
+  description: z.string().max(600).default(""),
+  content: programContentSchema,
+  favorite: z.boolean().default(false),
+  kind: z.enum(["workout", "quick_timer"]).default("workout"),
+});
+
+export async function handleTimerRequest(request: Request, env: WorkerEnv, auth: AuthContext, path: string): Promise<Response | null> {
+  if (path !== "/timer" && !path.startsWith("/timer/")) return null;
+  const actor = await resolveTimerActor(env, auth);
+  if (!actor) return apiError(403, "Seu usuário não tem acesso ao Timer. Peça ao administrador para cadastrá-lo.", "timer_not_member");
+  return routeTimer(request, env, actor, path);
+}
+
+/** Separado para testes (ator injetado). */
+export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerActor, path: string): Promise<Response> {
+  const url = new URL(request.url);
+  const method = request.method;
+  const seg = path.split("/").filter(Boolean); // ["timer", ...]
+  const deny = (permission: Parameters<typeof requirePermission>[1]) => requirePermission(actor, permission);
+
+  // Guarda global: só perfis com timer.view usam as rotas do Timer (a TV usa apenas /timer/display/*).
+  if (!can(actor.role, "timer.view")) {
+    return apiError(403, "Seu perfil não tem permissão para esta ação do Timer.", "timer_forbidden");
+  }
+
+  if (path === "/timer/me" && method === "GET") {
+    const rooms = await listRooms(env);
+    return json({ role: actor.role, name: actor.name, memberId: actor.memberId, email: actor.email, permissions: permissionsFor(actor.role), rooms: rooms.filter((r) => r.active) });
+  }
+
+  // ---- membros
+  if (path === "/timer/members") {
+    if (method === "GET") {
+      // Todos os perfis veem nomes (para a agenda); e-mails só para quem gerencia profissionais.
+      const members = await listMembers(env);
+      return json(can(actor.role, "members.manage") ? members : members.filter((m) => m.active).map((m) => ({ ...m, email: "" })));
+    }
+    if (method === "POST") return deny("members.manage") ?? json(await upsertMember(env, await body(request, memberInput), actor.userId), 201);
+  }
+  if (seg[1] === "members" && seg[2] && method === "PATCH" && seg.length === 3) {
+    return deny("members.manage") ?? json(await upsertMember(env, { id: seg[2], ...(await body(request, memberInput)) }, actor.userId));
+  }
+
+  // ---- salas e dispositivos
+  if (path === "/timer/rooms") {
+    if (method === "GET") return json(await listRooms(env));
+    if (method === "POST") return deny("rooms.manage") ?? json(await upsertRoom(env, await body(request, roomInput)), 201);
+  }
+  if (seg[1] === "rooms" && seg[2] && seg.length === 3 && method === "PATCH") {
+    return deny("rooms.manage") ?? json(await upsertRoom(env, { id: seg[2], ...(await body(request, roomInput)) }));
+  }
+  if (seg[1] === "rooms" && seg[2] && seg.length === 4 && ["ws", "state", "command"].includes(seg[3])) {
+    const denied = deny("session.control");
+    if (denied) return denied;
+    if (seg[3] === "ws" && method === "GET") return forwardToRoom(env, request, seg[2], actor, "ws");
+    if (seg[3] === "state" && method === "GET") return forwardToRoom(env, request, seg[2], actor, "state");
+    if (seg[3] === "command" && method === "POST") return forwardToRoom(env, request, seg[2], actor, "command");
+  }
+  if (path === "/timer/devices" && method === "GET") return deny("rooms.manage") ?? json(await listDevices(env));
+  if (seg[1] === "devices" && seg[2] && method === "DELETE") {
+    const denied = deny("rooms.manage");
+    if (denied) return denied;
+    await env.DB.prepare("UPDATE timer_devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").bind(new Date().toISOString(), seg[2]).run();
+    return json({ revoked: true });
+  }
+  if (path === "/timer/pairing/claim" && method === "POST") {
+    const denied = deny("rooms.manage");
+    if (denied) return denied;
+    const input = await body(request, z.object({ code: z.string(), roomId: z.string().min(1).max(64), name: z.string().trim().min(1).max(60) }));
+    const code = normalizePairingCode(input.code);
+    if (!code) return apiError(400, "Código inválido.", "pairing_invalid");
+    const room = await getRoom(env, input.roomId);
+    if (!room) return apiError(404, "Sala não encontrada.", "room_not_found");
+    const row = await env.DB.prepare("SELECT code, device_id, expires_at FROM timer_pairing_codes WHERE code = ?").bind(code).first<{ code: string; device_id: string | null; expires_at: string }>();
+    if (!row || Date.parse(row.expires_at) < Date.now()) return apiError(410, "Código expirado ou inexistente.", "pairing_expired");
+    if (row.device_id) return apiError(409, "Este código já foi utilizado.", "pairing_used");
+    const token = randomToken();
+    const deviceId = newId();
+    const ts = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO timer_devices (id, room_id, name, token_hash, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(deviceId, room.id, input.name, await sha256Hex(token), actor.userId, ts),
+      env.DB.prepare("UPDATE timer_pairing_codes SET device_id = ?, device_token = ?, claimed_at = ? WHERE code = ? AND device_id IS NULL")
+        .bind(deviceId, token, ts, code),
+    ]);
+    return json({ deviceId, roomId: room.id, name: input.name }, 201);
+  }
+
+  // ---- TV aberta por usuário logado (qualquer perfil do Timer pode visualizar)
+  if (path.startsWith("/timer/display/")) {
+    const roomId = url.searchParams.get("room") ?? (await listRooms(env)).find((r) => r.active)?.id;
+    if (!roomId) return apiError(404, "Nenhuma sala cadastrada.", "room_not_found");
+    const viewer: TimerActor = { ...actor, role: "display", userId: `viewer:${actor.userId}`, roomId };
+    return handleDisplay(request, env, path, viewer, roomId);
+  }
+
+  // ---- grade semanal
+  if (path === "/timer/slots") {
+    if (method === "GET") return json(await listSlots(env));
+    if (method === "POST") return deny("class.assign") ?? json(await upsertSlot(env, await body(request, slotInput)), 201);
+  }
+  if (seg[1] === "slots" && seg[2] && seg.length === 3 && method === "PATCH") {
+    return deny("class.assign") ?? json(await upsertSlot(env, { id: seg[2], ...(await body(request, slotInput)) }));
+  }
+
+  // ---- programação diária
+  const canDrafts = can(actor.role, "timer.view_drafts");
+  if (path === "/timer/programs") {
+    if (method === "GET") {
+      const { from, to } = range(url);
+      return json(visiblePrograms(await listPrograms(env, from, to), canDrafts));
+    }
+    if (method === "POST") {
+      const denied = deny("program.edit");
+      if (denied) return denied;
+      return json(await createProgram(env, await body(request, programCreate), actor.userId), 201);
+    }
+  }
+  if (path === "/timer/programs/copy" && method === "POST") {
+    const denied = deny("program.edit");
+    if (denied) return denied;
+    const input = await body(request, z.object({ programId: z.string().min(1), toDate: z.string().regex(DATE_RE), blockIds: z.array(z.string()).max(40).optional() }));
+    return json(await copyProgram(env, input.programId, input.toDate, actor.userId, input.blockIds), 201);
+  }
+  if (path === "/timer/programs/copy-week" && method === "POST") {
+    const denied = deny("program.edit");
+    if (denied) return denied;
+    const input = await body(request, z.object({ fromWeekStart: z.string().regex(DATE_RE), toWeekStart: z.string().regex(DATE_RE) }));
+    return json(await copyWeek(env, input.fromWeekStart, input.toWeekStart, actor.userId), 201);
+  }
+  if (seg[1] === "programs" && seg[2] && seg.length === 3) {
+    const program = await getProgram(env, seg[2]);
+    if (!program || (!canDrafts && visiblePrograms([program], false).length === 0)) return apiError(404, "Programação não encontrada.", "program_not_found");
+    if (method === "GET") return json(program);
+    if (method === "PATCH") {
+      const denied = deny("program.edit");
+      if (denied) return denied;
+      const input = await body(request, programPatch);
+      return json(await updateProgram(env, program.id, input.expectedRevision, input, actor.userId));
+    }
+  }
+  if (seg[1] === "programs" && seg[2] && (seg[3] === "publish" || seg[3] === "unpublish") && method === "POST") {
+    const denied = deny("program.publish");
+    if (denied) return denied;
+    const input = await body(request, publishInput);
+    const status = seg[3] === "publish" ? "published" : "draft";
+    return json(await updateProgram(env, seg[2], input.expectedRevision, { status, publishAt: status === "published" ? input.publishAt : null }, actor.userId));
+  }
+  if (seg[1] === "programs" && seg[2] && seg[3] === "archive" && method === "POST") {
+    const denied = deny("program.edit");
+    if (denied) return denied;
+    const input = await body(request, z.object({ expectedRevision: z.number().int().min(1) }));
+    return json(await updateProgram(env, seg[2], input.expectedRevision, { status: "archived" }, actor.userId));
+  }
+
+  // ---- aulas
+  if (path === "/timer/classes") {
+    if (method === "GET") {
+      const { from, to } = range(url);
+      return json(await listClasses(env, from, to));
+    }
+    if (method === "POST") {
+      const denied = deny("class.assign");
+      if (denied) return denied;
+      const input = await body(request, z.object({
+        date: z.string().regex(DATE_RE), roomId: z.string().min(1), startTime: z.string().regex(TIME_RE),
+        durationMin: z.number().int().min(5).max(240), title: z.string().trim().min(1).max(60),
+        coachId: z.string().nullable().default(null), programId: z.string().nullable().default(null),
+      }));
+      return json(await createAdHocClass(env, input), 201);
+    }
+  }
+  if (path === "/timer/classes/ensure" && method === "POST") {
+    const denied = deny("timer.view");
+    if (denied) return denied;
+    const input = await body(request, z.object({ slotId: z.string().min(1).max(64), date: z.string().regex(DATE_RE) }));
+    return json(await ensureClass(env, input.slotId, input.date));
+  }
+  if (seg[1] === "classes" && seg[2] && seg.length === 3) {
+    const cls = await getClass(env, seg[2]);
+    if (!cls) return apiError(404, "Aula não encontrada.", "class_not_found");
+    if (method === "GET") {
+      const effective = await effectiveClassContent(env, cls, { canSeeDrafts: canDrafts, publicOnly: false });
+      return json({ class: cls, content: effective.content, source: effective.source, program: effective.program ? { id: effective.program.id, title: effective.program.title, status: effective.program.status, revision: effective.program.revision } : null });
+    }
+    if (method === "PATCH") {
+      const input = await body(request, classPatch);
+      const isOwn = actor.memberId !== null && cls.coachId === actor.memberId;
+      const assigning = input.coachId !== undefined || input.programId !== undefined || input.status !== undefined || input.startTime !== undefined || input.durationMin !== undefined || input.title !== undefined;
+      if (assigning) {
+        const denied = deny("class.assign");
+        if (denied) return denied;
+      }
+      if (input.override !== undefined && !can(actor.role, "class.edit_any") && !(isOwn && can(actor.role, "class.edit_own"))) {
+        return apiError(403, "Você só pode adaptar as suas próprias aulas.", "timer_forbidden");
+      }
+      return json(await updateClass(env, cls.id!, input.expectedRevision, input));
+    }
+  }
+
+  // ---- biblioteca opcional
+  if (path === "/timer/templates") {
+    if (method === "GET") return deny("library.use") ?? json(await listTemplates(env));
+    if (method === "POST") return deny("library.use") ?? json(await saveTemplate(env, await body(request, templateInput), actor.userId), 201);
+  }
+  if (seg[1] === "templates" && seg[2] && seg.length === 3) {
+    const template = await getTemplate(env, seg[2]);
+    if (!template) return apiError(404, "Modelo não encontrado.", "template_not_found");
+    const owns = template.ownerId === actor.userId;
+    if (!owns && !can(actor.role, "library.manage")) return apiError(403, "Apenas o autor ou um Head Coach pode alterar este modelo.", "timer_forbidden");
+    if (method === "PATCH") return json(await saveTemplate(env, { id: template.id, ...(await body(request, templateInput)) }, template.ownerId));
+    if (method === "DELETE") return json({ deleted: await deleteTemplate(env, template.id) });
+  }
+
+  // ---- configurações
+  if (path === "/timer/settings" && method === "GET") return json(await getSettings(env));
+  if (seg[1] === "settings" && seg[2] && method === "PUT") {
+    const denied = deny("settings.manage");
+    if (denied) return denied;
+    if (!SETTINGS_KEYS.includes(seg[2] as SettingsKey)) return apiError(404, "Configuração desconhecida.", "setting_not_found");
+    const value = await readJson(request);
+    if (JSON.stringify(value ?? null).length > 20_000) return apiError(413, "Configuração muito grande.", "payload_too_large");
+    await putSetting(env, seg[2] as SettingsKey, value, actor.userId);
+    return json({ saved: true });
+  }
+
+  return apiError(404, "Rota não encontrada.", "route_not_found");
+}

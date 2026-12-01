@@ -29,6 +29,11 @@ export interface WorkerAssets {
 export interface WorkerEnv {
   DB: D1Database;
   ASSETS: WorkerAssets;
+  /**
+   * Durable Object das salas do Timer. Opcional: sem o binding (ex.: wrangler.jsonc de
+   * produção, que ainda não foi alterado), as rotas de sessão ao vivo respondem 503.
+   */
+  TIMER_ROOM?: import("./timer/runtime-types").DurableObjectNamespaceLike;
   CLERK_SECRET_KEY?: string;
   CLERK_JWT_KEY?: string;
   CLERK_ISSUER?: string;

@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "timer-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/dev/timer-demo.mjs", "5173"],
+      "port": 5173,
+      "url": "http://127.0.0.1:5173"
+    }
+  ]
+}

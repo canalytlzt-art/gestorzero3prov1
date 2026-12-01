@@ -1,0 +1,195 @@
+import { LIMITS, type Block, type ProgramContent, type TimerFormat, categoryLabel } from "./model";
+
+export type SegmentKind = "prep" | "work" | "rest";
+
+/**
+ * Unidade mínima da linha do tempo. Cada bloco vira uma sequência de segmentos.
+ * durationMs = null → segmento aberto (stopwatch/for time sem cap/bloco manual): só termina por comando.
+ */
+export interface Segment {
+  index: number;
+  blockIndex: number;
+  blockId: string;
+  format: TimerFormat;
+  kind: SegmentKind;
+  label: string;
+  durationMs: number | null;
+  direction: "up" | "down";
+  /** Rodada/intervalo/série atual (1-based) quando aplicável. */
+  round: number | null;
+  totalRounds: number | null;
+  /** Conta no tempo esportivo (a preparação não conta, salvo configuração). */
+  countsSport: boolean;
+  /** Ao terminar, aguarda comando "avançar" (transição manual entre blocos). */
+  holdAtEnd: boolean;
+  /** Para for time com cap: exibe também o tempo restante até o limite. */
+  capMs: number | null;
+  /** Último segmento do bloco. */
+  blockEnd: boolean;
+  alerts: Block["alerts"];
+}
+
+export class TimelineError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TimelineError";
+  }
+}
+
+type Draft = Omit<Segment, "index" | "blockIndex" | "blockId" | "format" | "holdAtEnd" | "blockEnd" | "alerts">;
+
+const sec = (value: number) => value * 1000;
+
+function coreSegments(block: Block): Draft[] {
+  const t = block.timer;
+  const name = block.name.trim() || categoryLabel(block);
+  switch (t.format) {
+    case "none":
+      return [{ kind: "work", label: name, durationMs: null, direction: "up", round: null, totalRounds: null, countsSport: false, capMs: null }];
+    case "amrap":
+      return [{ kind: "work", label: name, durationMs: sec(t.durationSec), direction: "down", round: null, totalRounds: null, countsSport: true, capMs: null }];
+    case "countdown":
+      return [{ kind: "work", label: name, durationMs: sec(t.durationSec), direction: "down", round: null, totalRounds: null, countsSport: true, capMs: null }];
+    case "for_time":
+    case "stopwatch":
+      return [{
+        kind: "work",
+        label: name,
+        durationMs: t.capSec === null ? null : sec(t.capSec),
+        direction: "up",
+        round: null,
+        totalRounds: null,
+        countsSport: true,
+        capMs: t.capSec === null ? null : sec(t.capSec),
+      }];
+    case "rounds_for_time":
+      return [{
+        kind: "work",
+        label: name,
+        durationMs: t.capSec === null ? null : sec(t.capSec),
+        direction: "up",
+        round: null,
+        totalRounds: t.rounds,
+        countsSport: true,
+        capMs: t.capSec === null ? null : sec(t.capSec),
+      }];
+    case "emom": {
+      const out: Draft[] = [];
+      for (let i = 0; i < t.intervals; i += 1) {
+        const alt = t.labels.length ? t.labels[i % t.labels.length] : "";
+        out.push({
+          kind: "work",
+          label: alt || name,
+          durationMs: sec(t.intervalSec),
+          direction: "down",
+          round: i + 1,
+          totalRounds: t.intervals,
+          countsSport: true,
+          capMs: null,
+        });
+      }
+      return out;
+    }
+    case "tabata": {
+      const out: Draft[] = [];
+      for (let i = 0; i < t.rounds; i += 1) {
+        out.push({ kind: "work", label: name, durationMs: sec(t.workSec), direction: "down", round: i + 1, totalRounds: t.rounds, countsSport: true, capMs: null });
+        // Sem descanso após o último round.
+        if (t.restSec > 0 && i < t.rounds - 1) {
+          out.push({ kind: "rest", label: "Descanso", durationMs: sec(t.restSec), direction: "down", round: i + 1, totalRounds: t.rounds, countsSport: true, capMs: null });
+        }
+      }
+      return out;
+    }
+    case "intervals": {
+      const out: Draft[] = [];
+      for (let r = 0; r < t.repeat; r += 1) {
+        t.steps.forEach((step, stepIndex) => {
+          const isFinalRest = r === t.repeat - 1 && stepIndex === t.steps.length - 1 && step.kind === "rest";
+          if (isFinalRest) return;
+          out.push({
+            kind: step.kind,
+            label: step.label || (step.kind === "rest" ? "Descanso" : name),
+            durationMs: sec(step.durationSec),
+            direction: "down",
+            round: r + 1,
+            totalRounds: t.repeat,
+            countsSport: true,
+            capMs: null,
+          });
+        });
+      }
+      return out;
+    }
+    case "strength": {
+      const out: Draft[] = [];
+      for (let s = 0; s < t.sets; s += 1) {
+        out.push({
+          kind: "work",
+          label: `${name} · série ${s + 1}`,
+          durationMs: t.workSec === null ? null : sec(t.workSec),
+          direction: t.workSec === null ? "up" : "down",
+          round: s + 1,
+          totalRounds: t.sets,
+          countsSport: true,
+          capMs: null,
+        });
+        if (t.restSec > 0 && s < t.sets - 1) {
+          out.push({ kind: "rest", label: "Descanso", durationMs: sec(t.restSec), direction: "down", round: s + 1, totalRounds: t.sets, countsSport: true, capMs: null });
+        }
+      }
+      return out;
+    }
+  }
+}
+
+/** Compila o conteúdo em uma linha do tempo determinística. */
+export function compileTimeline(content: ProgramContent): Segment[] {
+  const segments: Segment[] = [];
+  content.blocks.forEach((block, blockIndex) => {
+    const drafts: Draft[] = [];
+    const prepSec = block.timer.format === "none" ? 0 : (block.prepSec ?? content.defaultPrepSec);
+    if (prepSec > 0) {
+      drafts.push({
+        kind: "prep",
+        label: "Preparação",
+        durationMs: sec(prepSec),
+        direction: "down",
+        round: null,
+        totalRounds: null,
+        countsSport: content.prepCountsAsSport,
+        capMs: null,
+      });
+    }
+    drafts.push(...coreSegments(block));
+    drafts.forEach((draft, i) => {
+      const blockEnd = i === drafts.length - 1;
+      segments.push({
+        ...draft,
+        index: segments.length,
+        blockIndex,
+        blockId: block.id,
+        format: block.timer.format,
+        blockEnd,
+        // Transição manual: segura no fim do bloco até o coach avançar.
+        holdAtEnd: blockEnd && block.transition === "manual" && draft.durationMs !== null,
+        alerts: block.alerts,
+      });
+      if (segments.length > LIMITS.maxSegments) {
+        throw new TimelineError(`A programação excede ${LIMITS.maxSegments} etapas de cronômetro.`);
+      }
+    });
+  });
+  return segments;
+}
+
+export function blockSegmentRange(segments: Segment[], blockIndex: number): { first: number; last: number } | null {
+  let first = -1;
+  let last = -1;
+  for (const segment of segments) {
+    if (segment.blockIndex !== blockIndex) continue;
+    if (first < 0) first = segment.index;
+    last = segment.index;
+  }
+  return first < 0 ? null : { first, last };
+}
