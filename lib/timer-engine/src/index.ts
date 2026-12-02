@@ -9,3 +9,5 @@ export * from "./schedule";
 export * from "./movements";
 export * from "./parser";
 export * from "./plan";
+export * from "./notices";
+export * from "./grade";

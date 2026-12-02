@@ -9,6 +9,10 @@ import {
   addDays,
   applyRoomCommand,
   can,
+  coachOnDate,
+  normalizeNotices,
+  planGrade,
+  slotActiveOn,
   initialRoom,
   isProgramVisible,
   permissionsFor,
@@ -23,7 +27,9 @@ import {
 import { DEMO_MEMBERS, DEMO_ROOM, demoPrograms, demoSlots, demoTemplates } from './demo-seed';
 import {
   TimerApiError,
+  type Absence,
   type ClassItem,
+  type GradeConfig,
   type Member,
   type Program,
   type RoomConnection,
@@ -47,9 +53,11 @@ const ROLE_KEY = 'zero3-timer-demo-role';
 interface DemoClass extends ClassItem {
   id: string;
   override: ProgramContent | null;
+  hidden?: boolean;
 }
 
 interface DemoDb {
+  absences?: Absence[];
   members: Member[];
   slots: Slot[];
   programs: Program[];
@@ -109,7 +117,8 @@ export function createDemoTimerBackend(): TimerBackend {
         // Normaliza conteúdos antigos com os padrões atuais do schema (ex.: duração da aula).
         return {
           ...db,
-          programs: db.programs.map((p) => ({ ...p, content: programContentSchema.parse(p.content) })),
+          programs: normalizeKinds(db.programs).map((p) => ({ ...p, content: programContentSchema.parse(p.content) })),
+          absences: db.absences ?? [],
           classes: db.classes.map((c) => ({ ...c, override: c.override ? programContentSchema.parse(c.override) : null })),
           templates: db.templates.map((t) => ({ ...t, content: programContentSchema.parse(t.content) })),
         };
@@ -118,22 +127,24 @@ export function createDemoTimerBackend(): TimerBackend {
       }
     }
     if (memory) return memory;
-    memory = {
+    const seeded: DemoDb = {
       members: DEMO_MEMBERS,
       slots: demoSlots(),
       programs: demoPrograms(),
       classes: [],
+      absences: [],
       templates: demoTemplates(),
       settings: {
-        announcements: [
-          { id: 'a1', text: 'Sábado tem Open Box às 09:00 — traga um amigo! (aviso fictício)', active: true },
-          { id: 'a2', text: 'Hidrate-se entre os blocos. (aviso fictício)', active: true },
-        ],
+        announcements: normalizeNotices([
+          { id: 'a1', title: 'Open Box de sábado', message: 'Sábado tem Open Box às 09:00 — traga um amigo! (aviso fictício)', mode: 'frequency', perHour: 4, durationSec: 10, presentation: 'band', animation: 'rise', priority: 2 },
+          { id: 'a2', title: 'Hidratação', message: 'Hidrate-se entre os blocos. (aviso fictício)', mode: 'interval', intervalMin: 20, durationSec: 8, presentation: 'side', animation: 'fade', priority: 1 },
+        ]),
         institutional: { message: 'Zero3 PRO · treine com intenção.' },
+        holidays: [],
       },
     };
-    save(memory);
-    return memory;
+    save(seeded);
+    return seeded;
   };
   const save = (db: DemoDb) => {
     memory = db;
@@ -184,7 +195,10 @@ export function createDemoTimerBackend(): TimerBackend {
 
   const effective = (cls: DemoClass, publicOnly: boolean) => {
     const db = load();
-    const program = cls.programId ? db.programs.find((p) => p.id === cls.programId) ?? null : null;
+    // Sem vínculo explícito: treino PRINCIPAL da data (como o servidor).
+    const program = cls.programId
+      ? db.programs.find((p) => p.id === cls.programId) ?? null
+      : db.programs.find((p) => p.date === cls.date && p.kind === 'main' && p.status !== 'archived' && (isProgramVisible(p, Date.now()) || (can(role(), 'timer.view_drafts') && !publicOnly))) ?? null;
     const published = program ? isProgramVisible(program, Date.now()) : false;
     const allowed = published || (can(role(), 'timer.view_drafts') && !publicOnly);
     let content: ProgramContent | null = null;
@@ -233,16 +247,18 @@ export function createDemoTimerBackend(): TimerBackend {
 
   const listClasses = (from: string, to: string): ClassItem[] => {
     const db = load();
-    const existing = db.classes.filter((c) => c.date >= from && c.date <= to);
-    const taken = new Set(existing.map((c) => `${c.slotId}:${c.date}`));
+    const inRange = db.classes.filter((c) => c.date >= from && c.date <= to);
+    const taken = new Set(inRange.map((c) => `${c.slotId}:${c.date}`));
+    const existing = inRange.filter((c) => !c.hidden);
     const virtual: ClassItem[] = [];
     for (let date = from; date <= to; date = addDays(date, 1)) {
       for (const slot of db.slots) {
-        if (!slot.active || slot.weekday !== weekdayOf(date) || taken.has(`${slot.id}:${date}`)) continue;
-        virtual.push({ id: null, date, slotId: slot.id, roomId: slot.roomId, startTime: slot.startTime, durationMin: slot.durationMin, title: slot.title, coachId: slot.defaultCoachId, programId: null, hasOverride: false, status: 'scheduled', revision: 0 });
+        if (!slotActiveOn(slot, date) || taken.has(`${slot.id}:${date}`)) continue;
+        const coach = coachOnDate(slot.defaultCoachId, date, db.absences ?? []);
+        virtual.push({ id: null, date, slotId: slot.id, roomId: slot.roomId, startTime: slot.startTime, durationMin: slot.durationMin, title: slot.title, coachId: coach.coachId, programId: null, hasOverride: false, status: coach.suspended ? 'cancelled' : 'scheduled', revision: 0, capacity: slot.capacity ?? null, enrolledCount: null, substituted: coach.substituted, suspended: coach.suspended });
       }
     }
-    return [...existing.map(({ override, ...c }) => ({ ...c, hasOverride: override !== null })), ...virtual].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+    return [...existing.map(({ override, hidden: _h, ...c }) => ({ ...c, hasOverride: override !== null })), ...virtual].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
   };
 
   const ensureClass = (slotId: string, date: string): DemoClass => {
@@ -250,8 +266,8 @@ export function createDemoTimerBackend(): TimerBackend {
     const found = db.classes.find((c) => c.slotId === slotId && c.date === date);
     if (found) return found;
     const slot = db.slots.find((s) => s.id === slotId) ?? fail(404, 'Horário não encontrado.', 'slot_not_found');
-    const programs = db.programs.filter((p) => p.date === date && p.status !== 'archived');
-    const cls: DemoClass = { id: uid('cls'), date, slotId, roomId: slot.roomId, startTime: slot.startTime, durationMin: slot.durationMin, title: slot.title, coachId: slot.defaultCoachId, programId: programs.length === 1 ? programs[0].id : null, hasOverride: false, status: 'scheduled', revision: 1, override: null };
+    const coach = coachOnDate(slot.defaultCoachId, date, db.absences ?? []);
+    const cls: DemoClass = { id: uid('cls'), date, slotId, roomId: slot.roomId, startTime: slot.startTime, durationMin: slot.durationMin, title: slot.title, coachId: coach.coachId, programId: null, hasOverride: false, status: coach.suspended ? 'cancelled' : 'scheduled', revision: 1, override: null, capacity: slot.capacity ?? null, enrolledCount: null };
     save({ ...db, classes: [...db.classes, cls] });
     return cls;
   };
@@ -296,7 +312,8 @@ export function createDemoTimerBackend(): TimerBackend {
     createProgram: async (input) => {
       require('program.edit');
       const db = load();
-      const program: Program = { id: uid('prg'), date: input.date, title: input.title, status: 'draft', publishAt: null, content: input.content, revision: 1, updatedAt: new Date().toISOString(), updatedBy: actor().userId };
+      const hasMain = db.programs.some((p) => p.date === input.date && p.kind === 'main' && p.status !== 'archived');
+      const program: Program = { id: uid('prg'), date: input.date, title: input.title, status: 'draft', kind: hasMain ? 'alternative' : 'main', publishAt: null, content: input.content, revision: 1, updatedAt: new Date().toISOString(), updatedBy: actor().userId };
       save({ ...db, programs: [...db.programs, program] });
       return delay(program);
     },
@@ -358,8 +375,10 @@ export function createDemoTimerBackend(): TimerBackend {
       const db = load();
       const cls = db.classes.find((c) => c.id === id) ?? fail(404, 'Aula não encontrada.', 'class_not_found');
       if (cls.revision !== input.expectedRevision) fail(409, 'A aula foi alterada por outra pessoa. Recarregue antes de salvar.', 'class_revision_conflict');
-      const assigning = ['coachId', 'programId', 'status', 'startTime', 'durationMin', 'title'].some((key) => key in input && (input as Record<string, unknown>)[key] !== undefined);
+      const assigning = ['coachId', 'programId', 'status', 'startTime', 'durationMin', 'title', 'capacity'].some((key) => key in input && (input as Record<string, unknown>)[key] !== undefined);
       if (assigning) require('class.assign');
+      const ownClass = cls.coachId !== null && cls.coachId === memberIdForRole[role()];
+      if (input.enrolledCount !== undefined && !ownClass && !can(role(), 'class.assign')) fail(403, 'Somente o coach da aula ou a gestão pode informar inscritos.', 'timer_forbidden');
       if (input.override !== undefined) {
         const own = cls.coachId !== null && cls.coachId === memberIdForRole[role()];
         if (!can(role(), 'class.edit_any') && !(own && can(role(), 'class.edit_own'))) fail(403, 'Você só pode adaptar as suas próprias aulas.', 'timer_forbidden');
@@ -371,6 +390,119 @@ export function createDemoTimerBackend(): TimerBackend {
       save({ ...db, classes: db.classes.map((c) => (c.id === id ? next : c)) });
       const { override, ...rest } = next;
       return delay({ ...rest, hasOverride: override !== null });
+    },
+    makeMainProgram: async (id) => {
+      require('program.edit');
+      const db = load();
+      const target = db.programs.find((p) => p.id === id) ?? fail(404, 'Programação não encontrada.', 'program_not_found');
+      const programs = db.programs.map((p) => (p.date !== target.date ? p : { ...p, kind: p.id === id ? 'main' as const : p.kind === 'main' ? 'alternative' as const : p.kind, revision: p.revision + 1 }));
+      save({ ...db, programs });
+      return delay(programs.find((p) => p.id === id)!);
+    },
+    activateProgram: async (classId, programId, scope, force) => {
+      const db = load();
+      const cls = db.classes.find((c) => c.id === classId) ?? fail(404, 'Aula não encontrada.', 'class_not_found');
+      const own = cls.coachId !== null && cls.coachId === memberIdForRole[role()];
+      if (scope === 'room' || !own) require('class.assign');
+      if (programId) {
+        const p = db.programs.find((x) => x.id === programId);
+        if (!p || p.date !== cls.date) fail(400, 'O treino precisa ser da mesma data da aula.', 'program_date_mismatch');
+        if (!can(role(), 'timer.view_drafts') && !isProgramVisible(p!, Date.now())) fail(403, 'Somente treinos publicados podem ser ativados pelo coach.', 'program_not_published');
+      }
+      if (scope === 'class' && cls.status === 'live' && !force) fail(409, 'A aula está em andamento: confirme a troca da sessão atual.', 'class_live');
+      const targets = scope === 'class' ? [cls] : listClasses(cls.date, cls.date).filter((c) => c.roomId === cls.roomId && c.status === 'scheduled').map((c) => (c.id ? load().classes.find((x) => x.id === c.id)! : ensureClass(c.slotId!, c.date)));
+      const ids = new Set(targets.map((t) => t.id));
+      const fresh = load();
+      save({ ...fresh, classes: fresh.classes.map((c) => (ids.has(c.id) ? { ...c, programId, revision: c.revision + 1 } : c)) });
+      return delay(load().classes.filter((c) => ids.has(c.id)).map(({ override, hidden: _h, ...c }) => ({ ...c, hasOverride: override !== null })));
+    },
+    cancelClass: async (classId, mode) => {
+      require('class.assign');
+      const db = load();
+      const cls = db.classes.find((c) => c.id === classId) ?? fail(404, 'Aula não encontrada.', 'class_not_found');
+      if (cls.status === 'live' || cls.status === 'done') fail(409, 'Aula em andamento ou realizada não pode ser cancelada nem excluída.', 'class_locked');
+      const next: DemoClass = mode === 'restore' ? { ...cls, status: 'scheduled', hidden: false } : { ...cls, status: 'cancelled', hidden: mode === 'remove' };
+      save({ ...db, classes: db.classes.map((c) => (c.id === classId ? { ...next, revision: c.revision + 1 } : c)) });
+      const { override, hidden: _h, ...rest } = next;
+      return delay({ ...rest, hasOverride: override !== null });
+    },
+    overview: async (date) => {
+      const db = load();
+      const classes = listClasses(date, date);
+      // Presenças reais do Check-in (API local da prévia, quando disponível); nunca inventadas.
+      const presences = new Map<string, { presences: number; capacity: number | null }>();
+      try {
+        const res = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/occupancy`, { credentials: 'same-origin' });
+        if (res.ok) {
+          const records = (await res.json()) as Array<{ kind: string; period: string; startTime: string | null; presences: number | null; capacity: number | null }>;
+          for (const r of records) if (r.kind === 'daily' && r.period === date && r.startTime && r.presences !== null) presences.set(r.startTime, { presences: (presences.get(r.startTime)?.presences ?? 0) + r.presences, capacity: r.capacity });
+        }
+      } catch {
+        // sem Check-in disponível: mantém "Não informado"
+      }
+      const programs = db.programs.filter((p) => p.date === date && p.status !== 'archived');
+      const main = programs.find((p) => p.kind === 'main') ?? null;
+      const items = classes.map((c) => {
+        const checkin = presences.get(c.startTime) ?? null;
+        const capacity = c.capacity ?? checkin?.capacity ?? null;
+        return { ...c, coachName: db.members.find((m) => m.id === c.coachId)?.displayName ?? null, roomName: DEMO_ROOM.name, capacity, enrolledCount: c.enrolledCount ?? null, presentCount: checkin?.presences ?? null, remaining: capacity !== null && (c.enrolledCount ?? checkin?.presences) != null ? Math.max(0, capacity - (c.enrolledCount ?? checkin!.presences)) : null };
+      });
+      const count = (s: ClassItem['status']) => items.filter((c) => c.status === s).length;
+      return delay({ date, serverNow: Date.now(), mainProgram: main ? { id: main.id, title: main.title, status: main.status, published: isProgramVisible(main, Date.now()), blocks: main.content.blocks.length } : null, programs: programs.map((p) => ({ id: p.id, title: p.title, status: p.status, kind: p.kind })), totals: { scheduled: items.length, live: count('live'), done: count('done'), cancelled: count('cancelled') }, classes: items });
+    },
+    listAbsences: async () => delay(load().absences ?? []),
+    createAbsence: async (input) => {
+      require('class.assign');
+      if (input.endDate < input.startDate) fail(400, 'Período inválido.', 'invalid_range');
+      const db = load();
+      const absence: Absence = { ...input, id: uid('abs') };
+      save({ ...db, absences: [...(db.absences ?? []), absence] });
+      return delay(absence);
+    },
+    deleteAbsence: async (id) => {
+      require('class.assign');
+      const db = load();
+      save({ ...db, absences: (db.absences ?? []).filter((a) => a.id !== id) });
+    },
+    previewGrade: async (config) => delay(planGrade(config, { slots: load().slots, absences: load().absences ?? [], holidays: (load().settings.holidays ?? []) as string[] })),
+    createGrade: async (config: GradeConfig) => {
+      require('class.assign');
+      const db = load();
+      const plan = planGrade(config, { slots: db.slots, absences: db.absences ?? [], holidays: (db.settings.holidays ?? []) as string[] });
+      if (plan.errors.length) fail(400, plan.errors.join(' '), 'invalid_grade');
+      const seriesId = plan.newSlots.length ? uid('serie') : null;
+      const created: Slot[] = plan.newSlots.map((s) => ({ id: uid('slot'), roomId: config.roomId, weekday: s.weekday, startTime: s.startTime, durationMin: config.durationMin, title: config.title.trim(), defaultCoachId: config.memberId, active: true, startDate: config.startDate, endDate: config.endDate, capacity: config.capacity ?? null, seriesId }));
+      save({ ...db, slots: [...db.slots, ...created] });
+      return delay({ plan, created, seriesId });
+    },
+    changeRecurring: async (slotId, date, scope, change) => {
+      require('class.assign');
+      const db = load();
+      const slot = db.slots.find((s) => s.id === slotId) ?? fail(404, 'Horário não encontrado.', 'slot_not_found');
+      const today = zonedParts(Date.now()).date;
+      if (scope === 'this') {
+        const cls = ensureClass(slotId, date);
+        if (cls.status === 'live' || cls.status === 'done') fail(409, 'Aula em andamento ou realizada não pode ser alterada.', 'class_locked');
+        const fresh = load();
+        save({ ...fresh, classes: fresh.classes.map((c) => (c.id === cls.id ? { ...c, ...change, revision: c.revision + 1 } : c)) });
+        return delay({ scope });
+      }
+      const from = scope === 'following' ? date : slot.startDate && slot.startDate > today ? slot.startDate : today;
+      if (!slot.startDate || slot.startDate < from) {
+        const next: Slot = { ...slot, ...change, id: uid('slot'), startDate: from, seriesId: slot.seriesId ?? slot.id };
+        save({ ...db, slots: [...db.slots.map((s) => (s.id === slotId ? { ...s, endDate: addDays(from, -1) } : s)), next] });
+      } else {
+        save({ ...db, slots: db.slots.map((s) => (s.id === slotId ? { ...s, ...change } : s)) });
+      }
+      return delay({ scope });
+    },
+    endRecurring: async (slotId, date, scope) => {
+      require('class.assign');
+      const db = load();
+      const slot = db.slots.find((s) => s.id === slotId) ?? fail(404, 'Horário não encontrado.', 'slot_not_found');
+      const from = scope === 'following' ? date : zonedParts(Date.now()).date;
+      save({ ...db, slots: db.slots.map((s) => (s.id !== slotId ? s : slot.startDate && slot.startDate >= from ? { ...s, active: false } : { ...s, endDate: addDays(from, -1) })) });
+      return delay({ scope });
     },
     listTemplates: async () => {
       require('library.use');
@@ -442,4 +574,16 @@ export function createDemoTimerBackend(): TimerBackend {
       return delay({ result, version: room.version, room, serverNow: Date.now() });
     },
   };
+}
+
+/** Garante um único principal por data (dados antigos ou duplicados): prefere não arquivado, publicado e mais antigo. */
+function normalizeKinds(programs: Program[]): Program[] {
+  const rank = (p: Program) => (p.status === 'archived' ? 4 : 0) + (p.status === 'published' ? 0 : 2) + (p.kind === 'main' ? 0 : 1);
+  const mainByDate = new Map<string, Program>();
+  for (const p of programs) {
+    if (p.kind === 'alternative') continue;
+    const cur = mainByDate.get(p.date);
+    if (!cur || rank(p) < rank(cur)) mainByDate.set(p.date, p);
+  }
+  return programs.map((p) => ({ ...p, kind: mainByDate.get(p.date) === p ? 'main' : 'alternative' }));
 }

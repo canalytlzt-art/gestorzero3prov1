@@ -287,3 +287,16 @@ input[type='checkbox'].z3-toggle,
     transition: none;
   }
 }
+
+/* ---- Avisos institucionais na TV (animações discretas) ---- */
+@keyframes z3-notice-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes z3-notice-rise { from { opacity: 0; transform: translateY(2.5vh); } to { opacity: 1; transform: none; } }
+@keyframes z3-notice-slide { from { opacity: 0; transform: translateX(4vw); } to { opacity: 1; transform: none; } }
+@keyframes z3-notice-institutional { 0% { opacity: 0; clip-path: inset(0 100% 0 0); } 60% { opacity: 1; } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
+.z3-notice-fade { animation: z3-notice-fade 0.45s ease-out both; }
+.z3-notice-rise { animation: z3-notice-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.z3-notice-slide { animation: z3-notice-slide 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.z3-notice-institutional { animation: z3-notice-institutional 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .z3-notice-fade, .z3-notice-rise, .z3-notice-slide, .z3-notice-institutional { animation: z3-notice-fade 0.2s linear both; }
+}

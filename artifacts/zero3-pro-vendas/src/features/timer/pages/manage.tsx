@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { BookCopy, CalendarPlus, KeyRound, Plus, Save, Star, Trash2, Volume2 } from 'lucide-react';
 import { ROLE_LABELS, WEEKDAY_LABELS, zonedParts } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
@@ -8,7 +8,7 @@ import { useRoom } from '../live/use-room';
 import { sharedAudio } from '../audio/audio-engine';
 import { BlockView } from '../components/block-view';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '../components/ui';
-import type { Announcement, Member, Slot } from '../backend/types';
+import type { Member, Slot } from '../backend/types';
 
 // ------------------------------------------------------------------ Áudio
 export function AudioSettingsPage() {
@@ -51,47 +51,6 @@ export function AudioSettingsPage() {
 }
 
 // ------------------------------------------------------------------ Biblioteca
-export function LibraryPage() {
-  const { backend, base } = useTimer();
-  const qc = useQueryClient();
-  const [, setLocation] = useLocation();
-  const canManage = useCan('library.manage');
-  const canEdit = useCan('program.edit');
-  const list = useQuery({ queryKey: timerKeys.templates(backend.kind), queryFn: () => backend.listTemplates() });
-  const [targetDate, setTargetDate] = useState(zonedParts(Date.now()).date);
-  const invalidate = () => qc.invalidateQueries({ queryKey: timerKeys.templates(backend.kind) });
-  const toggleFav = useMutation({ mutationFn: (id: string) => { const t = list.data!.find((x) => x.id === id)!; return backend.saveTemplate({ ...t, favorite: !t.favorite }); }, onSuccess: invalidate });
-  const remove = useMutation({ mutationFn: (id: string) => backend.deleteTemplate(id), onSuccess: invalidate });
-  const use = useMutation({
-    mutationFn: (id: string) => { const t = list.data!.find((x) => x.id === id)!; return backend.createProgram({ date: targetDate, title: t.name, content: { ...t.content, blocks: t.content.blocks.map((b) => ({ ...b, id: crypto.randomUUID() })) } }); },
-    onSuccess: (p) => { void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }); setLocation(`${base}/programa/${p.id}`); },
-  });
-  return (
-    <div>
-      <PageHeader eyebrow="opcional" title="Biblioteca de WODs">Só contém o que alguém salvou explicitamente. Programações e aulas realizadas não entram aqui automaticamente.</PageHeader>
-      <ErrorNote error={list.error ?? use.error ?? remove.error} />
-      {canEdit ? <div className="mb-3 flex items-center gap-2 text-sm"><span>Usar modelos na data</span><input type="date" className="z3-input !min-h-9 w-44" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} /></div> : null}
-      {list.data?.length === 0 ? <EmptyState icon={<BookCopy size={20} />} title="Biblioteca vazia">Use “Salvar como modelo” no editor ou “Favoritar” no cronômetro rápido.</EmptyState> : null}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {(list.data ?? []).map((t) => (
-          <Card key={t.id}>
-            <div className="flex items-start justify-between gap-2">
-              <div><p className="font-bold">{t.name}</p><p className="text-xs text-[var(--z3-text-3)]">{t.kind === 'quick_timer' ? 'Favorito de cronômetro' : 'Modelo de treino'} · {t.description}</p></div>
-              <button className="z3-chip" onClick={() => toggleFav.mutate(t.id)} aria-pressed={t.favorite} aria-label="Favoritar"><Star size={13} fill={t.favorite ? 'currentColor' : 'none'} /> {t.favorite ? 'Favorito' : 'Favoritar'}</button>
-            </div>
-            <div className="mt-3 space-y-2">{t.content.blocks.slice(0, 2).map((b) => <BlockView key={b.id} block={b} compact />)}</div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {canEdit && t.kind === 'workout' ? <button className="z3-btn z3-btn-dark" disabled={use.isPending} onClick={() => use.mutate(t.id)}><CalendarPlus size={15} /> Clonar para {targetDate.split('-').reverse().join('/')}</button> : null}
-              {canManage || t.ownerId ? <ConfirmButton confirmLabel="Excluir modelo" onConfirm={() => remove.mutate(t.id)}><Trash2 size={15} /> Excluir</ConfirmButton> : null}
-            </div>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ Salas, dispositivos e grade
 export function DevicesPage() {
   const { backend, tvPath } = useTimer();
   const qc = useQueryClient();
@@ -188,24 +147,21 @@ export function DevicesPage() {
 
 // ------------------------------------------------------------------ Administração
 export function AdminPage() {
-  const { backend } = useTimer();
+  const { backend, base } = useTimer();
   const qc = useQueryClient();
   const canMembers = useCan('members.manage');
   const canSettings = useCan('settings.manage');
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
   const settings = useQuery({ queryKey: timerKeys.settings(backend.kind), queryFn: () => backend.getSettings() });
   const [form, setForm] = useState<Omit<Member, 'id'>>({ email: '', displayName: '', role: 'coach', active: true });
-  const [announcements, setAnnouncements] = useState<Announcement[] | null>(null);
   const [institutional, setInstitutional] = useState<string | null>(null);
   const saveMember = useMutation({ mutationFn: (m: Omit<Member, 'id'> & { id?: string }) => backend.saveMember(m), onSuccess: () => { setForm({ email: '', displayName: '', role: 'coach', active: true }); void qc.invalidateQueries({ queryKey: timerKeys.members(backend.kind) }); } });
   const saveSettings = useMutation({
     mutationFn: async () => {
-      if (announcements) await backend.putSetting('announcements', announcements.filter((a) => a.text.trim()));
       if (institutional !== null) await backend.putSetting('institutional', { message: institutional });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.settings(backend.kind) }),
   });
-  const ann = announcements ?? settings.data?.announcements ?? [];
   if (!canMembers && !canSettings) return <EmptyState title="Acesso restrito">Somente administradores alteram estas configurações.</EmptyState>;
   return (
     <div className="space-y-4">
@@ -239,15 +195,8 @@ export function AdminPage() {
       ) : null}
       {canSettings ? (
         <Card className="space-y-3">
-          <p className="font-bold">Avisos e mensagem institucional (TV)</p>
-          {ann.map((a, i) => (
-            <div key={a.id} className="flex gap-2">
-              <input className="z3-input" value={a.text} maxLength={160} onChange={(e) => setAnnouncements(ann.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} aria-label={`Aviso ${i + 1}`} />
-              <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={a.active} onChange={(e) => setAnnouncements(ann.map((x, j) => (j === i ? { ...x, active: e.target.checked } : x)))} /> ativo</label>
-              <button className="z3-btn z3-btn-ghost !px-3" onClick={() => setAnnouncements(ann.filter((_, j) => j !== i))} aria-label="Remover aviso"><Trash2 size={14} /></button>
-            </div>
-          ))}
-          <button className="z3-btn z3-btn-ghost" disabled={ann.length >= 6} onClick={() => setAnnouncements([...ann, { id: crypto.randomUUID(), text: '', active: true }])}><Plus size={15} /> Aviso</button>
+          <p className="font-bold">Mensagem institucional (tela de espera da TV)</p>
+          <p className="text-xs text-[var(--z3-text-3)]">Os avisos institucionais com agenda (frequência, duração, salas e animação) ficam em <Link href={`${base}/avisos`} className="font-semibold text-[var(--z3-select-ink)] underline">Configurações → Avisos institucionais e TV</Link>.</p>
           <Field label="Mensagem institucional (tela de espera)"><input className="z3-input" maxLength={160} value={institutional ?? settings.data?.institutional?.message ?? ''} onChange={(e) => setInstitutional(e.target.value)} /></Field>
           <button className="z3-btn z3-btn-dark" disabled={saveSettings.isPending} onClick={() => saveSettings.mutate()}><Save size={15} /> Salvar configurações</button>
           {saveSettings.isSuccess ? <p className="text-xs text-[var(--z3-cyan-ink)]">Configurações salvas.</p> : null}

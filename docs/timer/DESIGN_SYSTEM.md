@@ -23,3 +23,9 @@ Temas: claro, `data-z3-theme="dark"`, `data-z3-theme="contrast"`. `prefers-reduc
 - `public/brand/zero3pro-logo-azul-roxo.png` (fundos claros) e `public/brand/zero3pro-logo-branco-azul.png` (fundos escuros), recortados dos PNGs oficiais (Adobe Illustrator, 2026-11-25) por `scripts/design/crop-logo.mjs` — só remove margem transparente, sem reamostrar/recolorir.
 - Uso exclusivo via `BrandLogo` (`src/components/brand-logo.tsx`): Gestor (cabeçalho grafite, landing, login, PDFs), TV (cabeçalho, espera, finalização, pareamento), Central de Comando e demonstração.
 - `public/logo.svg` (identidade antiga) não é mais usado. O EPS oficial não foi convertido (sem Ghostscript/Inkscape locais).
+
+## V1.4
+- **Menu principal:** grupos expansíveis Gestor e Timer (`MainNav`); item ativo em roxo (`z3-nav-dark[aria-current]`). Submenu de Configurações em abas `z3-tab`.
+- **Selos de treino:** Principal (ciano suave) · Alternativo (roxo suave) · Ativado (`z3-chip[data-selected]`) · status de publicação (`StatusChip`).
+- **Ficha do treino:** diálogo estilo tablet, cabeçalho grafite, conteúdo em `--z3-bg`.
+- **Avisos na TV:** `NoticeOverlay` (tela cheia, faixa inferior, painel lateral, modal) com animações `z3-notice-*` e alternativa para `prefers-reduced-motion`.

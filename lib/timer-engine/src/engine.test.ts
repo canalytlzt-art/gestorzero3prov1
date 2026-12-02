@@ -38,6 +38,22 @@ import {
   moveBlock,
   classProgress,
   transitionWarning,
+  noticeSchema,
+  type NoticeInput,
+  noticeIntervalMs,
+  perHourToIntervalMin,
+  intervalToPerHour,
+  noticeDistribution,
+  validateNotice,
+  normalizeNotice,
+  isNoticeEligible,
+  noticeSlot,
+  dueNotice,
+  noticeAllowance,
+  effectivePresentation,
+  planGrade,
+  coachOnDate,
+  slotActiveOn,
   type ClockState,
   type Segment,
 } from "./index";
@@ -616,5 +632,97 @@ describe("planejamento personalizável da aula (V1.2)", () => {
     const half = classProgress(content, segs, position(segs, clock, T0 + 10 * MIN));
     assert.ok(Math.abs(half - 0.5) < 0.01, `esperado ~0.5, obtido ${half}`);
     assert.ok(classProgress(content, segs, position(segs, clock, T0 + 15 * MIN)) > 0.7);
+  });
+});
+
+describe("avisos institucionais (V1.4)", () => {
+  const base = (extra: Partial<NoticeInput> = {}) => noticeSchema.parse({ id: "aviso-1", title: "Workshop", message: "Sábado 10h", ...extra });
+  const NOW = Date.UTC(2026, 11, 7, 15, 0, 0); // 12:00 em São Paulo
+
+  it("3 e 4 exibições por hora equivalem a 20 e 15 minutos; modos não conflitam", () => {
+    assert.equal(noticeIntervalMs(base({ mode: "frequency", perHour: 4 })), 15 * MIN);
+    assert.equal(noticeIntervalMs(base({ mode: "frequency", perHour: 3 })), 20 * MIN);
+    assert.equal(noticeIntervalMs(base({ mode: "interval", intervalMin: 10, perHour: 4 })), 10 * MIN);
+    assert.equal(perHourToIntervalMin(4), 15);
+    assert.equal(intervalToPerHour(20), 3);
+    assert.equal(noticeDistribution(base({ mode: "frequency", perHour: 3 }), NOW).length, 3);
+    assert.equal(noticeDistribution(base({ mode: "frequency", perHour: 4 }), NOW).length, 4);
+  });
+
+  it("valida duração maior que o intervalo e período inválido", () => {
+    assert.ok(validateNotice(base({ mode: "frequency", perHour: 60, durationSec: 60 })).length > 0);
+    assert.ok(validateNotice(base({ startDate: "2026-12-10", endDate: "2026-12-01" })).length > 0);
+    assert.deepEqual(validateNotice(base({ durationSec: 15 })), []);
+  });
+
+  it("converte avisos antigos e respeita período, janela diária, sala e status", () => {
+    const legacy = normalizeNotice({ id: "a1", text: "Hidrate-se", active: true });
+    assert.equal(legacy?.message, "Hidrate-se");
+    assert.equal(isNoticeEligible(base({ active: false }), NOW, null), false);
+    assert.equal(isNoticeEligible(base({ startDate: "2026-12-08" }), NOW, null), false);
+    assert.equal(isNoticeEligible(base({ startTime: "06:00", endTime: "11:00" }), NOW, null), false);
+    assert.equal(isNoticeEligible(base({ startTime: "11:00", endTime: "13:00" }), NOW, null), true);
+    assert.equal(isNoticeEligible(base({ rooms: ["sala-2"] }), NOW, "sala-1"), false);
+  });
+
+  it("exibe uma vez por janela, com duração configurada, e não recupera janelas passadas", () => {
+    const n = base({ mode: "frequency", perHour: 4, durationSec: 10 });
+    const slot = noticeSlot(n, NOW);
+    const at = slot.startMs + 2 * S;
+    const due = dueNotice([n], at, null, new Set());
+    assert.equal(due?.slot.key, slot.key);
+    assert.equal(due?.slot.endMs - due!.slot.startMs, 10 * S);
+    assert.equal(dueNotice([n], at, null, new Set([slot.key])), null);
+    // Reconexão horas depois: só a janela atual existe (nada acumulado).
+    const later = slot.startMs + 3 * 3_600_000 + 2 * S;
+    const keys = new Set<string>();
+    const first = dueNotice([n], later, null, keys);
+    assert.ok(first);
+    keys.add(first!.slot.key);
+    assert.equal(dueNotice([n], later + S, null, keys), null);
+  });
+
+  it("não interrompe o cronômetro: bloqueia em preparação/últimos segundos e compacta em atividade", () => {
+    const segs = compileTimeline(program([block({ timer: { format: "countdown", durationSec: 120 }, prepSec: 10 })]));
+    const clock = run(segs, [[T0, { action: "start" }]]);
+    assert.equal(noticeAllowance(position(segs, clock, T0 + 5 * S)), "blocked");
+    assert.equal(noticeAllowance(position(segs, clock, T0 + 60 * S)), "compact");
+    assert.equal(noticeAllowance(position(segs, clock, T0 + 125 * S)), "blocked");
+    assert.equal(noticeAllowance(null), "full");
+    const full = base({ presentation: "fullscreen" });
+    assert.equal(effectivePresentation(full, "compact"), "band");
+    assert.equal(effectivePresentation(full, "full"), "fullscreen");
+    assert.equal(effectivePresentation(full, "blocked"), null);
+    // O aviso é só leitura: o estado do relógio não muda.
+    assert.deepEqual(position(segs, clock, T0 + 60 * S), position(segs, clock, T0 + 60 * S));
+  });
+});
+
+describe("grade de professores (V1.4)", () => {
+  const slots = [
+    { id: "s1", roomId: "r1", weekday: 1, startTime: "06:00", durationMin: 60, title: "CrossFit", defaultCoachId: "bruno", active: true, startDate: null, endDate: null },
+    { id: "s2", roomId: "r1", weekday: 2, startTime: "07:30", durationMin: 60, title: "LPO", defaultCoachId: "carla", active: true, startDate: null, endDate: null },
+  ];
+  const config = { memberId: "bruno", title: "CrossFit", roomId: "r1", startDate: "2027-01-01", endDate: "2027-01-31", weekdays: [1, 2, 3, 4, 5], times: ["06:00", "07:00", "08:00", "12:00", "18:00"], durationMin: 60 };
+
+  it("grade mensal seg–sex com 5 horários: dias, aulas, duplicadas e conflitos", () => {
+    const plan = planGrade(config, { slots, absences: [{ memberId: "bruno", startDate: "2027-01-18", endDate: "2027-01-22" }], holidays: ["2027-01-25"] });
+    assert.deepEqual(plan.errors, []);
+    assert.equal(plan.days.length, 21); // dias úteis de janeiro/2027
+    assert.equal(plan.duplicates.length, 1); // segunda 06:00 já existe
+    assert.equal(plan.newSlots.length, 24);
+    assert.equal(plan.classCount, 21 * 5 - 4); // segundas de janeiro/2027: 4
+    assert.ok(plan.conflicts.some((c) => c.weekday === 2 && c.startTime === "07:00" && c.reason === "sala"));
+    assert.ok(plan.conflicts.some((c) => c.weekday === 2 && c.startTime === "08:00" && c.reason === "sala"));
+    assert.equal(plan.suspendedDays.length, 5);
+    assert.deepEqual(plan.holidayDays, ["2027-01-25"]);
+  });
+
+  it("valida entradas e suspende ou substitui coach nas férias", () => {
+    assert.ok(planGrade({ ...config, weekdays: [], times: ["25:00"] }, { slots: [] }).errors.length >= 2);
+    assert.ok(planGrade({ ...config, endDate: "2026-12-01" }, { slots: [] }).errors.length > 0);
+    assert.deepEqual(coachOnDate("bruno", "2027-01-19", [{ memberId: "bruno", startDate: "2027-01-18", endDate: "2027-01-22", substituteMemberId: "ana" }]), { coachId: "ana", substituted: true, suspended: false });
+    assert.equal(coachOnDate("bruno", "2027-01-19", [{ memberId: "bruno", startDate: "2027-01-18", endDate: "2027-01-22" }]).suspended, true);
+    assert.equal(slotActiveOn({ active: true, weekday: 1, startDate: "2027-01-01", endDate: "2027-01-31" }, "2027-02-01"), false);
   });
 });

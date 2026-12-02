@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { ArrowDownRight, ArrowRight, BarChart3, CalendarDays, Check, CircleHelp, ClipboardList, FileText, LockKeyhole, LogOut, RefreshCw, Sparkles } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { BrandLogo, brandLogoSrc } from '@/components/brand-logo';
+import { MainNav, type NavGroup, type NavItem } from '@/components/main-nav';
 import { Toaster } from '@/components/ui/toaster';
 import { PurpleSelect } from '@/components/ui/purple-select';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -807,6 +808,34 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
   // Coaches (perfil do Timer, fora da allowlist) veem apenas o Timer.
   const tabs = timerOnly ? allTabs.filter((item) => item.id === 'timer') : allTabs;
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
+  // Menu principal em grupos expansíveis (V1.4). Rotas inalteradas.
+  const timerItems: NavItem[] = [
+    { label: 'Visão geral', path: '/timer', testId: 'nav-timer-overview', match: (l) => l === '/timer' },
+    { label: 'Calendário', path: '/timer/calendario', testId: 'nav-timer-calendar' },
+    { label: 'Gestão de treinos', path: '/timer/treinos', testId: 'nav-timer-trainings', match: (l) => ['/timer/treinos', '/timer/semana', '/timer/programa'].some((p) => l.startsWith(p)) },
+    { label: 'Gestão de professores', path: '/timer/professores', testId: 'nav-timer-professors' },
+    { label: 'Coach', path: '/timer/comando', testId: 'nav-timer-coach' },
+    { label: 'Cronômetro rápido', path: '/timer/rapido', testId: 'nav-timer-quick' },
+    { label: 'TV', path: '/tv', testId: 'nav-timer-tv' },
+    { label: 'Suporte', path: '/timer/suporte', testId: 'nav-timer-support' },
+    { label: 'Configurações', path: '/timer/config', testId: 'nav-timer-settings', match: (l) => ['/timer/config', '/timer/admin', '/timer/salas', '/timer/audio', '/timer/biblioteca', '/timer/avisos'].some((p) => l.startsWith(p)) },
+  ];
+  const navGroups: NavGroup[] = timerOnly
+    ? [{ id: 'timer', label: 'Timer', testId: 'tab-timer', items: timerItems }]
+    : [
+        {
+          id: 'gestor',
+          label: 'Gestor',
+          testId: 'nav-gestor',
+          items: [
+            { label: 'Lançamentos', path: '/', testId: 'tab-lancamentos', match: (l) => tab === 'sales' && !l.startsWith('/timer') },
+            { label: 'Scoreboard', path: '/scoreboard', testId: 'tab-scoreboard' },
+            { label: 'Gráficos', path: '/graficos', testId: 'tab-graficos' },
+            { label: 'Ocupação · Check-in', path: '/ocupacao', testId: 'tab-ocupacao' },
+          ],
+        },
+        { id: 'timer', label: 'Timer', testId: 'tab-timer', items: timerItems },
+      ];
 
   return (
     <div className="app-shell">
@@ -814,9 +843,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:px-7 lg:px-10">
           <div className="flex items-center gap-8">
             <Brand tone="dark" height={24} />
-            <nav className="hidden items-center gap-1 lg:flex" aria-label="Navegação principal">
-              {tabs.map((item) => <button key={item.id} onClick={() => setLocation(item.path)} className={`z3-nav-dark rounded-full px-4 py-2 text-[13px] font-semibold transition`} aria-current={tab === item.id ? 'page' : undefined} data-testid={item.testId}>{item.label}</button>)}
-            </nav>
+            <MainNav groups={navGroups} location={location} onNavigate={setLocation} variant="desktop" />
           </div>
           <div className="flex items-center gap-3">
             <div className="hidden text-right lg:block"><p className="text-xs font-bold text-white" data-testid="text-user-name">{name}</p><p className="mt-0.5 text-[10px] text-white/60">Acesso da equipe</p></div>
@@ -824,9 +851,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
             <button onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Sair da conta" title="Sair da conta" className="grid h-9 w-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white" data-testid="button-sign-out"><LogOut size={16} /></button>
           </div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto border-t border-white/10 px-3 py-2 lg:hidden" aria-label="Navegação principal">
-          {tabs.map((item) => <button key={item.id} onClick={() => setLocation(item.path)} className={`z3-nav-dark flex-1 whitespace-nowrap rounded-xl px-2 py-2.5 text-xs font-bold`} aria-current={tab === item.id ? 'page' : undefined} data-testid={`${item.testId}-mobile`}>{item.label}</button>)}
-        </nav>
+        <MainNav groups={navGroups} location={location} onNavigate={setLocation} variant="mobile" />
       </header>
       <main className="mx-auto max-w-[1440px] px-4 pb-12 pt-8 sm:px-7 md:pt-10 lg:px-10">
         <div className="page-enter">

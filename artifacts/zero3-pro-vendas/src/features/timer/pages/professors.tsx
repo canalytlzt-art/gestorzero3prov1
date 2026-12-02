@@ -1,0 +1,364 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarClock, CalendarRange, Plus, Save, Trash2, Users } from 'lucide-react';
+import { WEEKDAY_LABELS, WEEKDAY_SHORT, addDays, type GradePlan, zonedParts } from '@workspace/timer-engine';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
+import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
+import { SegmentedControl, StatTile } from '../components/ds';
+import type { Absence, ClassItem, GradeConfig, Member, RecurrenceScope } from '../backend/types';
+
+const PRESET_TIMES = ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '12:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
+const fmtDate = (d: string) => d.split('-').reverse().join('/');
+
+/** Gestão de Professores: outra interface para a MESMA grade oficial do calendário. */
+export function ProfessorsPage() {
+  const { backend } = useTimer();
+  const me = useTimerMe();
+  const canManage = useCan('class.assign');
+  const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
+  const slots = useQuery({ queryKey: timerKeys.slots(backend.kind), queryFn: () => backend.listSlots() });
+  const absences = useQuery({ queryKey: ['timer', backend.kind, 'absences'], queryFn: () => backend.listAbsences() });
+  const ownId = me.data?.memberId ?? null;
+  const visibleMembers = (members.data ?? []).filter((m) => m.active && (canManage || m.id === ownId));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = visibleMembers.find((m) => m.id === (selectedId ?? visibleMembers[0]?.id)) ?? null;
+  const [tab, setTab] = useState<'grade' | 'aulas' | 'ferias'>('grade');
+  const [wizard, setWizard] = useState(false);
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="timer · professores"
+        title="Gestão de professores"
+        actions={canManage ? <button className="z3-btn z3-btn-primary" onClick={() => setWizard(true)} data-testid="button-manage-grade"><CalendarRange size={15} /> Gerenciar grade</button> : undefined}
+      >
+        A grade criada aqui é a mesma do calendário: não há cadastro duplicado de aulas. {canManage ? '' : 'Você visualiza apenas a sua grade.'}
+      </PageHeader>
+      <ErrorNote error={members.error ?? slots.error} />
+      {visibleMembers.length === 0 ? <EmptyState icon={<Users size={20} />} title="Nenhum professor cadastrado">Cadastre profissionais em Configurações → Administrativo.</EmptyState> : null}
+      <div className="grid gap-4 xl:grid-cols-[300px_1fr]">
+        <Card className="!p-2">
+          <ul className="space-y-1" data-testid="professor-list">
+            {visibleMembers.map((m) => {
+              const count = (slots.data ?? []).filter((s) => s.active && s.defaultCoachId === m.id).length;
+              const away = (absences.data ?? []).some((a) => a.memberId === m.id && a.endDate >= zonedParts(Date.now()).date);
+              return (
+                <li key={m.id}>
+                  <button className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${selected?.id === m.id ? 'z3-row-selected' : 'hover:bg-[var(--z3-surface-2)]'}`} onClick={() => setSelectedId(m.id)} data-testid="professor-item">
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--z3-graphite)] text-xs font-extrabold text-white">{m.displayName.slice(0, 1)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold">{m.displayName}</span>
+                      <span className="block truncate text-xs text-[var(--z3-text-3)]">{m.role === 'head_coach' ? 'Head Coach' : 'Coach'}{m.modality ? ` · ${m.modality}` : ''} · {count} horário(s){away ? ' · ausência programada' : ''}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+        {selected ? (
+          <div className="space-y-3">
+            <SegmentedControl value={tab} onChange={(v) => setTab(v as typeof tab)} label="Seção do professor" options={[{ value: 'grade', label: 'Grade recorrente' }, { value: 'aulas', label: 'Próximas aulas' }, { value: 'ferias', label: 'Férias e substituições' }]} />
+            {tab === 'grade' ? <MemberSlots member={selected} canManage={canManage} /> : null}
+            {tab === 'aulas' ? <MemberClasses member={selected} canManage={canManage} members={members.data ?? []} /> : null}
+            {tab === 'ferias' ? <MemberAbsences member={selected} canManage={canManage} members={members.data ?? []} absences={absences.data ?? []} /> : null}
+          </div>
+        ) : null}
+      </div>
+      {canManage ? <GradeWizard open={wizard} onOpenChange={setWizard} members={members.data ?? []} initialMemberId={selected?.id ?? null} /> : null}
+    </div>
+  );
+}
+
+function MemberSlots({ member, canManage }: { member: Member; canManage: boolean }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const slots = useQuery({ queryKey: timerKeys.slots(backend.kind), queryFn: () => backend.listSlots() });
+  const today = zonedParts(Date.now()).date;
+  const end = useMutation({ mutationFn: (slotId: string) => backend.endRecurring(slotId, today, 'all'), onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }) });
+  const own = (slots.data ?? []).filter((s) => s.defaultCoachId === member.id && s.active && (!s.endDate || s.endDate >= today)).sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
+  return (
+    <Card>
+      <p className="font-bold">Horários recorrentes de {member.displayName}</p>
+      {own.length === 0 ? <p className="mt-2 text-sm text-[var(--z3-text-3)]">Sem horários ativos. Use “Gerenciar grade”.</p> : null}
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead><tr className="text-left text-xs text-[var(--z3-text-3)]"><th className="py-1">Dia</th><th>Horário</th><th>Aula</th><th>Vigência</th><th>Vagas</th><th /></tr></thead>
+          <tbody>
+            {own.map((s) => (
+              <tr key={s.id} className="border-t border-[var(--z3-border)]" data-testid="member-slot-row">
+                <td className="py-1.5">{WEEKDAY_LABELS[s.weekday]}</td>
+                <td className="z3-digits text-lg font-bold">{s.startTime}</td>
+                <td>{s.title} · {s.durationMin} min</td>
+                <td className="text-xs">{s.startDate ? fmtDate(s.startDate) : 'sempre'} → {s.endDate ? fmtDate(s.endDate) : 'sem fim'}</td>
+                <td>{s.capacity ?? 'Não informado'}</td>
+                <td className="text-right">{canManage ? <ConfirmButton className="z3-btn z3-btn-ghost !min-h-8" confirmLabel="Encerrar a partir de hoje" onConfirm={() => end.mutate(s.id)}>Encerrar</ConfirmButton> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ErrorNote error={end.error} />
+    </Card>
+  );
+}
+
+function MemberClasses({ member, canManage, members }: { member: Member; canManage: boolean; members: Member[] }) {
+  const { backend } = useTimer();
+  const today = zonedParts(Date.now()).date;
+  const to = addDays(today, 13);
+  const classes = useQuery({ queryKey: timerKeys.classes(backend.kind, today, to), queryFn: () => backend.listClasses(today, to) });
+  const [editing, setEditing] = useState<ClassItem | null>(null);
+  const own = (classes.data ?? []).filter((c) => c.coachId === member.id || (c.suspended && c.coachId === member.id));
+  return (
+    <Card>
+      <p className="font-bold">Próximas aulas (14 dias)</p>
+      <ul className="mt-2 space-y-1.5">
+        {own.length === 0 ? <li className="text-sm text-[var(--z3-text-3)]">Nenhuma aula no período.</li> : null}
+        {own.map((c) => (
+          <li key={`${c.id ?? c.slotId}-${c.date}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--z3-border)] px-3 py-2">
+            <span className="w-28 text-xs font-semibold text-[var(--z3-text-3)]">{WEEKDAY_SHORT[new Date(`${c.date}T12:00:00Z`).getUTCDay()]} {fmtDate(c.date)}</span>
+            <span className="z3-digits text-2xl font-extrabold">{c.startTime}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-bold">{c.title}{c.substituted ? ' · substituição' : ''}</span>
+            <StatusChip status={c.status} />
+            {canManage ? <button className="z3-btn z3-btn-ghost !min-h-8" onClick={() => setEditing(c)} data-testid="button-class-actions">Gerenciar</button> : null}
+          </li>
+        ))}
+      </ul>
+      <ClassActionsDialog cls={editing} onClose={() => setEditing(null)} members={members} />
+    </Card>
+  );
+}
+
+function MemberAbsences({ member, canManage, members, absences }: { member: Member; canManage: boolean; members: Member[]; absences: Absence[] }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const today = zonedParts(Date.now()).date;
+  const [form, setForm] = useState<Omit<Absence, 'id' | 'memberId'>>({ startDate: today, endDate: addDays(today, 6), reason: 'ferias', substituteMemberId: null, notes: null });
+  const inv = () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
+  const create = useMutation({ mutationFn: () => backend.createAbsence({ ...form, memberId: member.id }), onSuccess: inv });
+  const remove = useMutation({ mutationFn: (id: string) => backend.deleteAbsence(id), onSuccess: inv });
+  const own = absences.filter((a) => a.memberId === member.id);
+  return (
+    <Card className="space-y-3">
+      <p className="font-bold">Férias, afastamentos e substituições</p>
+      <p className="text-xs text-[var(--z3-text-3)]">Com substituto, as aulas do período passam para ele; sem substituto, ficam suspensas (canceladas) apenas no período.</p>
+      <ul className="space-y-1">
+        {own.length === 0 ? <li className="text-sm text-[var(--z3-text-3)]">Nenhuma ausência registrada.</li> : null}
+        {own.map((a) => (
+          <li key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-[var(--z3-border)] px-3 py-2 text-sm">
+            <span><b>{{ ferias: 'Férias', afastamento: 'Afastamento', outro: 'Ausência' }[a.reason]}</b> · {fmtDate(a.startDate)} a {fmtDate(a.endDate)} · {a.substituteMemberId ? `substituto: ${members.find((m) => m.id === a.substituteMemberId)?.displayName ?? '—'}` : 'aulas suspensas'}</span>
+            {canManage ? <ConfirmButton className="z3-btn z3-btn-ghost !min-h-8" confirmLabel="Remover" onConfirm={() => remove.mutate(a.id)}><Trash2 size={14} /></ConfirmButton> : null}
+          </li>
+        ))}
+      </ul>
+      {canManage ? (
+        <div className="grid gap-2 sm:grid-cols-5">
+          <select className="z3-input" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value as Absence['reason'] })} aria-label="Motivo"><option value="ferias">Férias</option><option value="afastamento">Afastamento</option><option value="outro">Outro</option></select>
+          <input type="date" className="z3-input" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} aria-label="Início" />
+          <input type="date" className="z3-input" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} aria-label="Fim" />
+          <select className="z3-input" value={form.substituteMemberId ?? ''} onChange={(e) => setForm({ ...form, substituteMemberId: e.target.value || null })} aria-label="Substituto">
+            <option value="">Sem substituto (suspender)</option>
+            {members.filter((m) => m.active && m.id !== member.id).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
+          </select>
+          <button className="z3-btn z3-btn-dark" disabled={create.isPending} onClick={() => create.mutate()} data-testid="button-add-absence"><Plus size={15} /> Registrar</button>
+        </div>
+      ) : null}
+      <ErrorNote error={create.error ?? remove.error} />
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- Ações por aula
+
+/** Editar/cancelar/excluir uma aula com alcance: só esta, esta e as próximas, toda a recorrência futura. */
+export function ClassActionsDialog({ cls, onClose, members }: { cls: ClassItem | null; onClose: () => void; members: Member[] }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const [scope, setScope] = useState<RecurrenceScope>('this');
+  const [change, setChange] = useState<{ startTime?: string; durationMin?: number; coachId?: string | null }>({});
+  const inv = () => {
+    void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
+    onClose();
+    setChange({});
+    setScope('this');
+  };
+  const ensure = async (c: ClassItem) => (c.id ? c : backend.ensureClass(c.slotId!, c.date));
+  const apply = useMutation({
+    mutationFn: async () => {
+      if (!cls) return;
+      if (cls.slotId) return backend.changeRecurring(cls.slotId, cls.date, scope, change);
+      const real = await ensure(cls);
+      return backend.updateClass(real.id!, { expectedRevision: real.revision, ...change });
+    },
+    onSuccess: inv,
+  });
+  const cancel = useMutation({
+    mutationFn: async (mode: 'cancel' | 'remove' | 'restore' | 'end') => {
+      if (!cls) return;
+      if (mode === 'end' && cls.slotId) return backend.endRecurring(cls.slotId, cls.date, scope === 'all' ? 'all' : 'following');
+      const real = await ensure(cls);
+      return backend.cancelClass(real.id!, mode === 'end' ? 'cancel' : mode);
+    },
+    onSuccess: inv,
+  });
+  const locked = cls?.status === 'live' || cls?.status === 'done';
+  return (
+    <Dialog open={!!cls} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg" data-testid="class-actions-dialog">
+        <DialogHeader>
+          <DialogTitle>{cls ? `${cls.startTime} · ${cls.title} — ${fmtDate(cls.date)}` : ''}</DialogTitle>
+          <DialogDescription>O treino do dia continua disponível para as demais aulas. Aulas realizadas e sessões anteriores são preservadas.</DialogDescription>
+        </DialogHeader>
+        {locked ? <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Aula em andamento ou realizada: não pode ser alterada.</p> : (
+          <div className="space-y-3">
+            {cls?.slotId ? <SegmentedControl value={scope} onChange={(v) => setScope(v as RecurrenceScope)} label="Alcance" options={[{ value: 'this', label: 'Somente esta aula' }, { value: 'following', label: 'Esta e as próximas' }, { value: 'all', label: 'Toda a recorrência futura' }]} /> : null}
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Field label="Horário"><input type="time" className="z3-input" defaultValue={cls?.startTime} onChange={(e) => setChange({ ...change, startTime: e.target.value })} /></Field>
+              <Field label="Duração (min)"><input type="number" min={5} max={240} className="z3-input" defaultValue={cls?.durationMin} onChange={(e) => setChange({ ...change, durationMin: Number(e.target.value) || undefined })} /></Field>
+              <Field label="Professor">
+                <select className="z3-input" defaultValue={cls?.coachId ?? ''} onChange={(e) => setChange({ ...change, coachId: e.target.value || null })}>
+                  <option value="">Sem coach</option>
+                  {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
+                </select>
+              </Field>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button className="z3-btn z3-btn-primary" disabled={!Object.keys(change).length || apply.isPending} onClick={() => apply.mutate()} data-testid="button-apply-class-change"><Save size={15} /> Aplicar alteração</button>
+              {cls?.status === 'cancelled' ? (
+                <button className="z3-btn z3-btn-ghost" onClick={() => cancel.mutate('restore')}>Reativar aula</button>
+              ) : (
+                <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Cancelar esta aula" onConfirm={() => cancel.mutate('cancel')} testId="button-cancel-class">Cancelar aula</ConfirmButton>
+              )}
+              <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Excluir esta aula" onConfirm={() => cancel.mutate('remove')} testId="button-remove-class"><Trash2 size={14} /> Excluir aula</ConfirmButton>
+              {cls?.slotId && scope !== 'this' ? (
+                <ConfirmButton className="z3-btn z3-btn-danger" confirmLabel={scope === 'all' ? 'Remover toda a recorrência futura' : 'Remover esta e as próximas'} onConfirm={() => cancel.mutate('end')} testId="button-end-recurrence">Remover horários futuros</ConfirmButton>
+              ) : null}
+            </div>
+          </div>
+        )}
+        <ErrorNote error={apply.error ?? cancel.error} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Assistente de grade
+
+export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { open: boolean; onOpenChange: (o: boolean) => void; members: Member[]; initialMemberId: string | null }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const me = useTimerMe();
+  const settings = useQuery({ queryKey: timerKeys.settings(backend.kind), queryFn: () => backend.getSettings() });
+  const canSettings = useCan('settings.manage');
+  const today = zonedParts(Date.now()).date;
+  const [config, setConfig] = useState<GradeConfig>({ memberId: initialMemberId, title: 'CrossFit', roomId: me.data?.rooms[0]?.id ?? '', startDate: today, endDate: addDays(today, 30), weekdays: [1, 2, 3, 4, 5], times: [], durationMin: 60, capacity: null });
+  const [customTime, setCustomTime] = useState('');
+  const [plan, setPlan] = useState<GradePlan | null>(null);
+  const cfg = { ...config, memberId: config.memberId ?? initialMemberId, roomId: config.roomId || me.data?.rooms[0]?.id || '' };
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const set = (patch: Partial<GradeConfig>) => {
+    setConfig({ ...config, ...patch });
+    setPlan(null);
+  };
+  const preview = useMutation({ mutationFn: () => backend.previewGrade(cfg), onSuccess: setPlan });
+  const create = useMutation({
+    mutationFn: () => backend.createGrade(cfg),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
+      void qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'absences'] });
+    },
+  });
+  const presets = settings.data?.grade_presets ?? [];
+  const savePreset = useMutation({
+    mutationFn: () => backend.putSetting('grade_presets', [...presets, { id: crypto.randomUUID(), name: `${members.find((m) => m.id === cfg.memberId)?.displayName ?? 'Grade'} · ${cfg.title} · ${cfg.weekdays.map((d) => WEEKDAY_SHORT[d]).join('/')}`, config: { memberId: cfg.memberId, title: cfg.title, roomId: cfg.roomId, weekdays: cfg.weekdays, times: cfg.times, durationMin: cfg.durationMin, capacity: cfg.capacity ?? null } }].slice(-20)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.settings(backend.kind) }),
+  });
+  const rooms = me.data?.rooms ?? [];
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setPlan(null); create.reset(); } }}>
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto" data-testid="grade-wizard">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><CalendarClock size={18} /> Gerenciar grade</DialogTitle>
+          <DialogDescription>Crie horários recorrentes na grade oficial. Revise a prévia antes de confirmar; horários já cadastrados não são duplicados.</DialogDescription>
+        </DialogHeader>
+        {presets.length ? (
+          <Field label="Usar configuração salva">
+            <select className="z3-input" value="" onChange={(e) => { const p = presets.find((x) => x.id === e.target.value); if (p) set({ ...p.config, startDate: config.startDate, endDate: config.endDate }); }}>
+              <option value="">Selecionar…</option>
+              {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+        ) : null}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Professor">
+            <select className="z3-input" value={cfg.memberId ?? ''} onChange={(e) => set({ memberId: e.target.value || null })} data-testid="grade-member">
+              <option value="">Sem professor</option>
+              {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
+            </select>
+          </Field>
+          <Field label="Modalidade / aula"><input className="z3-input" value={cfg.title} maxLength={60} onChange={(e) => set({ title: e.target.value })} data-testid="grade-title" /></Field>
+          <Field label="Sala">
+            <select className="z3-input" value={cfg.roomId} onChange={(e) => set({ roomId: e.target.value })}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          </Field>
+          <Field label="Data inicial"><input type="date" className="z3-input" value={cfg.startDate} onChange={(e) => set({ startDate: e.target.value })} data-testid="grade-start" /></Field>
+          <Field label="Data final"><input type="date" className="z3-input" value={cfg.endDate} onChange={(e) => set({ endDate: e.target.value })} data-testid="grade-end" /></Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Duração (min)"><input type="number" min={5} max={240} className="z3-input" value={cfg.durationMin} onChange={(e) => set({ durationMin: Number(e.target.value) || 60 })} /></Field>
+            <Field label="Vagas"><input type="number" min={1} max={500} className="z3-input" placeholder="—" value={cfg.capacity ?? ''} onChange={(e) => set({ capacity: e.target.value ? Number(e.target.value) : null })} /></Field>
+          </div>
+        </div>
+        <div>
+          <p className="mb-1 text-sm font-semibold text-[var(--z3-text-2)]">Dias da semana</p>
+          <div className="flex flex-wrap gap-1.5">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => <button key={d} type="button" className="z3-btn z3-btn-ghost z3-btn-select !min-h-9 !px-3" aria-pressed={cfg.weekdays.includes(d)} onClick={() => set({ weekdays: toggle(cfg.weekdays, d) })} data-testid={`grade-weekday-${d}`}>{WEEKDAY_SHORT[d]}</button>)}
+          </div>
+        </div>
+        <div>
+          <p className="mb-1 text-sm font-semibold text-[var(--z3-text-2)]">Horários (selecione vários)</p>
+          <div className="flex flex-wrap gap-1.5">
+            {[...new Set([...PRESET_TIMES, ...cfg.times])].sort().map((t) => <button key={t} type="button" className="z3-btn z3-btn-ghost z3-btn-select z3-digits !min-h-9 !px-3 !text-base" aria-pressed={cfg.times.includes(t)} onClick={() => set({ times: toggle(cfg.times, t) })} data-testid={`grade-time-${t}`}>{t}</button>)}
+            <span className="flex items-center gap-1">
+              <input type="time" className="z3-input !min-h-9 w-28" value={customTime} onChange={(e) => setCustomTime(e.target.value)} aria-label="Horário personalizado" />
+              <button type="button" className="z3-btn z3-btn-ghost !min-h-9" disabled={!customTime} onClick={() => { set({ times: [...new Set([...cfg.times, customTime])] }); setCustomTime(''); }}><Plus size={14} /> Horário</button>
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className="z3-btn z3-btn-dark" disabled={preview.isPending} onClick={() => preview.mutate()} data-testid="grade-preview">Pré-visualizar</button>
+          {canSettings ? <button className="z3-btn z3-btn-ghost" disabled={savePreset.isPending || !cfg.times.length} onClick={() => savePreset.mutate()}><Save size={14} /> Salvar configuração</button> : null}
+        </div>
+        <ErrorNote error={preview.error ?? create.error ?? savePreset.error} />
+        {plan ? (
+          <div className="space-y-2 rounded-2xl border border-[var(--z3-border)] p-3" data-testid="grade-plan">
+            {plan.errors.length ? <ErrorNote error={new Error(plan.errors.join(' '))} /> : (
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <StatTile label="Dias" value={String(plan.days.length)} testId="grade-days" />
+                  <StatTile label="Aulas previstas" value={String(plan.classCount)} tone="cyan" testId="grade-classes" />
+                  <StatTile label="Já cadastradas" value={String(plan.duplicates.length)} tone={plan.duplicates.length ? 'warn' : 'neutral'} />
+                  <StatTile label="Conflitos" value={String(plan.conflicts.length)} tone={plan.conflicts.length ? 'danger' : 'neutral'} />
+                </div>
+                {plan.duplicates.length ? <p className="text-xs text-amber-800">Não serão duplicados: {plan.duplicates.map((d) => `${WEEKDAY_SHORT[d.weekday]} ${d.startTime}`).join(', ')}.</p> : null}
+                {plan.conflicts.length ? <p className="text-xs text-red-700">Conflitos: {plan.conflicts.map((c) => `${WEEKDAY_SHORT[c.weekday]} ${c.startTime} (${c.reason === 'sala' ? 'sala ocupada' : 'professor em outra aula'})`).join(', ')}.</p> : null}
+                <p className="text-xs text-[var(--z3-text-3)]">Períodos suspensos (férias/afastamento): {plan.suspendedDays.length ? plan.suspendedDays.map(fmtDate).join(', ') : 'nenhum'} · Feriados configurados: {plan.holidayDays.length ? plan.holidayDays.map(fmtDate).join(', ') : 'nenhum'}.</p>
+                {create.isSuccess ? <p className="text-sm font-semibold text-[var(--z3-cyan-ink)]" data-testid="grade-created">{create.data.created.length} horário(s) recorrente(s) criado(s) na grade oficial.</p> : (
+                  <button className="z3-btn z3-btn-primary" disabled={create.isPending || plan.newSlots.length === 0} onClick={() => create.mutate()} data-testid="grade-confirm"><CalendarRange size={15} /> Confirmar e criar {plan.newSlots.length} horário(s)</button>
+                )}
+              </>
+            )}
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function useMembersById() {
+  const { backend } = useTimer();
+  const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
+  return useMemo(() => new Map((members.data ?? []).map((m) => [m.id, m])), [members.data]);
+}
+

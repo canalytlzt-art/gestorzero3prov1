@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from 'wouter';
 import { Maximize2, Volume2, WifiOff } from 'lucide-react';
-import { position, zonedParts } from '@workspace/timer-engine';
+import { normalizeNotices, position, transitionWarning, zonedParts } from '@workspace/timer-engine';
+import { NoticeOverlay, useNoticeDisplay } from '../components/notice-overlay';
 import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { useCuePlayer, useWakeLock } from '../audio/use-cue-player';
@@ -105,9 +106,12 @@ export function TvPage() {
     };
   }, [today.data]);
 
-  if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
   const session = room?.session ?? null;
   const pos = session ? position(session.timeline, session.clock, now) : null;
+  const notices = normalizeNotices(today.data?.announcements);
+  const warningShown = session && pos ? transitionWarning(session.timeline, pos).show : false;
+  const activeNotice = useNoticeDisplay(notices, roomId, pos, warningShown, room?.oneShot ?? null, now);
+  if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--z3-graphite)]" data-testid="tv-page">
@@ -119,12 +123,13 @@ export function TvPage() {
           nowMs={now}
           idle={session ? null : idle?.idle ?? { title: 'Sem aula no momento', subtitle: today.isLoading ? 'Carregando programação…' : 'Sem aula programada', content: null }}
           nextClass={idle?.nextClass ?? null}
-          announcements={(today.data?.announcements ?? []).filter((a) => a.active)}
+          announcements={normalizeNotices(today.data?.announcements).filter((a) => a.active)}
           institutional={today.data?.institutional?.message ?? null}
           music={music}
           flash={cues.flash}
           overlay={
             <>
+              <NoticeOverlay active={activeNotice} />
               {!unlocked ? (
                 <button
                   className="absolute right-[3vw] top-[13vh] flex w-fit items-center gap-3 rounded-lg bg-[var(--z3-cyan)] px-[1.6vw] py-[1.2vh] text-[min(2.2vh,1.4vw)] font-extrabold text-[var(--z3-graphite)]"

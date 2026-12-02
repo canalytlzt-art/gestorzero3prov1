@@ -132,6 +132,19 @@ export function createHttpTimerBackend(): TimerBackend {
     createClass: (input) => request('POST', '/timer/classes', input),
     getClass: (id) => request('GET', `/timer/classes/${id}`),
     updateClass: (id, input) => request('PATCH', `/timer/classes/${id}`, input),
+    makeMainProgram: (id) => request('POST', `/timer/programs/${id}/make-main`),
+    activateProgram: (classId, programId, scope, force) => request('POST', `/timer/classes/${classId}/activate`, { programId, scope, force: !!force }),
+    cancelClass: (classId, mode) => request('POST', `/timer/classes/${classId}/${mode}`),
+    overview: (date) => request('GET', `/timer/overview${q({ date })}`),
+    listAbsences: () => request('GET', '/timer/absences'),
+    createAbsence: (input) => request('POST', '/timer/absences', input),
+    deleteAbsence: async (id) => {
+      await request('DELETE', `/timer/absences/${id}`);
+    },
+    previewGrade: (config) => request('POST', '/timer/grade/preview', config),
+    createGrade: (config) => request('POST', '/timer/grade', config),
+    changeRecurring: (slotId, date, scope, change) => request('POST', `/timer/slots/${slotId}/change`, { date, scope, change }),
+    endRecurring: (slotId, date, scope) => request('POST', `/timer/slots/${slotId}/end`, { date, scope }),
     listTemplates: () => request('GET', '/timer/templates'),
     saveTemplate: ({ id, ...input }) => (id ? request('PATCH', `/timer/templates/${id}`, input) : request('POST', '/timer/templates', input)),
     deleteTemplate: async (id) => {

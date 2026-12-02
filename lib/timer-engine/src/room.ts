@@ -77,7 +77,7 @@ export interface RoomState {
   display: DisplaySettings;
   audio: AudioSettings;
   /** Teste de som/aviso pontual: a TV toca uma única vez por id. */
-  oneShot: { id: string; kind: "audio_test" | "attention"; at: number } | null;
+  oneShot: { id: string; kind: "audio_test" | "attention" | "notice"; at: number; noticeId?: string } | null;
   recentCommandIds: string[];
 }
 
@@ -119,7 +119,7 @@ export const roomCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("session.close") }),
   z.object({ type: z.literal("display.set"), patch: displaySettingsSchema.partial() }),
   z.object({ type: z.literal("audio.set"), patch: audioSettingsSchema.partial() }),
-  z.object({ type: z.literal("oneShot"), kind: z.enum(["audio_test", "attention"]) }),
+  z.object({ type: z.literal("oneShot"), kind: z.enum(["audio_test", "attention", "notice"]), noticeId: z.string().max(64).optional() }),
 ]);
 export type RoomCommand = z.infer<typeof roomCommandSchema>;
 export type RoomCommandInput = z.input<typeof roomCommandSchema>;
@@ -377,7 +377,7 @@ export function applyRoomCommand(
       break;
     }
     case "oneShot": {
-      next = { ...room, oneShot: { id: options.newId(), kind: cmd.kind, at: now } };
+      next = { ...room, oneShot: { id: options.newId(), kind: cmd.kind, at: now, ...(cmd.noticeId ? { noticeId: cmd.noticeId } : {}) } };
       break;
     }
   }

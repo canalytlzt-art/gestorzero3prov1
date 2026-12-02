@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { Play, Star, Zap } from 'lucide-react';
-import { FORMAT_LABELS, type Block, type TimerFormat, blockSchema } from '@workspace/timer-engine';
+import { FORMAT_LABELS, type Block, type TimerFormat, blockSchema, programContentSchema } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { useRoom } from '../live/use-room';
 import { TimerConfigEditor, defaultTimer } from '../components/block-editor';
@@ -25,7 +25,7 @@ export function QuickTimerPage() {
   const [busy, setBusy] = useState(false);
   const favorites = useQuery({ queryKey: timerKeys.templates(backend.kind), queryFn: () => backend.listTemplates(), enabled: canLibrary });
   const saveFavorite = useMutation({
-    mutationFn: () => backend.saveTemplate({ name: timerSummary(block), category: 'quick', description: 'Favorito de cronômetro', content: { blocks: [block], defaultPrepSec: prep, prepCountsAsSport: false, publicNotes: '', classDurationMin: 60 }, favorite: true, kind: 'quick_timer' }),
+    mutationFn: () => backend.saveTemplate({ name: timerSummary(block), category: 'quick', description: 'Favorito de cronômetro', content: programContentSchema.parse({ blocks: [block], defaultPrepSec: prep }), favorite: true, kind: 'quick_timer' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.templates(backend.kind) }),
   });
   const live = room?.session && (room.session.clock.status === 'running' || room.session.clock.status === 'paused');

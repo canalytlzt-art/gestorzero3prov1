@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { Archive, BookmarkPlus, Eye, EyeOff, Link2, Monitor, Save, Send } from 'lucide-react';
+import { Archive, BookmarkPlus, BookOpen, Eye, EyeOff, Link2, Monitor, Save, Send, Star } from 'lucide-react';
 import { type ProgramContent, publicProgramContent } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer } from '../context';
 import { ClassPlanner } from '../components/class-planner';
@@ -10,6 +10,13 @@ import { BlockView } from '../components/block-view';
 import { TvStage } from '../components/tv-stage';
 import { Card, ConfirmButton, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
 import type { Program } from '../backend/types';
+import { LinkWorkoutDialog } from './library';
+
+export function ProgramKindBadge({ kind }: { kind: Program['kind'] }) {
+  return kind === 'alternative'
+    ? <span className="z3-chip !border-[var(--z3-purple)]/50 !bg-[var(--z3-purple-soft)] !text-[var(--z3-purple-ink)]" data-testid="badge-alternative">Alternativo</span>
+    : <span className="z3-chip !border-[var(--z3-cyan)]/50 !bg-[var(--z3-cyan-soft)] !text-[var(--z3-cyan-ink)]" data-testid="badge-main">Principal</span>;
+}
 
 /** "YYYY-MM-DDTHH:MM" em Brasília → ISO UTC (Brasil sem horário de verão desde 2019: UTC−03:00). */
 export const saoPauloLocalToIso = (value: string) => new Date(`${value}:00-03:00`).toISOString();
@@ -26,6 +33,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
   const [draft, setDraft] = useState<{ title: string; date: string; content: ProgramContent } | null>(null);
   const [publishAt, setPublishAt] = useState('');
   const [preview, setPreview] = useState<'tv' | 'list' | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
   const program = query.data;
   const cats = useCustomCategories();
 
@@ -41,6 +49,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
   const save = useMutation({ mutationFn: () => backend.updateProgram(id, { expectedRevision: program!.revision, ...draft! }), onSuccess: (p) => { refresh(p); setDraft({ title: p.title, date: p.date, content: p.content }); } });
   const publish = useMutation({ mutationFn: () => backend.publishProgram(id, program!.revision, publishAt ? saoPauloLocalToIso(publishAt) : null), onSuccess: refresh });
   const unpublish = useMutation({ mutationFn: () => backend.unpublishProgram(id, program!.revision), onSuccess: refresh });
+  const makeMain = useMutation({ mutationFn: () => backend.makeMainProgram(id), onSuccess: refresh });
   const archive = useMutation({ mutationFn: () => backend.archiveProgram(id, program!.revision), onSuccess: refresh });
   const saveTemplate = useMutation({ mutationFn: () => backend.saveTemplate({ name: draft!.title, category: 'wod', description: `Salvo a partir de ${program!.date}`, content: draft!.content, favorite: false, kind: 'workout' }) });
   const classes = useQuery({ queryKey: timerKeys.classes(backend.kind, program?.date ?? '', program?.date ?? ''), queryFn: () => backend.listClasses(program!.date, program!.date), enabled: !!program });
@@ -66,6 +75,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
         title={draft.title || 'Programação'}
         actions={
           <>
+            <ProgramKindBadge kind={program.kind} />
             <StatusChip status={program.status} />
             <button className="z3-btn z3-btn-ghost" onClick={() => setPreview(preview === 'tv' ? null : 'tv')} data-testid="button-preview-tv"><Monitor size={15} /> Prévia na TV</button>
             {canEdit ? <button className="z3-btn z3-btn-dark" disabled={!dirty || busy} onClick={() => save.mutate()} data-testid="button-save-program"><Save size={15} /> {dirty ? 'Salvar rascunho' : 'Salvo'}</button> : null}
@@ -74,7 +84,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
       >
         <Link href={`${base}/calendario`} className="underline">Calendário</Link> · revisão {program.revision} · alterações aqui afetam aulas que ainda usam esta programação base (aulas adaptadas e aulas em andamento não mudam).
       </PageHeader>
-      <ErrorNote error={save.error ?? publish.error ?? unpublish.error ?? archive.error ?? link.error ?? saveTemplate.error} />
+      <ErrorNote error={makeMain.error ?? save.error ?? publish.error ?? unpublish.error ?? archive.error ?? link.error ?? saveTemplate.error} />
       {preview === 'tv' ? (
         <div className="mb-4 overflow-hidden rounded-[18px] shadow-[var(--z3-shadow-lg)]" data-testid="program-tv-preview">
           <TvStage roomName="Prévia" room={null} pos={null} nowMs={Date.now()} preview idle={{ title: draft.title, subtitle: `Prévia · ${program.date}`, content: publicProgramContent(draft.content) }} institutional="Prévia — conteúdo público (sem notas privadas)." />
@@ -88,6 +98,15 @@ export function ProgramEditorPage({ id }: { id: string }) {
               <Field label="Data"><input type="date" className="z3-input" value={draft.date} disabled={!canEdit} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></Field>
             </div>
           </Card>
+          {canEdit ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--z3-border)] bg-[var(--z3-surface)] px-4 py-3">
+              <p className="text-sm text-[var(--z3-text-2)]">
+                {draft.content.sources.length ? <>Origem: {draft.content.sources.map((s) => s.name).join(', ')}</> : 'Monte as etapas abaixo ou traga um treino pronto da biblioteca.'}
+              </p>
+              <button className="z3-btn z3-btn-ghost" onClick={() => setLinkOpen(true)} data-testid="button-link-workout"><BookOpen size={15} /> Vincular treino</button>
+            </div>
+          ) : null}
+          <LinkWorkoutDialog open={linkOpen} onOpenChange={setLinkOpen} value={draft.content} onApply={(content) => setDraft({ ...draft, content })} />
           {canEdit ? (
             <ClassPlanner value={draft.content} onChange={(content) => setDraft({ ...draft, content })} customCategories={cats.categories} onSaveCategory={cats.save} />
           ) : (
@@ -121,6 +140,19 @@ export function ProgramEditorPage({ id }: { id: string }) {
               </ul>
               <button className="z3-btn z3-btn-ghost mt-3 w-full" disabled={link.isPending || !classes.data?.length} onClick={() => link.mutate()} data-testid="button-link-classes"><Link2 size={15} /> Vincular a todas as aulas do dia</button>
               {link.isSuccess ? <p className="mt-2 text-xs text-[var(--z3-cyan-ink)]">Aulas vinculadas (aulas em andamento foram preservadas).</p> : null}
+            </Card>
+          ) : null}
+          {canEdit ? (
+            <Card data-testid="kind-panel">
+              <p className="font-bold">Treino do dia</p>
+              <p className="mt-1 text-xs text-[var(--z3-text-3)]">
+                {program.kind === 'main'
+                  ? 'Este é o treino principal: vale para todas as aulas do dia que não tiverem outro treino ativado.'
+                  : 'Treino alternativo: só é usado nas aulas em que for ativado (aula, sala ou sessão atual).'}
+              </p>
+              {program.kind === 'alternative' ? (
+                <ConfirmButton className="z3-btn z3-btn-ghost mt-3 w-full" confirmLabel="Tornar principal" onConfirm={() => makeMain.mutate()} testId="button-make-main"><Star size={15} /> Definir como principal</ConfirmButton>
+              ) : null}
             </Card>
           ) : null}
           <Card>

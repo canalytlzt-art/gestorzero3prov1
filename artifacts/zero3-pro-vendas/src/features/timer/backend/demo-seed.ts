@@ -64,12 +64,17 @@ export function demoPrograms(): Program[] {
   const out: Program[] = [];
   for (let i = 0; i < 6; i += 1) {
     const date = addDays(start, i);
-    out.push({ id: id('prg'), date, title: `Treino ${['de segunda', 'de terça', 'de quarta', 'de quinta', 'de sexta', 'de sábado'][i]}`, status: 'published', publishAt: null, content: dayContent(i), revision: 1, updatedAt: now, updatedBy: 'demo' });
+    out.push({ id: id('prg'), date, title: `Treino ${['de segunda', 'de terça', 'de quarta', 'de quinta', 'de sexta', 'de sábado'][i]}`, status: 'published', kind: 'main', publishAt: null, content: dayContent(i), revision: 1, updatedAt: now, updatedBy: 'demo' });
+    // Treino alternativo publicado no mesmo dia (não substitui o principal).
+    out.push({ id: id('prg'), date, title: 'Técnica de levantamento (alternativo)', status: 'published', kind: 'alternative', publishAt: null, content: programContentSchema.parse({ blocks: [
+      b({ category: 'tecnica', name: 'Técnica de Snatch', timer: { format: 'emom', intervalSec: 90, intervals: 8, labels: [] }, description: 'E90S × 8: 2 Hang Snatch + 1 Snatch' }),
+      b({ category: 'forca', name: 'Overhead Squat', timer: { format: 'strength', sets: 4, restSec: 120, workSec: null }, plannedSec: 600, description: 'Overhead Squat 4x3' }),
+    ] }), revision: 1, updatedAt: now, updatedBy: 'demo' });
   }
   // Próxima semana: rascunhos (não aparecem na TV nem para coaches).
   for (let i = 0; i < 3; i += 1) {
     const date = addDays(start, 7 + i);
-    out.push({ id: id('prg'), date, title: `Rascunho ${i + 1}`, status: 'draft', publishAt: null, content: dayContent(i + 1), revision: 1, updatedAt: now, updatedBy: 'demo' });
+    out.push({ id: id('prg'), date, title: `Rascunho ${i + 1}`, status: 'draft', kind: 'main', publishAt: null, content: dayContent(i + 1), revision: 1, updatedAt: now, updatedBy: 'demo' });
   }
   return out;
 }

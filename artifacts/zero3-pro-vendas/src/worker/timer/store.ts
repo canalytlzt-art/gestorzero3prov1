@@ -1,6 +1,10 @@
 import {
+  type GradeConfig,
   type ProgramContent,
   addDays,
+  coachOnDate,
+  planGrade,
+  slotActiveOn,
   isProgramVisible,
   isValidDate,
   programContentSchema,
@@ -36,33 +40,35 @@ export interface MemberRecord {
   displayName: string;
   role: "head_coach" | "coach";
   active: boolean;
+  modality?: string | null;
+  notes?: string | null;
 }
 
 export async function listMembers(env: WorkerEnv): Promise<MemberRecord[]> {
   const { results = [] } = await env.DB.prepare(
-    "SELECT id, email, display_name, role, active FROM timer_members ORDER BY display_name COLLATE NOCASE",
-  ).all<{ id: string; email: string; display_name: string; role: MemberRecord["role"]; active: number }>();
-  return results.map((r) => ({ id: r.id, email: r.email, displayName: r.display_name, role: r.role, active: r.active === 1 }));
+    "SELECT id, email, display_name, role, active, modality, notes FROM timer_members ORDER BY display_name COLLATE NOCASE",
+  ).all<{ id: string; email: string; display_name: string; role: MemberRecord["role"]; active: number; modality: string | null; notes: string | null }>();
+  return results.map((r) => ({ id: r.id, email: r.email, displayName: r.display_name, role: r.role, active: r.active === 1, modality: r.modality, notes: r.notes }));
 }
 
 export async function upsertMember(
   env: WorkerEnv,
-  input: { id?: string; email: string; displayName: string; role: MemberRecord["role"]; active: boolean },
+  input: { id?: string; email: string; displayName: string; role: MemberRecord["role"]; active: boolean; modality?: string | null; notes?: string | null },
   actorId: string,
 ): Promise<MemberRecord> {
   const ts = nowIso();
   const id = input.id ?? newId();
   if (input.id) {
     const result = await env.DB.prepare(
-      "UPDATE timer_members SET email = ?, display_name = ?, role = ?, active = ?, updated_at = ? WHERE id = ?",
-    ).bind(input.email, input.displayName, input.role, input.active ? 1 : 0, ts, id).run();
+      "UPDATE timer_members SET email = ?, display_name = ?, role = ?, active = ?, modality = ?, notes = ?, updated_at = ? WHERE id = ?",
+    ).bind(input.email, input.displayName, input.role, input.active ? 1 : 0, input.modality ?? null, input.notes ?? null, ts, id).run();
     if (!result.meta?.changes) throw httpError(404, "Profissional não encontrado.", "member_not_found");
   } else {
     await env.DB.prepare(
-      "INSERT INTO timer_members (id, email, display_name, role, active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    ).bind(id, input.email, input.displayName, input.role, input.active ? 1 : 0, actorId, ts, ts).run();
+      "INSERT INTO timer_members (id, email, display_name, role, active, modality, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).bind(id, input.email, input.displayName, input.role, input.active ? 1 : 0, input.modality ?? null, input.notes ?? null, actorId, ts, ts).run();
   }
-  return { id, email: input.email, displayName: input.displayName, role: input.role, active: input.active };
+  return { id, email: input.email, displayName: input.displayName, role: input.role, active: input.active, modality: input.modality ?? null, notes: input.notes ?? null };
 }
 
 export interface RoomRecord {
@@ -104,9 +110,14 @@ export interface SlotRecord {
   title: string;
   defaultCoachId: string | null;
   active: boolean;
+  /** Validade da recorrência (null = sem limite). */
+  startDate?: string | null;
+  endDate?: string | null;
+  capacity?: number | null;
+  seriesId?: string | null;
 }
 
-type SlotRow = { id: string; room_id: string; weekday: number; start_time: string; duration_min: number; title: string; default_coach_id: string | null; active: number };
+type SlotRow = { id: string; room_id: string; weekday: number; start_time: string; duration_min: number; title: string; default_coach_id: string | null; active: number; start_date?: string | null; end_date?: string | null; capacity?: number | null; series_id?: string | null };
 const mapSlot = (r: SlotRow): SlotRecord => ({
   id: r.id,
   roomId: r.room_id,
@@ -116,6 +127,10 @@ const mapSlot = (r: SlotRow): SlotRecord => ({
   title: r.title,
   defaultCoachId: r.default_coach_id,
   active: r.active === 1,
+  startDate: r.start_date ?? null,
+  endDate: r.end_date ?? null,
+  capacity: r.capacity ?? null,
+  seriesId: r.series_id ?? null,
 });
 
 export async function listSlots(env: WorkerEnv): Promise<SlotRecord[]> {
@@ -128,13 +143,13 @@ export async function upsertSlot(env: WorkerEnv, input: Omit<SlotRecord, "id"> &
   const id = input.id ?? newId();
   if (input.id) {
     const result = await env.DB.prepare(
-      "UPDATE timer_class_slots SET room_id = ?, weekday = ?, start_time = ?, duration_min = ?, title = ?, default_coach_id = ?, active = ?, updated_at = ? WHERE id = ?",
-    ).bind(input.roomId, input.weekday, input.startTime, input.durationMin, input.title, input.defaultCoachId, input.active ? 1 : 0, ts, id).run();
+      "UPDATE timer_class_slots SET room_id = ?, weekday = ?, start_time = ?, duration_min = ?, title = ?, default_coach_id = ?, active = ?, start_date = ?, end_date = ?, capacity = ?, series_id = ?, updated_at = ? WHERE id = ?",
+    ).bind(input.roomId, input.weekday, input.startTime, input.durationMin, input.title, input.defaultCoachId, input.active ? 1 : 0, input.startDate ?? null, input.endDate ?? null, input.capacity ?? null, input.seriesId ?? null, ts, id).run();
     if (!result.meta?.changes) throw httpError(404, "Horário não encontrado.", "slot_not_found");
   } else {
     await env.DB.prepare(
-      "INSERT INTO timer_class_slots (id, room_id, weekday, start_time, duration_min, title, default_coach_id, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    ).bind(id, input.roomId, input.weekday, input.startTime, input.durationMin, input.title, input.defaultCoachId, input.active ? 1 : 0, ts, ts).run();
+      "INSERT INTO timer_class_slots (id, room_id, weekday, start_time, duration_min, title, default_coach_id, active, start_date, end_date, capacity, series_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).bind(id, input.roomId, input.weekday, input.startTime, input.durationMin, input.title, input.defaultCoachId, input.active ? 1 : 0, input.startDate ?? null, input.endDate ?? null, input.capacity ?? null, input.seriesId ?? null, ts, ts).run();
   }
   return { ...input, id };
 }
@@ -146,6 +161,8 @@ export interface ProgramRecord {
   date: string;
   title: string;
   status: "draft" | "published" | "archived";
+  /** Treino principal do dia ou alternativo (V1.4). */
+  kind: "main" | "alternative";
   publishAt: string | null;
   content: ProgramContent;
   revision: number;
@@ -153,12 +170,13 @@ export interface ProgramRecord {
   updatedBy: string;
 }
 
-type ProgramRow = { id: string; program_date: string; title: string; status: ProgramRecord["status"]; publish_at: string | null; content_json: string; revision: number; updated_at: string; updated_by: string };
+type ProgramRow = { id: string; program_date: string; title: string; status: ProgramRecord["status"]; program_kind?: ProgramRecord["kind"]; publish_at: string | null; content_json: string; revision: number; updated_at: string; updated_by: string };
 const mapProgram = (r: ProgramRow): ProgramRecord => ({
   id: r.id,
   date: r.program_date,
   title: r.title,
   status: r.status,
+  kind: r.program_kind === "alternative" ? "alternative" : "main",
   publishAt: r.publish_at,
   content: parseContent(r.content_json) ?? programContentSchema.parse({}),
   revision: r.revision,
@@ -168,7 +186,7 @@ const mapProgram = (r: ProgramRow): ProgramRecord => ({
 
 export async function listPrograms(env: WorkerEnv, from: string, to: string): Promise<ProgramRecord[]> {
   const { results = [] } = await env.DB.prepare(
-    "SELECT * FROM timer_programs WHERE program_date BETWEEN ? AND ? AND status != 'archived' ORDER BY program_date, created_at",
+    "SELECT * FROM timer_programs WHERE program_date BETWEEN ? AND ? AND status != 'archived' ORDER BY program_date, CASE program_kind WHEN 'main' THEN 0 ELSE 1 END, created_at",
   ).bind(from, to).all<ProgramRow>();
   return results.map(mapProgram);
 }
@@ -185,16 +203,37 @@ export function visiblePrograms(programs: ProgramRecord[], canSeeDrafts: boolean
 
 export async function createProgram(
   env: WorkerEnv,
-  input: { date: string; title: string; content: ProgramContent },
+  input: { date: string; title: string; content: ProgramContent; kind?: ProgramRecord["kind"] },
   actorId: string,
 ): Promise<ProgramRecord> {
   if (!isValidDate(input.date)) throw httpError(400, "Data inválida.", "invalid_date");
   const ts = nowIso();
   const id = newId();
+  // O primeiro treino da data é o principal; os demais nascem alternativos (nunca sobrescrevem).
+  const hasMain = await env.DB.prepare("SELECT 1 AS x FROM timer_programs WHERE program_date = ? AND program_kind = 'main' AND status != 'archived' LIMIT 1").bind(input.date).first();
+  const kind = hasMain ? "alternative" : "main";
   await env.DB.prepare(
-    "INSERT INTO timer_programs (id, program_date, title, status, publish_at, content_json, revision, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, 'draft', NULL, ?, 1, ?, ?, ?, ?)",
-  ).bind(id, input.date, input.title, JSON.stringify(input.content), actorId, actorId, ts, ts).run();
+    "INSERT INTO timer_programs (id, program_date, title, status, program_kind, publish_at, content_json, revision, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, 'draft', ?, NULL, ?, 1, ?, ?, ?, ?)",
+  ).bind(id, input.date, input.title, kind, JSON.stringify(input.content), actorId, actorId, ts, ts).run();
   return (await getProgram(env, id))!;
+}
+
+/** Define o treino principal da data (os demais passam a alternativos). */
+export async function setMainProgram(env: WorkerEnv, id: string, actorId: string): Promise<ProgramRecord> {
+  const program = await getProgram(env, id);
+  if (!program || program.status === "archived") throw httpError(404, "Programação não encontrada.", "program_not_found");
+  const ts = nowIso();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE timer_programs SET program_kind = 'alternative', revision = revision + 1, updated_by = ?, updated_at = ? WHERE program_date = ? AND id != ? AND program_kind = 'main'").bind(actorId, ts, program.date, id),
+    env.DB.prepare("UPDATE timer_programs SET program_kind = 'main', revision = revision + 1, updated_by = ?, updated_at = ? WHERE id = ?").bind(actorId, ts, id),
+  ]);
+  return (await getProgram(env, id))!;
+}
+
+/** Treino principal da data (somente publicado/liberado quando `visibleOnly`). */
+export async function mainProgramFor(env: WorkerEnv, date: string, visibleOnly: boolean, nowMs = Date.now()): Promise<ProgramRecord | null> {
+  const programs = (await listPrograms(env, date, date)).filter((p) => !visibleOnly || isProgramVisible(p, nowMs));
+  return programs.find((p) => p.kind === "main") ?? null;
 }
 
 /** Atualização com controle de concorrência otimista (revision). */
@@ -260,11 +299,18 @@ export interface ClassRecord {
   hasOverride: boolean;
   status: "scheduled" | "live" | "done" | "cancelled";
   revision: number;
+  capacity?: number | null;
+  enrolledCount?: number | null;
+  /** Coach substituto do período (férias/afastamento). */
+  substituted?: boolean;
+  /** Suspensa por férias do professor sem substituto. */
+  suspended?: boolean;
 }
 
 type ClassRow = {
   id: string; class_date: string; slot_id: string | null; room_id: string; start_time: string; duration_min: number; title: string;
   coach_id: string | null; program_id: string | null; override_json: string | null; status: ClassRecord["status"]; revision: number;
+  capacity?: number | null; enrolled_count?: number | null; hidden?: number;
 };
 const mapClass = (r: ClassRow): ClassRecord => ({
   id: r.id,
@@ -279,6 +325,8 @@ const mapClass = (r: ClassRow): ClassRecord => ({
   hasOverride: r.override_json !== null,
   status: r.status,
   revision: r.revision,
+  capacity: r.capacity ?? null,
+  enrolledCount: r.enrolled_count ?? null,
 });
 
 /**
@@ -286,20 +334,24 @@ const mapClass = (r: ClassRow): ClassRecord => ({
  * Leitura pura (não grava). Programação do dia é sugerida quando há exatamente uma.
  */
 export async function listClasses(env: WorkerEnv, from: string, to: string): Promise<ClassRecord[]> {
-  const [{ results: rows = [] }, slots] = await Promise.all([
+  const [{ results: rows = [] }, slots, absences] = await Promise.all([
     env.DB.prepare("SELECT * FROM timer_class_instances WHERE class_date BETWEEN ? AND ? ORDER BY class_date, start_time").bind(from, to).all<ClassRow>(),
     listSlots(env),
+    listAbsences(env),
   ]);
-  const existing = rows.map(mapClass);
-  const taken = new Set(existing.filter((c) => c.slotId).map((c) => `${c.slotId}:${c.date}`));
+  // Aulas excluídas (hidden) continuam bloqueando a geração pela grade, mas não aparecem.
+  const taken = new Set(rows.filter((r) => r.slot_id).map((r) => `${r.slot_id}:${r.class_date}`));
+  const existing = rows.filter((r) => !r.hidden).map(mapClass);
   const virtual: ClassRecord[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
-    const wd = weekdayOf(date);
     for (const slot of slots) {
-      if (!slot.active || slot.weekday !== wd || taken.has(`${slot.id}:${date}`)) continue;
+      if (!slotActiveOn(slot, date) || taken.has(`${slot.id}:${date}`)) continue;
+      const coach = coachOnDate(slot.defaultCoachId, date, absences);
       virtual.push({
         id: null, date, slotId: slot.id, roomId: slot.roomId, startTime: slot.startTime, durationMin: slot.durationMin,
-        title: slot.title, coachId: slot.defaultCoachId, programId: null, hasOverride: false, status: "scheduled", revision: 0,
+        title: slot.title, coachId: coach.coachId, programId: null, hasOverride: false,
+        status: coach.suspended ? "cancelled" : "scheduled", revision: 0, capacity: slot.capacity ?? null, enrolledCount: null,
+        substituted: coach.substituted, suspended: coach.suspended,
       });
     }
     if (date >= to) break;
@@ -319,16 +371,13 @@ export async function ensureClass(env: WorkerEnv, slotId: string, date: string):
   if (!slot) throw httpError(404, "Horário da grade não encontrado.", "slot_not_found");
   if (slot.weekday !== weekdayOf(date)) throw httpError(400, "A data não corresponde ao dia da semana do horário.", "slot_weekday_mismatch");
   const ts = nowIso();
-  // Vincula automaticamente a programação do dia quando há exatamente uma.
-  const { results: programs = [] } = await env.DB.prepare(
-    "SELECT id FROM timer_programs WHERE program_date = ? AND status != 'archived'",
-  ).bind(date).all<{ id: string }>();
-  const programId = programs.length === 1 ? programs[0].id : null;
+  // Sem vínculo fixo: a aula segue o TREINO PRINCIPAL da data (resolvido na leitura).
+  const coach = coachOnDate(slot.defaultCoachId, date, await listAbsences(env));
   await env.DB.prepare(
-    `INSERT INTO timer_class_instances (id, class_date, slot_id, room_id, start_time, duration_min, title, coach_id, program_id, status, revision, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', 1, ?, ?)
+    `INSERT INTO timer_class_instances (id, class_date, slot_id, room_id, start_time, duration_min, title, coach_id, program_id, status, revision, capacity, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 1, ?, ?, ?)
      ON CONFLICT DO NOTHING`,
-  ).bind(newId(), date, slot.id, slot.roomId, slot.startTime, slot.durationMin, slot.title, slot.defaultCoachId, programId, ts, ts).run();
+  ).bind(newId(), date, slot.id, slot.roomId, slot.startTime, slot.durationMin, slot.title, coach.coachId, coach.suspended ? "cancelled" : "scheduled", slot.capacity ?? null, ts, ts).run();
   const row = await env.DB.prepare("SELECT * FROM timer_class_instances WHERE slot_id = ? AND class_date = ?").bind(slot.id, date).first<ClassRow>();
   if (!row) throw httpError(503, "Não foi possível criar a aula.", "class_create_failed");
   return mapClass(row);
@@ -356,7 +405,7 @@ export async function updateClass(
   env: WorkerEnv,
   id: string,
   expectedRevision: number,
-  patch: { title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: ClassRecord["status"] },
+  patch: { title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: ClassRecord["status"]; capacity?: number | null; enrolledCount?: number | null; hidden?: boolean },
 ): Promise<ClassRecord> {
   const current = await getClass(env, id);
   if (!current) throw httpError(404, "Aula não encontrada.", "class_not_found");
@@ -377,6 +426,9 @@ export async function updateClass(
   if (patch.programId !== undefined) set("program_id", patch.programId);
   if (patch.override !== undefined) set("override_json", patch.override === null ? null : JSON.stringify(patch.override));
   if (patch.status !== undefined) set("status", patch.status);
+  if (patch.capacity !== undefined) set("capacity", patch.capacity);
+  if (patch.enrolledCount !== undefined) set("enrolled_count", patch.enrolledCount);
+  if (patch.hidden !== undefined) set("hidden", patch.hidden ? 1 : 0);
   if (sets.length === 0) return current;
   const result = await env.DB.prepare(
     `UPDATE timer_class_instances SET ${sets.join(", ")}, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?`,
@@ -394,7 +446,8 @@ export async function effectiveClassContent(
   cls: ClassRecord & { override: ProgramContent | null },
   options: { canSeeDrafts: boolean; publicOnly: boolean; nowMs?: number },
 ): Promise<{ content: ProgramContent | null; source: "override" | "program" | "none"; program: ProgramRecord | null; revision: number }> {
-  const program = cls.programId ? await getProgram(env, cls.programId) : null;
+  // Sem vínculo explícito, a aula usa o treino PRINCIPAL da data.
+  const program = cls.programId ? await getProgram(env, cls.programId) : await mainProgramFor(env, cls.date, !(options.canSeeDrafts && !options.publicOnly), options.nowMs);
   const published = program ? isProgramVisible(program, options.nowMs ?? Date.now()) : false;
   // Rascunhos só para quem tem timer.view_drafts e nunca na visão pública (TV).
   const allowed = published || (options.canSeeDrafts && !options.publicOnly);
@@ -493,7 +546,7 @@ export async function deleteTemplate(env: WorkerEnv, id: string): Promise<boolea
   return (result.meta?.changes ?? 0) > 0;
 }
 
-export const SETTINGS_KEYS = ["announcements", "audio_defaults", "display_defaults", "institutional", "categories"] as const;
+export const SETTINGS_KEYS = ["announcements", "audio_defaults", "display_defaults", "institutional", "categories", "holidays", "grade_presets"] as const;
 export type SettingsKey = (typeof SETTINGS_KEYS)[number];
 
 export async function getSettings(env: WorkerEnv): Promise<Partial<Record<SettingsKey, unknown>>> {
@@ -522,4 +575,182 @@ export async function listDevices(env: WorkerEnv) {
     "SELECT id, room_id, name, created_at, last_seen_at, revoked_at FROM timer_devices ORDER BY created_at DESC",
   ).all<{ id: string; room_id: string; name: string; created_at: string; last_seen_at: string | null; revoked_at: string | null }>();
   return results.map((r) => ({ id: r.id, roomId: r.room_id, name: r.name, createdAt: r.created_at, lastSeenAt: r.last_seen_at, revokedAt: r.revoked_at }));
+}
+
+// ---------------------------------------------------------------- V1.4: professores, grade e operação
+
+export interface AbsenceRecord {
+  id: string;
+  memberId: string;
+  startDate: string;
+  endDate: string;
+  reason: "ferias" | "afastamento" | "outro";
+  substituteMemberId: string | null;
+  notes: string | null;
+}
+
+export async function listAbsences(env: WorkerEnv): Promise<AbsenceRecord[]> {
+  const { results = [] } = await env.DB.prepare(
+    "SELECT id, member_id, start_date, end_date, reason, substitute_member_id, notes FROM timer_member_absences ORDER BY start_date",
+  ).all<{ id: string; member_id: string; start_date: string; end_date: string; reason: AbsenceRecord["reason"]; substitute_member_id: string | null; notes: string | null }>();
+  return results.map((r) => ({ id: r.id, memberId: r.member_id, startDate: r.start_date, endDate: r.end_date, reason: r.reason, substituteMemberId: r.substitute_member_id, notes: r.notes }));
+}
+
+export async function createAbsence(env: WorkerEnv, input: Omit<AbsenceRecord, "id">, actorId: string): Promise<AbsenceRecord> {
+  if (!isValidDate(input.startDate) || !isValidDate(input.endDate) || input.endDate < input.startDate) throw httpError(400, "Período inválido.", "invalid_range");
+  if (input.substituteMemberId && input.substituteMemberId === input.memberId) throw httpError(400, "O substituto deve ser outro professor.", "invalid_substitute");
+  const id = newId();
+  await env.DB.prepare(
+    "INSERT INTO timer_member_absences (id, member_id, start_date, end_date, reason, substitute_member_id, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).bind(id, input.memberId, input.startDate, input.endDate, input.reason, input.substituteMemberId, input.notes, actorId, nowIso()).run();
+  return { ...input, id };
+}
+
+export async function deleteAbsence(env: WorkerEnv, id: string): Promise<boolean> {
+  const result = await env.DB.prepare("DELETE FROM timer_member_absences WHERE id = ?").bind(id).run();
+  return (result.meta?.changes ?? 0) > 0;
+}
+
+async function holidays(env: WorkerEnv): Promise<string[]> {
+  const value = (await getSettings(env)).holidays;
+  return Array.isArray(value) ? value.filter((d): d is string => typeof d === "string") : [];
+}
+
+export async function previewGrade(env: WorkerEnv, config: GradeConfig) {
+  return planGrade(config, { slots: await listSlots(env), absences: await listAbsences(env), holidays: await holidays(env) });
+}
+
+/** Cria a grade (horários recorrentes da grade oficial) sem duplicar horários existentes. */
+export async function createGrade(env: WorkerEnv, config: GradeConfig) {
+  const plan = await previewGrade(env, config);
+  if (plan.errors.length) throw httpError(400, plan.errors.join(" "), "invalid_grade");
+  if (plan.newSlots.length === 0) return { plan, created: [] as SlotRecord[], seriesId: null };
+  const seriesId = newId();
+  const ts = nowIso();
+  const created: SlotRecord[] = plan.newSlots.map((s) => ({
+    id: newId(), roomId: config.roomId, weekday: s.weekday, startTime: s.startTime, durationMin: config.durationMin, title: config.title.trim(),
+    defaultCoachId: config.memberId, active: true, startDate: config.startDate, endDate: config.endDate, capacity: config.capacity ?? null, seriesId,
+  }));
+  await env.DB.batch(created.map((slot) => env.DB.prepare(
+    "INSERT INTO timer_class_slots (id, room_id, weekday, start_time, duration_min, title, default_coach_id, active, start_date, end_date, capacity, series_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+  ).bind(slot.id, slot.roomId, slot.weekday, slot.startTime, slot.durationMin, slot.title, slot.defaultCoachId, slot.startDate, slot.endDate, slot.capacity, slot.seriesId, ts, ts)));
+  return { plan, created, seriesId };
+}
+
+export type RecurrenceScope = "this" | "following" | "all";
+export interface ClassChange { startTime?: string; durationMin?: number; coachId?: string | null; title?: string; capacity?: number | null }
+
+async function getSlot(env: WorkerEnv, id: string): Promise<SlotRecord> {
+  const slot = (await listSlots(env)).find((s) => s.id === id);
+  if (!slot) throw httpError(404, "Horário da grade não encontrado.", "slot_not_found");
+  return slot;
+}
+
+/**
+ * Altera uma aula recorrente com alcance definido:
+ * - this: somente a aula da data (registro próprio);
+ * - following: esta e as próximas (a recorrência é dividida na data);
+ * - all: toda a recorrência futura (a partir de hoje; aulas passadas e realizadas preservadas).
+ */
+export async function changeRecurring(env: WorkerEnv, slotId: string, date: string, scope: RecurrenceScope, change: ClassChange, today: string) {
+  const slot = await getSlot(env, slotId);
+  if (scope === "this") {
+    const cls = await ensureClass(env, slotId, date);
+    if (cls.status === "live" || cls.status === "done") throw httpError(409, "Aula em andamento ou realizada não pode ser alterada.", "class_locked");
+    return { scope, class: await updateClass(env, cls.id!, cls.revision, change) };
+  }
+  const from = scope === "following" ? date : slot.startDate && slot.startDate > today ? slot.startDate : today;
+  const startsBefore = !slot.startDate || slot.startDate < from;
+  if (startsBefore) {
+    await upsertSlot(env, { ...slot, endDate: addDays(from, -1) });
+    const { id: _old, ...rest } = { ...slot, ...change, startDate: from };
+    return { scope, slot: await upsertSlot(env, { ...rest, seriesId: slot.seriesId ?? slot.id }) };
+  }
+  return { scope, slot: await upsertSlot(env, { ...slot, ...change }) };
+}
+
+/** Encerra a recorrência: "following" a partir da data; "all" toda a recorrência futura (a partir de hoje). */
+export async function endRecurring(env: WorkerEnv, slotId: string, date: string, scope: Exclude<RecurrenceScope, "this">, today: string) {
+  const slot = await getSlot(env, slotId);
+  const from = scope === "following" ? date : today;
+  if (slot.startDate && slot.startDate >= from) return { slot: await upsertSlot(env, { ...slot, active: false }) };
+  return { slot: await upsertSlot(env, { ...slot, endDate: addDays(from, -1) }) };
+}
+
+/** Cancela, exclui ou restaura UMA aula (o treino do dia continua para as demais). Realizadas são preservadas. */
+export async function cancelOrRemoveClass(env: WorkerEnv, classId: string, mode: "cancel" | "remove" | "restore") {
+  const cls = await getClass(env, classId);
+  if (!cls) throw httpError(404, "Aula não encontrada.", "class_not_found");
+  if (cls.status === "live" || cls.status === "done") throw httpError(409, "Aula em andamento ou realizada não pode ser cancelada nem excluída.", "class_locked");
+  if (mode === "restore") return updateClass(env, classId, cls.revision, { status: "scheduled", hidden: false });
+  return updateClass(env, classId, cls.revision, mode === "remove" ? { status: "cancelled", hidden: true } : { status: "cancelled" });
+}
+
+/**
+ * Ativa um treino (principal ou alternativo) com escopo explícito:
+ * - class: somente a aula selecionada;
+ * - room: todas as aulas ainda não iniciadas da sala na mesma data.
+ * O treino principal continua padrão para as demais aulas.
+ */
+export async function activateProgram(env: WorkerEnv, classId: string, programId: string | null, scope: "class" | "room", force = false) {
+  const cls = await getClass(env, classId);
+  if (!cls) throw httpError(404, "Aula não encontrada.", "class_not_found");
+  if (programId) {
+    const program = await getProgram(env, programId);
+    if (!program || program.date !== cls.date || program.status === "archived") throw httpError(400, "O treino precisa ser da mesma data da aula.", "program_date_mismatch");
+  }
+  if (scope === "class") {
+    if (cls.status === "live" && !force) throw httpError(409, "A aula está em andamento: confirme a troca da sessão atual.", "class_live");
+    if (cls.status === "live") {
+      // Troca confirmada da sessão atual: atualiza o vínculo; a Central recarrega a sessão.
+      await env.DB.prepare("UPDATE timer_class_instances SET program_id = ?, revision = revision + 1, updated_at = ? WHERE id = ?").bind(programId, nowIso(), classId).run();
+      return [(await getClass(env, classId))!];
+    }
+    return [await updateClass(env, classId, cls.revision, { programId })];
+  }
+  const day = (await listClasses(env, cls.date, cls.date)).filter((c) => c.roomId === cls.roomId && c.status === "scheduled");
+  const updated: ClassRecord[] = [];
+  for (const c of day) {
+    const real = c.id ? c : await ensureClass(env, c.slotId!, c.date);
+    updated.push(await updateClass(env, real.id!, real.revision, { programId }));
+  }
+  return updated;
+}
+
+/** Visão operacional do dia: aulas, status, coaches e presenças registradas no Check-in (histórico real). */
+export async function dayOverview(env: WorkerEnv, date: string, nowMs = Date.now()) {
+  const [classes, programs, members, rooms] = await Promise.all([listClasses(env, date, date), listPrograms(env, date, date), listMembers(env), listRooms(env)]);
+  const { results: checkins = [] } = await env.DB.prepare(
+    "SELECT start_time, presences, capacity FROM occupancy_records WHERE kind = 'daily' AND date = ? AND deleted_at IS NULL",
+  ).bind(date).all<{ start_time: string | null; presences: number | null; capacity: number | null }>();
+  const byTime = new Map<string, { presences: number; capacity: number | null }>();
+  for (const r of checkins) {
+    if (!r.start_time || r.presences === null) continue;
+    const prev = byTime.get(r.start_time);
+    byTime.set(r.start_time, { presences: (prev?.presences ?? 0) + r.presences, capacity: r.capacity ?? prev?.capacity ?? null });
+  }
+  const main = programs.find((p) => p.kind === "main") ?? null;
+  const items = classes.map((c) => {
+    const checkin = byTime.get(c.startTime) ?? null;
+    const capacity = c.capacity ?? checkin?.capacity ?? null;
+    return {
+      ...c,
+      coachName: members.find((m) => m.id === c.coachId)?.displayName ?? null,
+      roomName: rooms.find((r) => r.id === c.roomId)?.name ?? null,
+      capacity,
+      enrolledCount: c.enrolledCount ?? null,
+      presentCount: checkin?.presences ?? null,
+      // Vagas: capacidade menos inscritos; sem inscritos informados, menos presentes registrados.
+      remaining: capacity !== null && (c.enrolledCount ?? checkin?.presences) != null ? Math.max(0, capacity - (c.enrolledCount ?? checkin!.presences)) : null,
+    };
+  });
+  const count = (s: ClassRecord["status"]) => items.filter((c) => c.status === s).length;
+  return {
+    date,
+    serverNow: nowMs,
+    mainProgram: main ? { id: main.id, title: main.title, status: main.status, published: isProgramVisible(main, nowMs), blocks: main.content.blocks.length } : null,
+    programs: programs.map((p) => ({ id: p.id, title: p.title, status: p.status, kind: p.kind })),
+    totals: { scheduled: items.length, live: count("live"), done: count("done"), cancelled: count("cancelled") },
+    classes: items,
+  };
 }

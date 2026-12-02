@@ -28,3 +28,16 @@ Status: **A** = aprovada pelo usuário (todas aprovadas em 2026-11-30).
 | 23 | Planejamento: `classDurationMin` (60), `plannedSec`, `warnBeforeSec`, transição `confirm`, `clock.hold` (adiar) — campos aditivos com padrões para dados antigos | Duração total, horários previstos e intervenção do coach | Sim | P |
 | 24 | Categorias personalizadas em `timer_settings.categories`, editáveis por Head Coach | Não limitar às categorias fixas | Sim | P |
 | 20 | Limite no pareamento público: 20 códigos pendentes no total, 5 por origem (hash do IP) | Rota sem login não pode encher o D1 nem facilitar varredura de códigos | Sim | P |
+
+## V1.4 — Integração operacional
+| # | Decisão | Motivo | Reversível | Status |
+|---|---|---|---|---|
+| 25 | `timer_programs.program_kind` (`main`/`alternative`): o primeiro treino da data é o principal; os seguintes, alternativos; aulas sem vínculo seguem o principal (`program_id NULL`) | Treino do dia vale para todas as aulas por padrão (T04/T05) | Sim (migração 0010 aditiva) | P |
+| 26 | Ativação com escopo `class`/`room`; aula ao vivo só com `force` confirmado na interface | Nunca interromper sessão sem confirmação | Sim | P |
+| 27 | "Vincular treino" copia as etapas e grava `content.sources` (id, nome, data); o modelo nunca é alterado | Rastreabilidade sem efeitos colaterais | Sim | P |
+| 28 | Gestão de professores escreve na MESMA grade (`timer_class_slots`) com `start_date`/`end_date`/`series_id`; alterações recorrentes dividem o horário em vez de reescrever o passado | Sem grade paralela; aulas passadas preservadas | Sim | P |
+| 29 | Excluir aula = ocultar instância (`hidden=1`), que também bloqueia a geração virtual; o treino do dia não é tocado | Exclusão não apaga programação nem histórico | Sim | P |
+| 30 | Férias/afastamentos em `timer_member_absences` com substituto opcional; sem substituto, a aula fica suspensa | Substituições explícitas | Sim | P |
+| 31 | Presentes na Visão geral vêm de `occupancy_records` (mesma data e horário); inscritos só quando informados na aula; caso contrário "Não informado" | Proibido inventar dados ou integração externa | Sim | P |
+| 32 | Avisos: modo intervalo OU frequência (frequência → intervalo = 60/n min); posição de exibição estável por hash do id; bloqueados em preparação/largada/últimos 10 s/transição; em atividade só faixa/painel; sem repetição após reconexão | Avisos não podem competir com o cronômetro | Sim | P |
+| 33 | Menu principal em grupos expansíveis (Gestor, Timer); rotas antigas mantidas (`/semana`, `/comando`…) | Organização sem quebrar links | Sim | P |

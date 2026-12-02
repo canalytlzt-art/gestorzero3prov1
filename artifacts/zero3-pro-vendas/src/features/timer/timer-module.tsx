@@ -13,20 +13,31 @@ import { ClassPage } from './pages/class-page';
 import { CommandCenterPage } from './pages/command-center';
 import { QuickTimerPage } from './pages/quick-timer';
 import { TvPage } from './pages/tv-page';
-import { AdminPage, AudioSettingsPage, DevicesPage, LibraryPage } from './pages/manage';
+import { AdminPage, AudioSettingsPage, DevicesPage } from './pages/manage';
+import { LibraryPage, TemplateEditorPage } from './pages/library';
+import { ProfessorsPage } from './pages/professors';
+import { NoticesPage } from './pages/notices';
+import { CONFIG_AREAS, ConfigHubPage, SupportPage } from './pages/support';
 import { EmptyState, ErrorNote } from './components/ui';
 
-const NAV: Array<{ path: string; label: string; permission?: TimerPermission; testId: string }> = [
+const NAV: Array<{ path: string; label: string; permission?: TimerPermission; testId: string; also?: string[] }> = [
   { path: '', label: 'Visão geral', testId: 'timer-nav-overview' },
   { path: '/calendario', label: 'Calendário', testId: 'timer-nav-calendar' },
-  { path: '/semana', label: 'Programação semanal', testId: 'timer-nav-week' },
-  { path: '/comando', label: 'Central de Comando', permission: 'session.control', testId: 'timer-nav-command' },
+  { path: '/treinos', label: 'Gestão de treinos', testId: 'timer-nav-trainings', also: ['/semana', '/programa'] },
+  { path: '/professores', label: 'Gestão de professores', permission: 'class.assign', testId: 'timer-nav-professors' },
+  { path: '/comando', label: 'Coach', permission: 'session.control', testId: 'timer-nav-command' },
   { path: '/rapido', label: 'Cronômetro rápido', permission: 'session.control', testId: 'timer-nav-quick' },
-  { path: '/biblioteca', label: 'Biblioteca', permission: 'library.use', testId: 'timer-nav-library' },
-  { path: '/audio', label: 'Áudio', permission: 'session.control', testId: 'timer-nav-audio' },
-  { path: '/salas', label: 'Salas e dispositivos', testId: 'timer-nav-rooms' },
-  { path: '/admin', label: 'Administração', permission: 'settings.manage', testId: 'timer-nav-admin' },
+  { path: '/suporte', label: 'Suporte', testId: 'timer-nav-support' },
+  { path: '/config', label: 'Configurações', testId: 'timer-nav-config', also: ['/admin', '/salas', '/audio', '/biblioteca', '/avisos'] },
 ];
+
+const CONFIG_PERMS: Record<string, TimerPermission | undefined> = {
+  '/admin': 'settings.manage',
+  '/salas': undefined,
+  '/audio': 'session.control',
+  '/biblioteca': 'library.use',
+  '/avisos': 'settings.manage',
+};
 
 export function TimerRoutes() {
   const { base, tvPath } = useTimer();
@@ -35,29 +46,47 @@ export function TimerRoutes() {
   if (me.isLoading) return <div className="skeleton h-48 rounded-3xl" />;
   if (me.error) return <ErrorNote error={me.error} />;
   const items = NAV.filter((n) => !n.permission || can(me.data?.role, n.permission));
+  const isAt = (path: string) => location === `${base}${path}` || location.startsWith(`${base}${path}/`);
+  const configAreas = CONFIG_AREAS.filter((a) => !CONFIG_PERMS[a.path] || can(me.data?.role, CONFIG_PERMS[a.path]!));
+  const inConfig = ['/config', ...configAreas.map((a) => a.path)].some(isAt);
   return (
     <div className="z3-timer" data-testid="timer-module">
-      <nav className="-mx-1 mb-5 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Seções do Timer">
+      <nav className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Seções do Timer">
         {items.map((item) => {
           const href = `${base}${item.path}`;
-          const active = item.path === '' ? location === base || location === `${base}/` : location.startsWith(href);
+          const active = item.path === '' ? location === base || location === `${base}/` : [item.path, ...(item.also ?? [])].some(isAt);
           return (
             <Link key={item.path} href={href} className="z3-tab shrink-0" aria-current={active ? 'page' : undefined} data-testid={item.testId}>
               {item.label}
             </Link>
           );
         })}
-        <a href={tvPath} target="_blank" rel="noreferrer" className="z3-btn z3-btn-dark !min-h-9 shrink-0 !text-[13px]" data-testid="timer-nav-tv">Modo TV ↗</a>
+        <a href={tvPath} target="_blank" rel="noreferrer" className="z3-btn z3-btn-dark !min-h-9 shrink-0 !text-[13px]" data-testid="timer-nav-tv">TV ↗</a>
       </nav>
+      {inConfig ? (
+        <nav className="-mx-1 mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-[var(--z3-border)] bg-[var(--z3-surface)] p-1" aria-label="Configurações do Timer" data-testid="timer-config-nav">
+          {configAreas.map((a) => (
+            <Link key={a.path} href={`${base}${a.path}`} className="z3-tab shrink-0" aria-current={isAt(a.path) ? 'page' : undefined} data-testid={`timer-config-${a.path.slice(1)}`}>
+              {a.label}
+            </Link>
+          ))}
+        </nav>
+      ) : <div className="mb-2" />}
       <Switch>
         <Route path={base}><OverviewPage /></Route>
         <Route path={`${base}/calendario`}><CalendarPage /></Route>
+        <Route path={`${base}/treinos`}><CalendarPage initialView="week" /></Route>
         <Route path={`${base}/semana`}><CalendarPage initialView="week" /></Route>
         <Route path={`${base}/programa/:id`}>{(params) => <ProgramEditorPage key={params.id} id={params.id} />}</Route>
         <Route path={`${base}/aula/:id`}>{(params) => <ClassPage key={params.id} id={params.id} />}</Route>
+        <Route path={`${base}/professores`}><ProfessorsPage /></Route>
         <Route path={`${base}/comando`}><CommandCenterPage /></Route>
         <Route path={`${base}/rapido`}><QuickTimerPage /></Route>
+        <Route path={`${base}/suporte`}><SupportPage /></Route>
+        <Route path={`${base}/config`}><ConfigHubPage /></Route>
+        <Route path={`${base}/biblioteca/:id`}>{(params) => <TemplateEditorPage key={params.id} id={params.id} />}</Route>
         <Route path={`${base}/biblioteca`}><LibraryPage /></Route>
+        <Route path={`${base}/avisos`}><NoticesPage /></Route>
         <Route path={`${base}/audio`}><AudioSettingsPage /></Route>
         <Route path={`${base}/salas`}><DevicesPage /></Route>
         <Route path={`${base}/admin`}><AdminPage /></Route>

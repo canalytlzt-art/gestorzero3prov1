@@ -14,6 +14,8 @@ import {
 import { timerKeys, useCan, useTimer } from '../context';
 import { Card, EmptyState, ErrorNote, PageHeader, StatusChip } from '../components/ui';
 import type { ClassItem, Member, Program } from '../backend/types';
+import { ProgramSheet } from '../components/program-sheet';
+import { ProgramKindBadge } from './program-editor';
 
 type View = 'month' | 'week' | 'day';
 
@@ -115,7 +117,7 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
                   >
                     <span className="text-xs font-bold">{Number(date.slice(8))}</span>
                     {dayPrograms.slice(0, view === 'week' ? 4 : 2).map((p) => (
-                      <span key={p.id} className={`truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold ${p.status === 'published' ? 'bg-[var(--z3-graphite)] text-white' : 'border border-dashed border-amber-500 bg-amber-50 text-amber-900'}`}>{p.title}</span>
+                      <span key={p.id} className={`truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold ${p.status === 'published' ? (p.kind === 'alternative' ? 'bg-[var(--z3-purple)] text-white' : 'bg-[var(--z3-graphite)] text-white') : 'border border-dashed border-amber-500 bg-amber-50 text-amber-900'}`}>{p.kind === 'alternative' ? 'Alt · ' : ''}{p.title}</span>
                     ))}
                     {view === 'week' ? <span className="mt-auto flex items-center gap-1 text-[10px] text-[var(--z3-text-3)]"><Users size={11} /> {classesOn(date).length} aulas</span> : null}
                   </button>
@@ -140,6 +142,7 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, canEdit,
   const { base, backend } = useTimer();
   const [, setLocation] = useLocation();
   const [copyTarget, setCopyTarget] = useState(addDays(date, 1));
+  const [sheet, setSheet] = useState<string | null>(null);
   const qc = useQueryClient();
   const open = useMutation({
     mutationFn: (cls: ClassItem) => (cls.id ? Promise.resolve(cls) : backend.ensureClass(cls.slotId!, cls.date)),
@@ -164,10 +167,10 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, canEdit,
         {programs.map((p) => (
           <div key={p.id} className="rounded-xl border border-[var(--z3-border)] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Link href={`${base}/programa/${p.id}`} className="font-bold hover:underline" data-testid="link-program">{p.title}</Link>
-              <StatusChip status={p.status} />
+              <button className="text-left font-bold hover:underline" onClick={() => setSheet(p.id)} data-testid="link-program">{p.title}</button>
+              <span className="flex flex-wrap gap-1"><ProgramKindBadge kind={p.kind} /><StatusChip status={p.status} /></span>
             </div>
-            <p className="mt-1 text-xs text-[var(--z3-text-3)]">{p.content.blocks.length} bloco(s){p.publishAt ? ` · divulgação ${new Date(p.publishAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}</p>
+            <p className="mt-1 text-xs text-[var(--z3-text-3)]"><button className="font-bold text-[var(--z3-purple-ink)] hover:underline" onClick={() => setSheet(p.id)} data-testid="button-open-sheet">Ver ficha</button> · <Link href={`${base}/programa/${p.id}`} className="hover:underline">editar</Link> · {p.content.blocks.length} bloco(s){p.publishAt ? ` · divulgação ${new Date(p.publishAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}</p>
             {canEdit ? (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <input type="date" className="z3-input !min-h-8 w-40" value={copyTarget} onChange={(e) => setCopyTarget(e.target.value)} aria-label="Copiar para a data" />
@@ -193,6 +196,7 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, canEdit,
         ))}
         <ErrorNote error={open.error} />
       </div>
+      <ProgramSheet program={programs.find((p) => p.id === sheet) ?? null} classes={classes} members={members} onClose={() => setSheet(null)} />
     </Card>
   );
 }

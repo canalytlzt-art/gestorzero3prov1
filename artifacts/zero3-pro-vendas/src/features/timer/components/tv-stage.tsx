@@ -141,7 +141,7 @@ function InfoCards({ message, nextClass, announcements, music, showMusic }: { me
         </div>
       ) : null}
       {announcements.slice(0, 2).map((a) => (
-        <div key={a.id} className="rounded-[0.8vw] bg-white/5 p-[1.6vh_1.2vw] text-[min(2.4vh,1.5vw)] leading-snug text-white/85">{a.text}</div>
+        <div key={a.id} className="rounded-[0.8vw] bg-white/5 p-[1.6vh_1.2vw] text-[min(2.4vh,1.5vw)] leading-snug text-white/85">{a.title ? <b className="block text-white">{a.title}</b> : null}{a.message}</div>
       ))}
       {showMusic && music ? (
         <div className="mt-auto rounded-[0.8vw] bg-white/5 p-[1.4vh_1.2vw]" data-testid="tv-music">

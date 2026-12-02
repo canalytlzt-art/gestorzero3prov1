@@ -137,7 +137,9 @@ describe("Timer — programação, aulas e permissões (D1 local)", () => {
     expect(listed.filter((c: { slotId: string }) => [slot6.id, slot7.id].includes(c.slotId))).toHaveLength(2);
     const c6 = (await call(coachA, "POST", "/timer/classes/ensure", { slotId: slot6.id, date })).data;
     const c7 = (await call(coachB, "POST", "/timer/classes/ensure", { slotId: slot7.id, date })).data;
-    expect(c6.programId).toBe(program.id);
+    // V1.4: sem vínculo fixo — a aula segue o treino PRINCIPAL publicado do dia.
+    expect(c6.programId).toBeNull();
+    expect((await call(coachA, "GET", `/timer/classes/${c6.id}`)).data.program.id).toBe(program.id);
     // Idempotente.
     expect((await call(coachA, "POST", "/timer/classes/ensure", { slotId: slot6.id, date })).data.id).toBe(c6.id);
     // Coach B não adapta a aula do Coach A.

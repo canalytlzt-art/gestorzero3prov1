@@ -30,6 +30,8 @@ export interface Member {
   displayName: string;
   role: 'head_coach' | 'coach';
   active: boolean;
+  modality?: string | null;
+  notes?: string | null;
 }
 
 export interface Slot {
@@ -41,6 +43,10 @@ export interface Slot {
   title: string;
   defaultCoachId: string | null;
   active: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
+  capacity?: number | null;
+  seriesId?: string | null;
 }
 
 export interface Program {
@@ -48,6 +54,7 @@ export interface Program {
   date: string;
   title: string;
   status: 'draft' | 'published' | 'archived';
+  kind: 'main' | 'alternative';
   publishAt: string | null;
   content: ProgramContent;
   revision: number;
@@ -68,6 +75,44 @@ export interface ClassItem {
   hasOverride: boolean;
   status: 'scheduled' | 'live' | 'done' | 'cancelled';
   revision: number;
+  capacity?: number | null;
+  enrolledCount?: number | null;
+  substituted?: boolean;
+  suspended?: boolean;
+}
+
+export interface Absence {
+  id: string;
+  memberId: string;
+  startDate: string;
+  endDate: string;
+  reason: 'ferias' | 'afastamento' | 'outro';
+  substituteMemberId: string | null;
+  notes: string | null;
+}
+
+export interface GradeConfig {
+  memberId: string | null;
+  title: string;
+  roomId: string;
+  startDate: string;
+  endDate: string;
+  weekdays: number[];
+  times: string[];
+  durationMin: number;
+  capacity?: number | null;
+}
+
+export type RecurrenceScope = 'this' | 'following' | 'all';
+export interface ClassChange { startTime?: string; durationMin?: number; coachId?: string | null; title?: string; capacity?: number | null }
+
+export interface DayOverview {
+  date: string;
+  serverNow: number;
+  mainProgram: { id: string; title: string; status: Program['status']; published: boolean; blocks: number } | null;
+  programs: Array<{ id: string; title: string; status: Program['status']; kind: Program['kind'] }>;
+  totals: { scheduled: number; live: number; done: number; cancelled: number };
+  classes: Array<ClassItem & { coachName: string | null; roomName: string | null; presentCount: number | null; remaining: number | null }>;
 }
 
 export interface ClassDetail {
@@ -98,11 +143,8 @@ export interface Device {
   revokedAt: string | null;
 }
 
-export interface Announcement {
-  id: string;
-  text: string;
-  active: boolean;
-}
+/** Aviso institucional (formato V1.4; avisos antigos são normalizados por normalizeNotice). */
+export type Announcement = import('@workspace/timer-engine').Notice;
 
 export interface TimerSettings {
   announcements?: Announcement[] | null;
@@ -111,6 +153,8 @@ export interface TimerSettings {
   display_defaults?: Partial<RoomState['display']> | null;
   /** Categorias personalizadas reutilizáveis no planejamento. */
   categories?: string[] | null;
+  holidays?: string[] | null;
+  grade_presets?: Array<{ id: string; name: string; config: Omit<GradeConfig, 'startDate' | 'endDate'> }> | null;
 }
 
 export interface DisplayToday {
@@ -171,7 +215,18 @@ export interface TimerBackend {
   ensureClass(slotId: string, date: string): Promise<ClassItem>;
   createClass(input: { date: string; roomId: string; startTime: string; durationMin: number; title: string; coachId: string | null; programId: string | null }): Promise<ClassItem>;
   getClass(id: string): Promise<ClassDetail>;
-  updateClass(id: string, input: { expectedRevision: number; title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: 'scheduled' | 'cancelled' }): Promise<ClassItem>;
+  updateClass(id: string, input: { expectedRevision: number; title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: 'scheduled' | 'cancelled'; capacity?: number | null; enrolledCount?: number | null }): Promise<ClassItem>;
+  makeMainProgram(id: string): Promise<Program>;
+  activateProgram(classId: string, programId: string | null, scope: 'class' | 'room', force?: boolean): Promise<ClassItem[]>;
+  cancelClass(classId: string, mode: 'cancel' | 'remove' | 'restore'): Promise<ClassItem>;
+  overview(date: string): Promise<DayOverview>;
+  listAbsences(): Promise<Absence[]>;
+  createAbsence(input: Omit<Absence, 'id'>): Promise<Absence>;
+  deleteAbsence(id: string): Promise<void>;
+  previewGrade(config: GradeConfig): Promise<import('@workspace/timer-engine').GradePlan>;
+  createGrade(config: GradeConfig): Promise<{ plan: import('@workspace/timer-engine').GradePlan; created: Slot[]; seriesId: string | null }>;
+  changeRecurring(slotId: string, date: string, scope: RecurrenceScope, change: ClassChange): Promise<unknown>;
+  endRecurring(slotId: string, date: string, scope: 'following' | 'all'): Promise<unknown>;
   listTemplates(): Promise<Template[]>;
   saveTemplate(input: { id?: string; name: string; category: string; description: string; content: ProgramContent; favorite: boolean; kind: Template['kind'] }): Promise<Template>;
   deleteTemplate(id: string): Promise<void>;

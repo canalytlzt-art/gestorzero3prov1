@@ -207,6 +207,11 @@ export const programContentSchema = z.object({
   publicNotes: z.string().max(LIMITS.maxText).default(""),
   /** Duração total da aula (min) — padrão 60, editável. */
   classDurationMin: z.number().int().min(5).max(240).default(60),
+  /** Modelos da biblioteca importados (referência de origem; o modelo original não muda). */
+  sources: z
+    .array(z.object({ templateId: z.string().max(64), name: z.string().max(80), importedAt: z.string().max(40) }))
+    .max(20)
+    .default([]),
 });
 export type ProgramContent = z.infer<typeof programContentSchema>;
 export type ProgramContentInput = z.input<typeof programContentSchema>;

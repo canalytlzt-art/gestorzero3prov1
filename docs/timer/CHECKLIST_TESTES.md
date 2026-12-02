@@ -51,3 +51,30 @@ Duração zero/negativa/excessiva (A) · intervalos excessivos (A) · pausa na p
 
 ## Não comprovado (exige infraestrutura real)
 Login Clerk real com perfis de coach; WebSocket em `workers.dev`; TVs reais (Tizen/webOS/Android TV) com Wake Lock e autoplay; latência em rede móvel; carga com várias salas.
+
+## V1.4 — auditorias (A = automatizado · V = verificado na prévia · P = pendente de infraestrutura real)
+| # | Auditoria | Evidência |
+|---|---|---|
+| 1 | Configurações preservadas (Administrativo, Salas, Áudio, Biblioteca, Avisos/TV) | V (submenu Configurações) |
+| 2 | Biblioteca: filtros, ver, editar, duplicar, excluir, usar | V |
+| 3 | Vincular treino: nova etapa / importar todas / substituir com confirmação; modelo intacto | A `timer-v14.workers.test.ts` · V |
+| 4 | Treino principal vale para todas as aulas do dia | A |
+| 5 | Alternativo ativado em uma aula não altera as outras | A · V |
+| 6 | Aula ao vivo exige confirmação para trocar | A (409 sem `force`) · V |
+| 7 | Ficha do calendário não ativa nada ao abrir | V |
+| 8 | Visão geral: totais, presentes da Ocupação, "Não informado" | A · V |
+| 9 | Grade: prévia (dias, aulas, conflitos, férias, feriados) sem duplicar | A (22 dias / 110 aulas) · V |
+| 10 | Alterar "somente esta" / "esta e seguintes" / "todas" | A |
+| 11 | Excluir aula preserva o treino do dia e o passado | A |
+| 12 | Férias com substituto e suspensão | A |
+| 13 | Avisos: intervalo e frequência (3/h = 20 min, 4/h = 15 min) | A `engine.test.ts` |
+| 14 | Aviso não altera o cronômetro; adiado em momentos críticos; faixa durante atividade | A · V |
+| 15 | Sem acúmulo de avisos após reconexão | A |
+| 16 | Permissões (coach não gerencia grade/avisos) | A |
+| 17 | Cronômetro rápido independente | V |
+| 18 | TV: "sem aula" × "conexão perdida" | V |
+| 19 | Menu Gestor/Timer expansível, ativo em roxo, sem "Recepção" | V |
+| 20 | Rotas antigas continuam funcionando | V |
+| 21 | Módulos financeiros/administrativos inalterados | A suítes existentes |
+| 22 | Build de produção sem código de demonstração | A |
+| 23 | Cloudflare real (DO, D1 remoto, TVs reais) | P — aguardando aprovação |

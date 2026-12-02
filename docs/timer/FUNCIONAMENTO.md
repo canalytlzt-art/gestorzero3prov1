@@ -28,3 +28,12 @@ node scripts/dev/timer-demo.mjs
 - **Gestor completo:** http://127.0.0.1:5173/ — Lançamentos, Check-in, Scoreboard, Gráficos e Timer com o design real.
   A API local (`artifacts/zero3-pro-vendas/dev/demo-api-plugin.ts`) roda a **lógica real do Worker** sobre SQLite em memória (`node:sqlite`, migrations reais) com dados fictícios recriados a cada início; o Clerk é substituído por um usuário fictício (`dev/clerk-shim.tsx`). Nada disso entra no build de produção.
 - **Timer isolado:** http://127.0.0.1:5173/demo/timer · **TV:** http://127.0.0.1:5173/demo/tv (abas do mesmo navegador sincronizam). O seletor "Perfil simulado" alterna Administrador/Head Coach/Coach.
+
+## V1.4 — fluxo operacional
+1. **Gestão de treinos / Calendário:** o primeiro treino da data é o *principal* e vale para todas as aulas. Treinos extras são *alternativos*. A ficha (clique no treino) mostra etapas, aulas vinculadas e publicação, e permite Editar, Prévia TV, Definir principal e Ativar (aula ou sala).
+2. **Biblioteca (Configurações):** modelos reutilizáveis. "Vincular treino" no editor copia etapas (nova etapa, importar todas, substituir) e registra a origem.
+3. **Gestão de professores:** "Gerenciar grade" cria horários recorrentes na grade oficial com prévia; férias/afastamentos com substituto; ações por aula com alcance (esta / seguintes / todas).
+4. **Aula:** "Treino desta aula" ativa alternativos; "Ações da aula" altera/cancela/exclui; "Participação" registra capacidade e inscritos.
+5. **Visão geral:** relógio de Brasília, treino principal, totais, próximas aulas com capacidade/inscritos/presentes/vagas (presentes vêm da Ocupação).
+6. **Avisos institucionais:** aparecem na TV pela regra de intervalo/frequência, sem pausar o cronômetro.
+7. **Coach → TV:** a Central carrega a aula da grade; a TV volta à espera quando a sessão termina e indica separadamente "sem aula" e "reconectando/sem internet".

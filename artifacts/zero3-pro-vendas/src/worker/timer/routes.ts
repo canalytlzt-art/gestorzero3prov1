@@ -31,8 +31,19 @@ import { INTERNAL_HEADERS } from "./room-do";
 import {
   SETTINGS_KEYS,
   type SettingsKey,
+  activateProgram,
+  cancelOrRemoveClass,
+  changeRecurring,
   copyProgram,
   copyWeek,
+  createAbsence,
+  createGrade,
+  dayOverview,
+  deleteAbsence,
+  endRecurring,
+  listAbsences,
+  previewGrade,
+  setMainProgram,
   createAdHocClass,
   createProgram,
   deleteTemplate,
@@ -215,6 +226,8 @@ const memberInput = z.object({
   displayName: z.string().trim().min(1).max(80),
   role: z.enum(["head_coach", "coach"]),
   active: z.boolean().default(true),
+  modality: z.string().trim().max(60).nullable().optional(),
+  notes: z.string().trim().max(400).nullable().optional(),
 });
 const roomInput = z.object({ name: z.string().trim().min(1).max(60), active: z.boolean().default(true) });
 const slotInput = z.object({
@@ -225,6 +238,39 @@ const slotInput = z.object({
   title: z.string().trim().min(1).max(60),
   defaultCoachId: z.string().max(64).nullable().default(null),
   active: z.boolean().default(true),
+  startDate: z.string().regex(DATE_RE).nullable().optional(),
+  endDate: z.string().regex(DATE_RE).nullable().optional(),
+  capacity: z.number().int().min(1).max(500).nullable().optional(),
+});
+const gradeInput = z.object({
+  memberId: z.string().max(64).nullable(),
+  title: z.string().trim().min(1).max(60),
+  roomId: z.string().min(1).max(64),
+  startDate: z.string().regex(DATE_RE),
+  endDate: z.string().regex(DATE_RE),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  times: z.array(z.string().regex(TIME_RE)).min(1).max(24),
+  durationMin: z.number().int().min(5).max(240),
+  capacity: z.number().int().min(1).max(500).nullable().optional(),
+});
+const classChangeInput = z.object({
+  date: z.string().regex(DATE_RE),
+  scope: z.enum(["this", "following", "all"]),
+  change: z.object({
+    startTime: z.string().regex(TIME_RE).optional(),
+    durationMin: z.number().int().min(5).max(240).optional(),
+    coachId: z.string().max(64).nullable().optional(),
+    title: z.string().trim().min(1).max(60).optional(),
+    capacity: z.number().int().min(1).max(500).nullable().optional(),
+  }),
+});
+const absenceInput = z.object({
+  memberId: z.string().min(1).max(64),
+  startDate: z.string().regex(DATE_RE),
+  endDate: z.string().regex(DATE_RE),
+  reason: z.enum(["ferias", "afastamento", "outro"]).default("ferias"),
+  substituteMemberId: z.string().max(64).nullable().default(null),
+  notes: z.string().max(400).nullable().default(null),
 });
 const programCreate = z.object({ date: z.string().regex(DATE_RE), title: z.string().trim().min(1).max(80), content: programContentSchema });
 const programPatch = z.object({
@@ -243,6 +289,8 @@ const classPatch = z.object({
   programId: z.string().max(64).nullable().optional(),
   override: programContentSchema.nullable().optional(),
   status: z.enum(["scheduled", "cancelled"]).optional(),
+  capacity: z.number().int().min(1).max(500).nullable().optional(),
+  enrolledCount: z.number().int().min(0).max(5000).nullable().optional(),
 });
 const templateInput = z.object({
   name: z.string().trim().min(1).max(80),
@@ -435,7 +483,11 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     if (method === "PATCH") {
       const input = await body(request, classPatch);
       const isOwn = actor.memberId !== null && cls.coachId === actor.memberId;
-      const assigning = input.coachId !== undefined || input.programId !== undefined || input.status !== undefined || input.startTime !== undefined || input.durationMin !== undefined || input.title !== undefined;
+      const assigning = input.coachId !== undefined || input.programId !== undefined || input.status !== undefined || input.startTime !== undefined || input.durationMin !== undefined || input.title !== undefined || input.capacity !== undefined;
+      // Inscritos/confirmados: informado manualmente pelo coach da aula ou por quem gerencia a grade.
+      if (input.enrolledCount !== undefined && !isOwn && !can(actor.role, "class.assign")) {
+        return apiError(403, "Somente o coach da aula ou a gestão pode informar inscritos.", "timer_forbidden");
+      }
       if (assigning) {
         const denied = deny("class.assign");
         if (denied) return denied;
@@ -445,6 +497,66 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       }
       return json(await updateClass(env, cls.id!, input.expectedRevision, input));
     }
+  }
+
+  // ---- V1.4: ativação de treino, cancelamento/exclusão de aula
+  if (seg[1] === "classes" && seg[2] && seg[3] === "activate" && method === "POST") {
+    const cls = await getClass(env, seg[2]);
+    if (!cls) return apiError(404, "Aula não encontrada.", "class_not_found");
+    const input = await body(request, z.object({ programId: z.string().max(64).nullable(), scope: z.enum(["class", "room"]), force: z.boolean().default(false) }));
+    const isOwn = actor.memberId !== null && cls.coachId === actor.memberId;
+    // O coach ativa uma alternativa só na própria aula; sala inteira exige gestão da grade.
+    if (input.scope === "room" || !isOwn) {
+      const denied = deny("class.assign");
+      if (denied) return denied;
+    }
+    if (input.programId && !canDrafts) {
+      const program = await getProgram(env, input.programId);
+      if (!program || visiblePrograms([program], false).length === 0) return apiError(403, "Somente treinos publicados podem ser ativados pelo coach.", "program_not_published");
+    }
+    return json(await activateProgram(env, cls.id!, input.programId, input.scope, input.force));
+  }
+  if (seg[1] === "classes" && seg[2] && ["cancel", "remove", "restore"].includes(seg[3] ?? "") && method === "POST") {
+    const denied = deny("class.assign");
+    if (denied) return denied;
+    return json(await cancelOrRemoveClass(env, seg[2], seg[3] as "cancel" | "remove" | "restore"));
+  }
+  if (seg[1] === "programs" && seg[2] && seg[3] === "make-main" && method === "POST") {
+    const denied = deny("program.edit");
+    if (denied) return denied;
+    return json(await setMainProgram(env, seg[2], actor.userId));
+  }
+
+  // ---- V1.4: visão geral, professores e grade
+  if (path === "/timer/overview" && method === "GET") {
+    const date = url.searchParams.get("date") ?? zonedParts(Date.now()).date;
+    if (!isValidDate(date)) return apiError(400, "Data inválida.", "invalid_date");
+    return json(await dayOverview(env, date));
+  }
+  if (path === "/timer/absences") {
+    if (method === "GET") return json(await listAbsences(env));
+    if (method === "POST") return deny("class.assign") ?? json(await createAbsence(env, await body(request, absenceInput), actor.userId), 201);
+  }
+  if (seg[1] === "absences" && seg[2] && method === "DELETE") {
+    return deny("class.assign") ?? json({ deleted: await deleteAbsence(env, seg[2]) });
+  }
+  if (path === "/timer/grade/preview" && method === "POST") {
+    return deny("class.assign") ?? json(await previewGrade(env, await body(request, gradeInput)));
+  }
+  if (path === "/timer/grade" && method === "POST") {
+    return deny("class.assign") ?? json(await createGrade(env, await body(request, gradeInput)), 201);
+  }
+  if (seg[1] === "slots" && seg[2] && seg[3] === "change" && method === "POST") {
+    const denied = deny("class.assign");
+    if (denied) return denied;
+    const input = await body(request, classChangeInput);
+    return json(await changeRecurring(env, seg[2], input.date, input.scope, input.change, zonedParts(Date.now()).date));
+  }
+  if (seg[1] === "slots" && seg[2] && seg[3] === "end" && method === "POST") {
+    const denied = deny("class.assign");
+    if (denied) return denied;
+    const input = await body(request, z.object({ date: z.string().regex(DATE_RE), scope: z.enum(["following", "all"]) }));
+    return json(await endRecurring(env, seg[2], input.date, input.scope, zonedParts(Date.now()).date));
   }
 
   // ---- biblioteca opcional
