@@ -1,6 +1,29 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildCookie, normalizePairingCode, pairingCode, parseCookies, randomToken, sha256Hex } from "./access";
+import { buildCookie, normalizePairingCode, pairingCode, parseCookies, randomToken, resolveTimerActor, sha256Hex } from "./access";
+import type { WorkerEnv } from "../types";
+
+describe("perfis do Timer por Clerk User ID", () => {
+  for (const role of ["head_coach", "coach"] as const) {
+    it(`resolve ${role} pelo vínculo ativo, mesmo sem e-mail`, async () => {
+      const env = {
+        ZERO3_ALLOWED_USER_IDS: "",
+        ZERO3_TIMER_MEMBER_IDS: JSON.stringify({ user_demo: "prof-1" }),
+        DB: { prepare(sql: string) {
+          assert.match(sql, /WHERE id = \? AND active = 1/);
+          return { bind(id: string) {
+            assert.equal(id, "prof-1");
+            return { first: async () => ({ id, display_name: "Coach Teste", role }) };
+          } };
+        } },
+      } as unknown as WorkerEnv;
+      const actor = await resolveTimerActor(env, { userId: "user_demo", email: null, authorized: false });
+      assert.equal(actor?.role, role);
+      assert.equal(actor?.memberId, "prof-1");
+      assert.equal(await resolveTimerActor(env, { userId: "user_outro", email: "coach@example.test", authorized: false }), null);
+    });
+  }
+});
 
 describe("timer access helpers", () => {
   it("cookies do dispositivo são HttpOnly, SameSite=Strict e restritos a /api/timer", () => {

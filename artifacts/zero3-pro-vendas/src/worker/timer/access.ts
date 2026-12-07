@@ -1,6 +1,7 @@
 import { type TimerPermission, type TimerRole, can } from "@workspace/timer-engine";
 import { apiError } from "../http";
 import type { AuthContext, WorkerEnv } from "../types";
+import { usesClerkUserIds } from "../auth-mode";
 
 /** Ator do Timer resolvido no backend (permissões nunca dependem do frontend). */
 export interface TimerActor {
@@ -93,10 +94,22 @@ export async function resolveTimerActor(env: WorkerEnv, auth: AuthContext): Prom
   if (auth.authorized) {
     return { role: "admin", userId: auth.userId, email: auth.email, name: auth.email?.split("@")[0] ?? null, memberId: null, roomId: null, deviceId: null };
   }
-  if (!auth.email) return null;
-  const member = await env.DB.prepare(
-    "SELECT id, display_name, role FROM timer_members WHERE email = ? COLLATE NOCASE AND active = 1",
-  ).bind(auth.email).first<MemberRow>();
+  let member: MemberRow | null;
+  if (usesClerkUserIds(env)) {
+    const links: unknown = JSON.parse(env.ZERO3_TIMER_MEMBER_IDS ?? "{}");
+    if (!links || typeof links !== "object" || Array.isArray(links) ||
+        !Object.hasOwn(links, auth.userId)) return null;
+    const memberId = (links as Record<string, unknown>)[auth.userId];
+    if (typeof memberId !== "string" || !memberId.trim()) return null;
+    member = await env.DB.prepare(
+      "SELECT id, display_name, role FROM timer_members WHERE id = ? AND active = 1",
+    ).bind(memberId).first<MemberRow>();
+  } else {
+    if (!auth.email) return null;
+    member = await env.DB.prepare(
+      "SELECT id, display_name, role FROM timer_members WHERE email = ? COLLATE NOCASE AND active = 1",
+    ).bind(auth.email).first<MemberRow>();
+  }
   if (!member) return null;
   return { role: member.role, userId: auth.userId, email: auth.email, name: member.display_name, memberId: member.id, roomId: null, deviceId: null };
 }
