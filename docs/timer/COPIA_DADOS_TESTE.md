@@ -1,6 +1,6 @@
 # Cópia dos dados do Gestor oficial para o ambiente de teste (V1.5)
 
-> ⚠️ Exceção à regra do projeto «nunca copiar dados de produção» (CLAUDE.md), feita **a pedido do usuário** em 2026-12-07.
+> ⚠️ Exceção à regra do projeto «nunca copiar dados de produção» (CLAUDE.md), **pedida e confirmada pelo usuário** em 2026-12-07; vale só para o D1 de teste `zero3-pro-gestao-db-teste`.
 > Os dados copiados são reais (vendas, clientes, check-ins). Quem tiver acesso ao Worker de teste vê esses dados, então mantenha o `ZERO3_ALLOWED_EMAILS` do teste restrito.
 
 ## Princípios
