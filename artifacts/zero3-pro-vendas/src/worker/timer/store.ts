@@ -305,12 +305,16 @@ export interface ClassRecord {
   substituted?: boolean;
   /** Suspensa por férias do professor sem substituto. */
   suspended?: boolean;
+  /** Última adaptação de etapas: profissional autenticado e quando. */
+  overrideByName?: string | null;
+  overrideAt?: string | null;
 }
 
 type ClassRow = {
   id: string; class_date: string; slot_id: string | null; room_id: string; start_time: string; duration_min: number; title: string;
   coach_id: string | null; program_id: string | null; override_json: string | null; status: ClassRecord["status"]; revision: number;
   capacity?: number | null; enrolled_count?: number | null; hidden?: number;
+  override_by?: string | null; override_by_name?: string | null; override_at?: string | null;
 };
 const mapClass = (r: ClassRow): ClassRecord => ({
   id: r.id,
@@ -327,6 +331,8 @@ const mapClass = (r: ClassRow): ClassRecord => ({
   revision: r.revision,
   capacity: r.capacity ?? null,
   enrolledCount: r.enrolled_count ?? null,
+  overrideByName: r.override_json !== null ? (r.override_by_name ?? null) : null,
+  overrideAt: r.override_json !== null ? (r.override_at ?? null) : null,
 });
 
 /**
@@ -406,6 +412,7 @@ export async function updateClass(
   id: string,
   expectedRevision: number,
   patch: { title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: ClassRecord["status"]; capacity?: number | null; enrolledCount?: number | null; hidden?: boolean },
+  by?: { id: string; name: string | null },
 ): Promise<ClassRecord> {
   const current = await getClass(env, id);
   if (!current) throw httpError(404, "Aula não encontrada.", "class_not_found");
@@ -424,7 +431,12 @@ export async function updateClass(
   if (patch.durationMin !== undefined) set("duration_min", patch.durationMin);
   if (patch.coachId !== undefined) set("coach_id", patch.coachId);
   if (patch.programId !== undefined) set("program_id", patch.programId);
-  if (patch.override !== undefined) set("override_json", patch.override === null ? null : JSON.stringify(patch.override));
+  if (patch.override !== undefined) {
+    set("override_json", patch.override === null ? null : JSON.stringify(patch.override));
+    set("override_by", patch.override === null ? null : (by?.id ?? null));
+    set("override_by_name", patch.override === null ? null : (by?.name ?? null));
+    set("override_at", patch.override === null ? null : nowIso());
+  }
   if (patch.status !== undefined) set("status", patch.status);
   if (patch.capacity !== undefined) set("capacity", patch.capacity);
   if (patch.enrolledCount !== undefined) set("enrolled_count", patch.enrolledCount);
@@ -753,4 +765,167 @@ export async function dayOverview(env: WorkerEnv, date: string, nowMs = Date.now
     totals: { scheduled: items.length, live: count("live"), done: count("done"), cancelled: count("cancelled") },
     classes: items,
   };
+}
+
+// ---------------------------------------------------------------- V1.5: auditoria, observações e edição por horários
+
+export interface AuditEntry {
+  id: string;
+  createdAt: string;
+  actorId: string;
+  actorName: string | null;
+  roomId: string | null;
+  classDate: string | null;
+  classIds: string[];
+  action: string;
+  summary: string;
+  before: unknown;
+  after: unknown;
+}
+
+type AuditRow = { id: string; created_at: string; actor_id: string; actor_name: string | null; room_id: string | null; class_date: string | null; class_ids: string; action: string; summary: string; before_json: string | null; after_json: string | null };
+const parseJson = (v: string | null): unknown => {
+  if (v === null) return null;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return null;
+  }
+};
+const mapAudit = (r: AuditRow): AuditEntry => ({
+  id: r.id, createdAt: r.created_at, actorId: r.actor_id, actorName: r.actor_name, roomId: r.room_id, classDate: r.class_date,
+  classIds: (parseJson(r.class_ids) as string[] | null) ?? [], action: r.action, summary: r.summary, before: parseJson(r.before_json), after: parseJson(r.after_json),
+});
+const clip = (value: unknown) => {
+  if (value === undefined || value === null) return null;
+  const text = JSON.stringify(value);
+  // Limite de segurança: auditoria guarda o essencial, nunca anexos inteiros.
+  return text.length > 20_000 ? JSON.stringify({ truncated: true, size: text.length }) : text;
+};
+
+/** Grava uma ação do sistema no registro de auditoria (nunca bloqueia a operação principal). */
+export async function audit(
+  env: WorkerEnv,
+  entry: { actorId: string; actorName: string | null; roomId?: string | null; classDate?: string | null; classIds?: string[]; action: string; summary: string; before?: unknown; after?: unknown },
+): Promise<void> {
+  try {
+    await env.DB.prepare(
+      "INSERT INTO timer_audit_log (id, created_at, actor_id, actor_name, room_id, class_date, class_ids, action, summary, before_json, after_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).bind(newId(), nowIso(), entry.actorId, entry.actorName, entry.roomId ?? null, entry.classDate ?? null, JSON.stringify(entry.classIds ?? []), entry.action, entry.summary.slice(0, 400), clip(entry.before), clip(entry.after)).run();
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "timer.audit_failed", message: error instanceof Error ? error.message : "unknown" }));
+  }
+}
+
+export async function listAudit(env: WorkerEnv, filter: { date?: string; classId?: string }): Promise<AuditEntry[]> {
+  if (filter.classId) {
+    const { results = [] } = await env.DB.prepare("SELECT * FROM timer_audit_log WHERE class_ids LIKE ? ORDER BY created_at DESC LIMIT 200").bind(`%"${filter.classId}"%`).all<AuditRow>();
+    return results.map(mapAudit);
+  }
+  const { results = [] } = await env.DB.prepare("SELECT * FROM timer_audit_log WHERE class_date = ? ORDER BY created_at DESC LIMIT 300").bind(filter.date ?? "").all<AuditRow>();
+  return results.map(mapAudit);
+}
+
+export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string }
+type NoteRow = { id: string; class_id: string; author_id: string; author_name: string | null; text: string; created_at: string };
+const mapNote = (r: NoteRow): ClassNote => ({ id: r.id, classId: r.class_id, authorId: r.author_id, authorName: r.author_name, text: r.text, createdAt: r.created_at });
+
+export async function listClassNotes(env: WorkerEnv, classId: string): Promise<ClassNote[]> {
+  const { results = [] } = await env.DB.prepare("SELECT * FROM timer_class_notes WHERE class_id = ? ORDER BY created_at ASC").bind(classId).all<NoteRow>();
+  return results.map(mapNote);
+}
+
+export async function addClassNote(env: WorkerEnv, classId: string, text: string, author: { id: string; name: string | null }): Promise<ClassNote> {
+  const id = newId();
+  await env.DB.prepare("INSERT INTO timer_class_notes (id, class_id, author_id, author_name, text, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, classId, author.id, author.name, text, nowIso()).run();
+  const row = await env.DB.prepare("SELECT * FROM timer_class_notes WHERE id = ?").bind(id).first<NoteRow>();
+  return mapNote(row!);
+}
+
+export interface OverrideTarget { classId?: string | null; slotId?: string | null }
+export interface OverrideOutcome { classId: string | null; slotId: string | null; startTime: string | null; roomId: string | null; ok: boolean; reason?: string }
+
+/** Resumo legível da diferença entre dois conteúdos (para auditoria). */
+export function describeContentChange(before: ProgramContent | null, after: ProgramContent): string {
+  if (!before) return `${after.blocks.length} etapa(s) definidas para a aula`;
+  const changes: string[] = [];
+  const name = (b: ProgramContent["blocks"][number]) => b.name || b.category;
+  after.blocks.forEach((b, i) => {
+    const prev = before.blocks.find((x) => x.id === b.id) ?? before.blocks[i];
+    if (!prev) {
+      changes.push(`+ ${name(b)}`);
+      return;
+    }
+    const diff: string[] = [];
+    if (prev.name !== b.name) diff.push("nome");
+    if (JSON.stringify(prev.timer) !== JSON.stringify(b.timer)) diff.push("tempo");
+    if (prev.prepSec !== b.prepSec) diff.push("largada");
+    if (prev.description !== b.description || prev.descriptionMode !== b.descriptionMode) diff.push("descrição");
+    if (JSON.stringify(prev.staffInfo) !== JSON.stringify(b.staffInfo) || prev.coachNotes !== b.coachNotes) diff.push("instruções");
+    if (diff.length) changes.push(`${name(b)}: ${diff.join(", ")}`);
+  });
+  before.blocks.forEach((b) => {
+    if (!after.blocks.some((x) => x.id === b.id)) changes.push(`− ${name(b)}`);
+  });
+  if (before.blocks.length === after.blocks.length && before.blocks.some((b, i) => after.blocks[i]?.id !== b.id) && !changes.length) changes.push("ordem das etapas");
+  return changes.length ? changes.join("; ").slice(0, 380) : "sem diferenças de etapa";
+}
+
+/**
+ * "Salvar para quais horários?": aplica a adaptação SOMENTE nas aulas escolhidas da mesma data.
+ * Não altera o treino principal, a Biblioteca, outras datas nem sessões já iniciadas.
+ */
+export async function applyClassOverride(
+  env: WorkerEnv,
+  input: { date: string; targets: OverrideTarget[]; content: ProgramContent },
+  actor: { userId: string; name: string | null; memberId: string | null; canEditAny: boolean; canEditOwn: boolean },
+): Promise<OverrideOutcome[]> {
+  const outcomes: OverrideOutcome[] = [];
+  const changed: string[] = [];
+  let firstBefore: ProgramContent | null = null;
+  for (const target of input.targets) {
+    try {
+      let cls = target.classId ? await getClass(env, target.classId) : null;
+      if (!cls && target.slotId) {
+        const created = await ensureClass(env, target.slotId, input.date);
+        cls = created.id ? await getClass(env, created.id) : null;
+      }
+      if (!cls || !cls.id) {
+        outcomes.push({ classId: target.classId ?? null, slotId: target.slotId ?? null, startTime: null, roomId: null, ok: false, reason: "Aula não encontrada." });
+        continue;
+      }
+      const base = { classId: cls.id, slotId: cls.slotId, startTime: cls.startTime, roomId: cls.roomId };
+      if (cls.date !== input.date) {
+        outcomes.push({ ...base, ok: false, reason: "Aula de outra data." });
+        continue;
+      }
+      const own = actor.memberId !== null && cls.coachId === actor.memberId;
+      if (!actor.canEditAny && !(own && actor.canEditOwn)) {
+        outcomes.push({ ...base, ok: false, reason: "Sem permissão para esta aula." });
+        continue;
+      }
+      if (cls.status === "live" || cls.status === "done") {
+        outcomes.push({ ...base, ok: false, reason: cls.status === "live" ? "Aula em andamento: não alterada." : "Aula já finalizada." });
+        continue;
+      }
+      const current = await effectiveClassContent(env, cls, { canSeeDrafts: true, publicOnly: false });
+      firstBefore ??= current.content;
+      await updateClass(env, cls.id, cls.revision, { override: input.content }, { id: actor.userId, name: actor.name });
+      changed.push(cls.id);
+      outcomes.push({ ...base, ok: true });
+    } catch (error) {
+      outcomes.push({ classId: target.classId ?? null, slotId: target.slotId ?? null, startTime: null, roomId: null, ok: false, reason: error instanceof Error ? error.message : "Falha ao salvar." });
+    }
+  }
+  if (changed.length) {
+    const times = outcomes.filter((o) => o.ok).map((o) => o.startTime).join(", ");
+    const rooms = [...new Set(outcomes.filter((o) => o.ok).map((o) => o.roomId))];
+    await audit(env, {
+      actorId: actor.userId, actorName: actor.name, roomId: rooms.length === 1 ? rooms[0] : null, classDate: input.date, classIds: changed,
+      action: "class.steps", summary: `Etapas alteradas para ${times}: ${describeContentChange(firstBefore, input.content)}`,
+      before: firstBefore ? { blocks: firstBefore.blocks.map((b) => ({ id: b.id, name: b.name, timer: b.timer, prepSec: b.prepSec })) } : null,
+      after: { blocks: input.content.blocks.map((b) => ({ id: b.id, name: b.name, timer: b.timer, prepSec: b.prepSec })) },
+    });
+  }
+  return outcomes;
 }

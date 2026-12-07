@@ -24,11 +24,14 @@ import {
   weekdayOf,
   zonedParts,
 } from '@workspace/timer-engine';
-import { DEMO_MEMBERS, DEMO_ROOM, demoPrograms, demoSlots, demoTemplates } from './demo-seed';
+import { DEMO_MEMBERS, DEMO_ROOM, DEMO_ROOMS, demoPrograms, demoSlots, demoSlotsRoom2, demoTemplates } from './demo-seed';
 import {
   TimerApiError,
   type Absence,
+  type AuditEntry,
   type ClassItem,
+  type ClassNote,
+  type OverrideOutcome,
   type GradeConfig,
   type Member,
   type Program,
@@ -58,6 +61,8 @@ interface DemoClass extends ClassItem {
 
 interface DemoDb {
   absences?: Absence[];
+  notes?: ClassNote[];
+  audit?: AuditEntry[];
   members: Member[];
   slots: Slot[];
   programs: Program[];
@@ -107,7 +112,7 @@ const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
 export function createDemoTimerBackend(): TimerBackend {
   let memory: DemoDb | null = null;
-  let memoryRoom: RoomState | null = null;
+  const memoryRooms = new Map<string, RoomState>();
 
   const load = (): DemoDb => {
     const raw = safeGet(STORE_KEY);
@@ -119,6 +124,9 @@ export function createDemoTimerBackend(): TimerBackend {
           ...db,
           programs: normalizeKinds(db.programs).map((p) => ({ ...p, content: programContentSchema.parse(p.content) })),
           absences: db.absences ?? [],
+          notes: db.notes ?? [],
+          audit: db.audit ?? [],
+          slots: db.slots.some((x) => x.roomId !== DEMO_ROOM.id) ? db.slots : [...db.slots, ...demoSlotsRoom2()],
           classes: db.classes.map((c) => ({ ...c, override: c.override ? programContentSchema.parse(c.override) : null })),
           templates: db.templates.map((t) => ({ ...t, content: programContentSchema.parse(t.content) })),
         };
@@ -133,6 +141,8 @@ export function createDemoTimerBackend(): TimerBackend {
       programs: demoPrograms(),
       classes: [],
       absences: [],
+      notes: [],
+      audit: [],
       templates: demoTemplates(),
       settings: {
         announcements: normalizeNotices([
@@ -163,34 +173,47 @@ export function createDemoTimerBackend(): TimerBackend {
 
   // ------------------------------------------------------------ sala ao vivo (local)
   const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('zero3-timer-demo') : null;
-  const listeners = new Set<{ listener: RoomListener; asDisplay: boolean }>();
+  const listeners = new Set<{ listener: RoomListener; asDisplay: boolean; roomId: string }>();
+  const roomKey = (roomId: string) => (roomId === DEMO_ROOM.id ? ROOM_KEY : `${ROOM_KEY}:${roomId}`);
+  const roomById = (roomId: string) => DEMO_ROOMS.find((r) => r.id === roomId) ?? fail(404, 'Sala não encontrada.', 'room_not_found');
 
-  const loadRoom = (): RoomState => {
-    const raw = safeGet(ROOM_KEY);
+  // Cada sala tem o próprio estado (como um Durable Object por sala): nada é compartilhado.
+  const loadRoom = (roomId: string): RoomState => {
+    const raw = safeGet(roomKey(roomId));
     if (raw) {
       try {
-        return JSON.parse(raw) as RoomState;
+        const parsed = JSON.parse(raw) as RoomState;
+        return { ...parsed, suspended: parsed.suspended ?? null };
       } catch {
         // recria
       }
     }
-    return memoryRoom ?? initialRoom(DEMO_ROOM.id, DEMO_ROOM.name, Date.now());
+    const room = roomById(roomId);
+    return memoryRooms.get(roomId) ?? initialRoom(room.id, room.name, Date.now());
   };
   const saveRoom = (room: RoomState) => {
-    memoryRoom = room;
-    safeSet(ROOM_KEY, JSON.stringify(room));
+    memoryRooms.set(room.roomId, room);
+    safeSet(roomKey(room.roomId), JSON.stringify(room));
   };
   const emitLocal = (room: RoomState) => {
-    for (const { listener, asDisplay } of listeners) {
+    for (const { listener, asDisplay, roomId } of listeners) {
+      if (roomId !== room.roomId) continue;
       listener.onMessage({ type: 'state', room: asDisplay ? publicRoomView(room) : room, serverNow: Date.now() });
     }
   };
   channel?.addEventListener('message', (event: MessageEvent<{ type: 'state'; room: RoomState }>) => {
     if (event.data?.type === 'state') emitLocal(event.data.room);
   });
-  const presence = () => {
-    const displays = [...listeners].filter((l) => l.asDisplay).length;
-    for (const { listener } of listeners) listener.onMessage({ type: 'presence', controllers: listeners.size - displays, displays });
+  const presence = (roomId: string) => {
+    const inRoom = [...listeners].filter((l) => l.roomId === roomId);
+    const displays = inRoom.filter((l) => l.asDisplay).length;
+    for (const { listener } of inRoom) listener.onMessage({ type: 'presence', controllers: inRoom.length - displays, displays });
+  };
+  const audit = (entry: Omit<AuditEntry, 'id' | 'createdAt' | 'before' | 'after' | 'roomId' | 'classDate' | 'classIds' | 'actorId' | 'actorName'> & Partial<AuditEntry>) => {
+    const db = load();
+    const who = actor();
+    const row: AuditEntry = { id: uid('aud'), createdAt: new Date().toISOString(), actorId: who.userId, actorName: who.name, roomId: null, classDate: null, classIds: [], before: null, after: null, ...entry };
+    save({ ...db, audit: [row, ...(db.audit ?? [])].slice(0, 500) });
   };
 
   const effective = (cls: DemoClass, publicOnly: boolean) => {
@@ -214,21 +237,22 @@ export function createDemoTimerBackend(): TimerBackend {
     return { content, source, program };
   };
 
-  const resolveClass = (classId: string): ResolvedClass | null => {
+  const resolveClassIn = (roomId: string) => (classId: string): ResolvedClass | null => {
     const db = load();
     const cls = db.classes.find((c) => c.id === classId);
-    if (!cls) return null;
+    if (!cls || cls.roomId !== roomId) return null;
     const { content } = effective(cls, false);
     if (!content?.blocks.length) return null;
     const coach = db.members.find((m) => m.id === cls.coachId);
     return { classInstanceId: cls.id, title: `${cls.startTime} · ${cls.title}`, coachName: coach?.displayName ?? null, assignedUserId: coach ? `email:${coach.email}` : null, content, contentRevision: cls.revision };
   };
 
-  const execute = (envelope: CommandEnvelope) => {
-    const before = settleRoom(loadRoom(), Date.now());
-    const { room, result } = applyRoomCommand(before, envelope, actor(), { now: Date.now(), newId: () => crypto.randomUUID(), resolveClass });
+  const execute = (roomId: string, envelope: CommandEnvelope) => {
+    const before = settleRoom(loadRoom(roomId), Date.now());
+    const { room, result } = applyRoomCommand(before, envelope, actor(), { now: Date.now(), newId: () => crypto.randomUUID(), resolveClass: resolveClassIn(roomId) });
     if (result.ok && result.code !== 'duplicate') {
       saveRoom(room);
+      auditCommand(envelope, before, room);
       // Marca a aula como "ao vivo" quando inicia (como o servidor).
       const session = room.session;
       if (session?.classInstanceId && session.clock.status === 'running' && before.session?.clock.status === 'waiting') {
@@ -245,6 +269,26 @@ export function createDemoTimerBackend(): TimerBackend {
     return { room: result.ok ? room : before, result };
   };
 
+  /** Mesmo registro do servidor (room-do.ts → auditCommand). */
+  const auditCommand = (envelope: CommandEnvelope, before: RoomState, after: RoomState) => {
+    const cmd = envelope.command;
+    const session = after.session;
+    const base = { roomId: after.roomId, classIds: session?.classInstanceId ? [session.classInstanceId] : [] };
+    if (cmd.type === 'oneShot' && cmd.kind === 'notice') {
+      audit({ ...base, action: 'tv.notice', summary: cmd.noticeId ? `Aviso cadastrado exibido na TV (${cmd.noticeId})` : `Aviso rápido na TV: ${[cmd.title, cmd.message].filter(Boolean).join(' — ')}`, after: { noticeId: cmd.noticeId ?? null, title: cmd.title ?? null, message: cmd.message ?? null } });
+    } else if (cmd.type === 'session.updateBlock') {
+      const prev = before.session?.content.blocks.find((b) => b.id === cmd.blockId);
+      audit({ ...base, action: 'session.edit', summary: `Etapa “${prev?.name || prev?.category || cmd.blockId}” alterada ao vivo (${Object.keys(cmd.patch).join(', ')}) — só nesta sessão`, before: prev ? Object.fromEntries(Object.keys(cmd.patch).map((k) => [k, (prev as Record<string, unknown>)[k]])) : null, after: cmd.patch });
+    } else if (cmd.type === 'clock.adjust') {
+      audit({ ...base, action: 'session.adjust', summary: `Tempo da etapa ajustado ao vivo em ${cmd.deltaMs > 0 ? '+' : '−'}${Math.round(Math.abs(cmd.deltaMs) / 1000)} s — só nesta sessão`, after: { deltaMs: cmd.deltaMs } });
+    } else if (cmd.type === 'session.loadQuick' && before.session && before.session.id !== session?.id && (before.session.clock.status === 'running' || before.session.clock.status === 'paused')) {
+      audit({ ...base, classIds: before.session.classInstanceId ? [before.session.classInstanceId] : [], action: 'session.quick', summary: cmd.suspend ? `Cronômetro rápido assumiu a TV; “${before.session.title}” pausada e guardada` : `Cronômetro rápido substituiu “${before.session.title}”` });
+    } else if (cmd.type === 'session.resumeSuspended' || cmd.type === 'session.discardSuspended') {
+      const stash = before.suspended;
+      audit({ ...base, classIds: stash?.classInstanceId ? [stash.classInstanceId] : [], action: cmd.type === 'session.resumeSuspended' ? 'session.resume' : 'session.discard', summary: cmd.type === 'session.resumeSuspended' ? `Aula “${stash?.title ?? ''}” retomada do ponto guardado` : `Aula guardada “${stash?.title ?? ''}” descartada` });
+    }
+  };
+
   const listClasses = (from: string, to: string): ClassItem[] => {
     const db = load();
     const inRange = db.classes.filter((c) => c.date >= from && c.date <= to);
@@ -258,7 +302,7 @@ export function createDemoTimerBackend(): TimerBackend {
         virtual.push({ id: null, date, slotId: slot.id, roomId: slot.roomId, startTime: slot.startTime, durationMin: slot.durationMin, title: slot.title, coachId: coach.coachId, programId: null, hasOverride: false, status: coach.suspended ? 'cancelled' : 'scheduled', revision: 0, capacity: slot.capacity ?? null, enrolledCount: null, substituted: coach.substituted, suspended: coach.suspended });
       }
     }
-    return [...existing.map(({ override, hidden: _h, ...c }) => ({ ...c, hasOverride: override !== null })), ...virtual].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+    return [...existing.map(({ override, hidden: _h, ...c }) => ({ ...c, hasOverride: override !== null, overrideByName: override ? c.overrideByName ?? null : null, overrideAt: override ? c.overrideAt ?? null : null })), ...virtual].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
   };
 
   const ensureClass = (slotId: string, date: string): DemoClass => {
@@ -285,7 +329,7 @@ export function createDemoTimerBackend(): TimerBackend {
 
   return {
     kind: 'demo',
-    me: () => delay({ role: role(), name: actor().name, memberId: memberIdForRole[role()], email: null, permissions: permissionsFor(role()), rooms: [DEMO_ROOM] }),
+    me: () => delay({ role: role(), name: actor().name, memberId: memberIdForRole[role()], email: null, permissions: permissionsFor(role()), rooms: DEMO_ROOMS }),
     listMembers: () => delay(load().members),
     saveMember: async (input) => {
       require('members.manage');
@@ -294,8 +338,8 @@ export function createDemoTimerBackend(): TimerBackend {
       save({ ...db, members: input.id ? db.members.map((m) => (m.id === input.id ? member : m)) : [...db.members, member] });
       return delay(member);
     },
-    listRooms: () => delay([DEMO_ROOM]),
-    saveRoom: async () => fail(400, 'A demonstração possui uma sala fixa.', 'demo_fixed_room'),
+    listRooms: () => delay(DEMO_ROOMS),
+    saveRoom: async () => fail(400, 'A demonstração possui salas fixas.', 'demo_fixed_room'),
     listSlots: () => delay(load().slots),
     saveSlot: async (input) => {
       require('class.assign');
@@ -339,7 +383,9 @@ export function createDemoTimerBackend(): TimerBackend {
       const db = load();
       const source = db.programs.find((p) => p.id === programId) ?? fail(404, 'Programação não encontrada.', 'program_not_found');
       const blocks = (blockIds?.length ? source.content.blocks.filter((b) => blockIds.includes(b.id)) : source.content.blocks).map((b) => ({ ...b, id: uid('blk') }));
-      const program: Program = { ...source, id: uid('prg'), date: toDate, status: 'draft', publishAt: null, revision: 1, content: { ...source.content, blocks }, updatedAt: new Date().toISOString() };
+      // Nunca sobrescreve: se o destino já tem treino padrão, a cópia entra como opcional (como o servidor).
+      const hasMain = db.programs.some((p) => p.date === toDate && p.kind === 'main' && p.status !== 'archived');
+      const program: Program = { ...source, id: uid('prg'), date: toDate, kind: hasMain ? 'alternative' : 'main', status: 'draft', publishAt: null, revision: 1, content: { ...source.content, blocks }, updatedAt: new Date().toISOString() };
       save({ ...db, programs: [...db.programs, program] });
       return delay(program);
     },
@@ -349,7 +395,9 @@ export function createDemoTimerBackend(): TimerBackend {
       const created: Program[] = [];
       for (const source of db.programs.filter((p) => p.date >= fromWeekStart && p.date <= addDays(fromWeekStart, 6) && p.status !== 'archived')) {
         const offset = Math.round((Date.parse(source.date) - Date.parse(fromWeekStart)) / 86_400_000);
-        created.push({ ...source, id: uid('prg'), date: addDays(toWeekStart, offset), status: 'draft', publishAt: null, revision: 1, content: { ...source.content, blocks: source.content.blocks.map((b) => ({ ...b, id: uid('blk') })) } });
+        const date = addDays(toWeekStart, offset);
+        const taken = [...db.programs, ...created].some((p) => p.date === date && p.kind === 'main' && p.status !== 'archived');
+        created.push({ ...source, id: uid('prg'), date, kind: taken ? 'alternative' : source.kind, status: 'draft', publishAt: null, revision: 1, content: { ...source.content, blocks: source.content.blocks.map((b) => ({ ...b, id: uid('blk') })) } });
       }
       save({ ...db, programs: [...db.programs, ...created] });
       return delay(created);
@@ -385,9 +433,17 @@ export function createDemoTimerBackend(): TimerBackend {
         if (cls.status === 'live') fail(409, 'A aula está em andamento: ajuste a execução pela Central de Comando.', 'class_live');
       }
       const { expectedRevision: _ignored, ...patch } = input;
+      const before = input.override !== undefined ? effective(cls, false).content : null;
       const next: DemoClass = { ...cls, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), revision: cls.revision + 1 } as DemoClass;
       next.hasOverride = next.override !== null;
+      if (input.override !== undefined) {
+        next.overrideByName = input.override ? actor().name : null;
+        next.overrideAt = input.override ? new Date().toISOString() : null;
+      }
       save({ ...db, classes: db.classes.map((c) => (c.id === id ? next : c)) });
+      if (input.override !== undefined) {
+        audit({ roomId: cls.roomId, classDate: cls.date, classIds: [cls.id], action: 'class.steps', summary: `${cls.startTime}: ${input.override === null ? 'voltou ao treino do dia' : describeChange(before, input.override)}` });
+      }
       const { override, ...rest } = next;
       return delay({ ...rest, hasOverride: override !== null });
     },
@@ -423,8 +479,65 @@ export function createDemoTimerBackend(): TimerBackend {
       if (cls.status === 'live' || cls.status === 'done') fail(409, 'Aula em andamento ou realizada não pode ser cancelada nem excluída.', 'class_locked');
       const next: DemoClass = mode === 'restore' ? { ...cls, status: 'scheduled', hidden: false } : { ...cls, status: 'cancelled', hidden: mode === 'remove' };
       save({ ...db, classes: db.classes.map((c) => (c.id === classId ? { ...next, revision: c.revision + 1 } : c)) });
+      audit({ roomId: cls.roomId, classDate: cls.date, classIds: [cls.id], action: `class.${mode}`, summary: `${cls.startTime} · ${cls.title}: ${{ cancel: 'cancelada', remove: 'excluída neste dia', restore: 'restaurada' }[mode]}`, before: { status: cls.status }, after: { status: next.status } });
       const { override, hidden: _h, ...rest } = next;
       return delay({ ...rest, hasOverride: override !== null });
+    },
+    applyClassOverride: async ({ date, targets, content }) => {
+      if (!can(role(), 'class.edit_any') && !can(role(), 'class.edit_own')) fail(403, 'Sem permissão para editar etapas.', 'timer_forbidden');
+      const parsed = programContentSchema.parse(content);
+      const outcomes: OverrideOutcome[] = [];
+      const changed: string[] = [];
+      let firstBefore: ProgramContent | null = null;
+      const me = memberIdForRole[role()];
+      for (const target of targets) {
+        const found = target.classId ? load().classes.find((c) => c.id === target.classId) : target.slotId ? ensureClass(target.slotId, date) : null;
+        if (!found) {
+          outcomes.push({ classId: target.classId ?? null, slotId: target.slotId ?? null, startTime: null, roomId: null, ok: false, reason: 'Aula não encontrada.' });
+          continue;
+        }
+        const base = { classId: found.id, slotId: found.slotId, startTime: found.startTime, roomId: found.roomId };
+        if (found.date !== date) { outcomes.push({ ...base, ok: false, reason: 'Aula de outra data.' }); continue; }
+        const own = me !== null && found.coachId === me;
+        if (!can(role(), 'class.edit_any') && !(own && can(role(), 'class.edit_own'))) { outcomes.push({ ...base, ok: false, reason: 'Sem permissão para esta aula.' }); continue; }
+        if (found.status === 'live' || found.status === 'done') { outcomes.push({ ...base, ok: false, reason: found.status === 'live' ? 'Aula em andamento: não alterada.' : 'Aula já finalizada.' }); continue; }
+        firstBefore ??= effective(found, false).content;
+        const db = load();
+        save({ ...db, classes: db.classes.map((c) => (c.id === found.id ? { ...c, override: parsed, hasOverride: true, overrideByName: actor().name, overrideAt: new Date().toISOString(), revision: c.revision + 1 } : c)) });
+        changed.push(found.id);
+        outcomes.push({ ...base, ok: true });
+      }
+      if (changed.length) {
+        const ok = outcomes.filter((o) => o.ok);
+        const rooms = [...new Set(ok.map((o) => o.roomId))];
+        audit({ roomId: rooms.length === 1 ? rooms[0] : null, classDate: date, classIds: changed, action: 'class.steps', summary: `Etapas alteradas para ${ok.map((o) => o.startTime).join(', ')}: ${describeChange(firstBefore, parsed)}`, before: firstBefore ? { blocks: firstBefore.blocks.map((b) => ({ id: b.id, name: b.name, timer: b.timer, prepSec: b.prepSec })) } : null, after: { blocks: parsed.blocks.map((b) => ({ id: b.id, name: b.name, timer: b.timer, prepSec: b.prepSec })) } });
+      }
+      return delay(outcomes);
+    },
+    listClassNotes: async (classId) => {
+      if (!can(role(), 'session.control') && !can(role(), 'class.edit_own')) fail(403, 'Sem permissão para observações de aula.', 'timer_forbidden');
+      return delay((load().notes ?? []).filter((n) => n.classId === classId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+    },
+    addClassNote: async (classId, text) => {
+      if (!can(role(), 'session.control') && !can(role(), 'class.edit_own')) fail(403, 'Sem permissão para observações de aula.', 'timer_forbidden');
+      const clean = text.trim();
+      if (!clean || clean.length > 2000) fail(400, 'Escreva a observação (até 2000 caracteres).', 'invalid_value');
+      const db = load();
+      if (!db.classes.some((c) => c.id === classId)) fail(404, 'Aula não encontrada.', 'class_not_found');
+      const who = actor();
+      const note: ClassNote = { id: uid('note'), classId, authorId: who.userId, authorName: who.name, text: clean, createdAt: new Date().toISOString() };
+      save({ ...db, notes: [...(db.notes ?? []), note] });
+      return delay(note);
+    },
+    listAudit: async ({ date, classId }) => {
+      const all = load().audit ?? [];
+      if (classId) {
+        if (!can(role(), 'session.control') && !can(role(), 'class.assign')) fail(403, 'Sem permissão.', 'timer_forbidden');
+        return delay(all.filter((e) => e.classIds.includes(classId)));
+      }
+      require('class.assign');
+      const day = date ?? zonedParts(Date.now()).date;
+      return delay(all.filter((e) => e.classDate === day));
     },
     overview: async (date) => {
       const db = load();
@@ -445,7 +558,7 @@ export function createDemoTimerBackend(): TimerBackend {
       const items = classes.map((c) => {
         const checkin = presences.get(c.startTime) ?? null;
         const capacity = c.capacity ?? checkin?.capacity ?? null;
-        return { ...c, coachName: db.members.find((m) => m.id === c.coachId)?.displayName ?? null, roomName: DEMO_ROOM.name, capacity, enrolledCount: c.enrolledCount ?? null, presentCount: checkin?.presences ?? null, remaining: capacity !== null && (c.enrolledCount ?? checkin?.presences) != null ? Math.max(0, capacity - (c.enrolledCount ?? checkin!.presences)) : null };
+        return { ...c, coachName: db.members.find((m) => m.id === c.coachId)?.displayName ?? null, roomName: DEMO_ROOMS.find((r) => r.id === c.roomId)?.name ?? null, capacity, enrolledCount: c.enrolledCount ?? null, presentCount: checkin?.presences ?? null, remaining: capacity !== null && (c.enrolledCount ?? checkin?.presences) != null ? Math.max(0, capacity - (c.enrolledCount ?? checkin!.presences)) : null };
       });
       const count = (s: ClassItem['status']) => items.filter((c) => c.status === s).length;
       return delay({ date, serverNow: Date.now(), mainProgram: main ? { id: main.id, title: main.title, status: main.status, published: isProgramVisible(main, Date.now()), blocks: main.content.blocks.length } : null, programs: programs.map((p) => ({ id: p.id, title: p.title, status: p.status, kind: p.kind })), totals: { scheduled: items.length, live: count('live'), done: count('done'), cancelled: count('cancelled') }, classes: items });
@@ -525,55 +638,80 @@ export function createDemoTimerBackend(): TimerBackend {
       const db = load();
       save({ ...db, settings: { ...db.settings, [key]: value } });
     },
-    listDevices: async () => delay([{ id: 'dev-demo-tv', roomId: DEMO_ROOM.id, name: 'TV do box (demo)', createdAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), revokedAt: null }]),
+    listDevices: async () => delay(DEMO_ROOMS.map((r, i) => ({ id: `dev-demo-tv-${i + 1}`, roomId: r.id, name: `TV ${r.name}`, createdAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), revokedAt: null }))),
     revokeDevice: async () => fail(400, 'Na demonstração a TV é simulada por outra aba.', 'demo_device'),
     claimPairing: async () => fail(400, 'Pareamento real exige o Worker; na demonstração abra a TV em outra aba.', 'demo_pairing'),
     startPairing: async () => delay({ code: 'DEMO42', expiresAt: new Date(Date.now() + 600_000).toISOString() }),
     pairingStatus: async () => delay({ paired: true, roomId: DEMO_ROOM.id }),
-    displayToday: async () => {
+    displayToday: async (roomId) => {
       const now = Date.now();
       const today = zonedParts(now).date;
       const db = load();
-      const classes = listClasses(today, addDays(today, 1)).map((cls) => {
+      const room = DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM;
+      const classes = listClasses(today, addDays(today, 1)).filter((c) => c.roomId === room.id).map((cls) => {
         let content: ProgramContent | null = null;
         const stored = cls.id ? db.classes.find((c) => c.id === cls.id) : null;
         if (stored) content = effective(stored, true).content;
         else {
-          const programs = db.programs.filter((p) => p.date === cls.date && isProgramVisible(p, now));
-          if (programs.length === 1) content = publicProgramContent(programs[0].content);
+          // Aula ainda não materializada: treino PRINCIPAL publicado da data (versão pública), como o servidor.
+          const main = db.programs.find((p) => p.date === cls.date && p.kind === 'main' && p.status !== 'archived' && isProgramVisible(p, now));
+          if (main) content = publicProgramContent(main.content);
         }
         return { ...cls, content, coachName: db.members.find((m) => m.id === cls.coachId)?.displayName ?? null };
       });
       const relevant = pickRelevantClass(classes.map((c) => ({ ...c, id: c.id ?? `${c.slotId}:${c.date}` })), now);
-      return delay({ room: DEMO_ROOM, serverNow: now, today, classes, currentKey: relevant.current?.id ?? null, nextKey: relevant.next?.id ?? null, announcements: db.settings.announcements ?? null, institutional: db.settings.institutional ?? null });
+      return delay({ room, serverNow: now, today, classes, currentKey: relevant.current?.id ?? null, nextKey: relevant.next?.id ?? null, announcements: db.settings.announcements ?? null, institutional: db.settings.institutional ?? null });
     },
-    connectRoom: ({ asDisplay }, listener): RoomConnection => {
-      const entry = { listener, asDisplay };
+    connectRoom: ({ roomId, asDisplay }, listener): RoomConnection => {
+      roomById(roomId);
+      const entry = { listener, asDisplay, roomId };
       listeners.add(entry);
       listener.onStatus('online');
-      const room = settleRoom(loadRoom(), Date.now());
+      const room = settleRoom(loadRoom(roomId), Date.now());
       queueMicrotask(() => {
         listener.onMessage({ type: 'state', room: asDisplay ? publicRoomView(room) : room, serverNow: Date.now() });
-        presence();
+        presence(roomId);
       });
       return {
         send: (envelope) => {
-          const { room: next, result } = execute(envelope);
+          const { room: next, result } = execute(roomId, envelope);
           const ack: ServerMessage = { type: 'ack', commandId: envelope.commandId, result, version: next.version };
           queueMicrotask(() => listener.onMessage(ack));
         },
         ping: () => queueMicrotask(() => listener.onMessage({ type: 'pong', t0: Date.now(), serverNow: Date.now() })),
         close: () => {
           listeners.delete(entry);
-          presence();
+          presence(roomId);
         },
       };
     },
-    sendCommand: async (_roomId, envelope) => {
-      const { room, result } = execute(envelope);
+    sendCommand: async (roomId, envelope) => {
+      const { room, result } = execute(roomId, envelope);
       return delay({ result, version: room.version, room, serverNow: Date.now() });
     },
   };
+}
+
+/** Resumo legível da mudança de etapas (mesmo critério do servidor: describeContentChange). */
+function describeChange(before: ProgramContent | null, after: ProgramContent): string {
+  if (!before) return `${after.blocks.length} etapa(s) definidas para a aula`;
+  const changes: string[] = [];
+  const name = (b: ProgramContent['blocks'][number]) => b.name || b.category;
+  after.blocks.forEach((b, i) => {
+    const prev = before.blocks.find((x) => x.id === b.id) ?? before.blocks[i];
+    if (!prev) return void changes.push(`+ ${name(b)}`);
+    const diff: string[] = [];
+    if (prev.name !== b.name) diff.push('nome');
+    if (JSON.stringify(prev.timer) !== JSON.stringify(b.timer)) diff.push('tempo');
+    if (prev.prepSec !== b.prepSec) diff.push('largada');
+    if (prev.description !== b.description || prev.descriptionMode !== b.descriptionMode) diff.push('descrição');
+    if (JSON.stringify(prev.staffInfo) !== JSON.stringify(b.staffInfo) || prev.coachNotes !== b.coachNotes) diff.push('instruções');
+    if (diff.length) changes.push(`${name(b)}: ${diff.join(', ')}`);
+  });
+  before.blocks.forEach((b) => {
+    if (!after.blocks.some((x) => x.id === b.id)) changes.push(`− ${name(b)}`);
+  });
+  return changes.length ? changes.join('; ').slice(0, 380) : 'sem diferenças de etapa';
 }
 
 /** Garante um único principal por data (dados antigos ou duplicados): prefere não arquivado, publicado e mais antigo. */

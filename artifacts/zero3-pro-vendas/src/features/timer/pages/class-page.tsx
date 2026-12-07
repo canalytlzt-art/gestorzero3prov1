@@ -4,8 +4,8 @@ import { Link, useLocation } from 'wouter';
 import { Pencil, Play, RotateCcw, Save, Settings2, Upload, Zap } from 'lucide-react';
 import type { ProgramContent } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
-import { ClassPlanner } from '../components/class-planner';
-import { useCustomCategories } from '../live/use-categories';
+import { EditStepsPanel } from '../components/edit-steps';
+import { StaffInfoView } from '../components/staff-info';
 import { BlockView } from '../components/block-view';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
 import { ClassActionsDialog } from './professors';
@@ -23,20 +23,19 @@ export function ClassPage({ id }: { id: string }) {
   const canEditProgram = useCan('program.edit');
   const detail = useQuery({ queryKey: timerKeys.class(backend.kind, id), queryFn: () => backend.getClass(id) });
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
-  const [editing, setEditing] = useState<ProgramContent | null>(null);
+  const [editing, setEditing] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [scope, setScope] = useState<'class' | 'room'>('class');
   const [participation, setParticipation] = useState<{ capacity: string; enrolled: string } | null>(null);
   const canControl = useCan('session.control');
   const date = detail.data?.class.date ?? '';
   const dayPrograms = useQuery({ queryKey: timerKeys.programs(backend.kind, date, date), queryFn: () => backend.listPrograms(date, date), enabled: !!date });
-  const cats = useCustomCategories();
   const invalidate = () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
 
   const cls = detail.data?.class;
   const own = !!cls && !!me.data?.memberId && cls.coachId === me.data.memberId;
   const canAdapt = canEditAny || (own && canEditOwn);
-  const saveOverride = useMutation({ mutationFn: (override: ProgramContent | null) => backend.updateClass(id, { expectedRevision: cls!.revision, override }), onSuccess: () => { setEditing(null); void invalidate(); } });
+  const saveOverride = useMutation({ mutationFn: (override: ProgramContent | null) => backend.updateClass(id, { expectedRevision: cls!.revision, override }), onSuccess: () => { setEditing(false); void invalidate(); } });
   const assign = useMutation({ mutationFn: (coachId: string | null) => backend.updateClass(id, { expectedRevision: cls!.revision, coachId }), onSuccess: invalidate });
   const activate = useMutation({
     mutationFn: ({ programId, force }: { programId: string | null; force: boolean }) => backend.activateProgram(id, programId, scope, force),
@@ -78,25 +77,25 @@ export function ClassPage({ id }: { id: string }) {
           </>
         }
       >
-        Coach: <b>{coachName}</b> · conteúdo: {source === 'override' ? 'adaptado para esta aula' : source === 'program' ? `programação base “${program?.title}”` : 'sem programação publicada'}
+        Coach: <b>{coachName}</b> · conteúdo: {source === 'override' ? 'adaptado para esta aula' : source === 'program' ? `treino “${program?.title}”` : 'sem programação publicada'}
+        {source === 'override' && cls.overrideByName ? <span className="ml-2 z3-chip" data-testid="badge-altered-by">Alterado pelo profissional {cls.overrideByName}{cls.overrideAt ? ` · ${new Date(cls.overrideAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</span> : null}
       </PageHeader>
       <ErrorNote error={saveOverride.error ?? assign.error ?? applyToDay.error ?? activate.error ?? saveParticipation.error} />
       <ClassActionsDialog cls={actionsOpen ? cls : null} onClose={() => { setActionsOpen(false); void invalidate(); }} members={members.data ?? []} />
       <div className="grid gap-4 2xl:grid-cols-[2.2fr_1fr]">
         <div className="space-y-3">
-          {editing ? (
-            <>
-              <div className="rounded-2xl border border-[var(--z3-cyan-strong)] bg-[var(--z3-cyan-soft)] p-3 text-sm">
-                Você está adaptando <b>somente a aula das {cls.startTime}</b>. As outras aulas do dia e a programação base não serão alteradas.
-              </div>
-              <ClassPlanner value={editing} onChange={setEditing} startTime={cls.startTime} customCategories={cats.categories} onSaveCategory={cats.save} />
-              <div className="flex flex-wrap gap-2">
-                <button className="z3-btn z3-btn-primary" disabled={saveOverride.isPending} onClick={() => saveOverride.mutate(editing)} data-testid="button-save-override"><Save size={15} /> Salvar adaptação desta aula</button>
-                <button className="z3-btn z3-btn-ghost" onClick={() => setEditing(null)}>Cancelar</button>
-              </div>
-            </>
+          {editing && content ? (
+            <EditStepsPanel cls={cls} content={content} onDone={() => { setEditing(false); void invalidate(); }} />
           ) : content ? (
-            content.blocks.map((b) => <BlockView key={b.id} block={b} privateNotes />)
+            <>
+              <StaffInfoView info={content.staffInfo} title="Informações ao profissional (gerais)" />
+              {content.blocks.map((b) => (
+                <div key={b.id} className="space-y-1.5">
+                  <BlockView block={b} privateNotes />
+                  <StaffInfoView info={b.staffInfo} compact title={`Ao profissional · ${b.name || 'etapa'}`} />
+                </div>
+              ))}
+            </>
           ) : (
             <EmptyState title="Sem programação para esta aula">Vincule uma programação publicada pelo calendário ou crie a programação do dia.</EmptyState>
           )}
@@ -104,11 +103,11 @@ export function ClassPage({ id }: { id: string }) {
         <div className="space-y-4">
           {canAdapt && content && !editing ? (
             <Card>
-              <p className="font-bold">Adaptar esta aula</p>
-              <p className="mt-1 text-xs text-[var(--z3-text-3)]">Altere descrições, movimentos, tempos, descansos e versões RX/Scaled apenas para este horário.</p>
+              <p className="font-bold">Editar etapas</p>
+              <p className="mt-1 text-xs text-[var(--z3-text-3)]">Nomes, tempos, largada, descrições e instruções. Ao salvar, você escolhe os horários desta data que recebem a mudança.</p>
               {live ? <p className="mt-2 rounded-xl bg-amber-50 p-2 text-xs text-amber-900">Aula em andamento: ajustes ao vivo são feitos pela Central de Comando (sem alterações silenciosas).</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
-                <button className="z3-btn z3-btn-dark" disabled={live} onClick={() => setEditing(structuredClone(content))} data-testid="button-adapt-class"><Pencil size={15} /> Adaptar</button>
+                <button className="z3-btn z3-btn-dark" disabled={live} onClick={() => setEditing(true)} data-testid="button-adapt-class"><Pencil size={15} /> Editar etapas</button>
                 {source === 'override' ? <ConfirmButton confirmLabel="Voltar à base" onConfirm={() => saveOverride.mutate(null)}><RotateCcw size={15} /> Usar programação base</ConfirmButton> : null}
               </div>
             </Card>

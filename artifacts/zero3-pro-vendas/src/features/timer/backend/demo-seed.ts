@@ -7,6 +7,9 @@ const id = (prefix: string) => `${prefix}-demo-${(++seq).toString(36)}`;
 const b = (input: Partial<BlockInput> & Pick<BlockInput, 'timer' | 'category'>): BlockInput => ({ id: id('blk'), ...input });
 
 export const DEMO_ROOM: Room = { id: 'room-demo-box', name: 'Box Principal (demo)', active: true };
+/** Segunda sala fictícia: permite testar o isolamento entre salas na prévia. */
+export const DEMO_ROOM_2: Room = { id: 'room-demo-sala2', name: 'Sala 2 (demo)', active: true };
+export const DEMO_ROOMS: Room[] = [DEMO_ROOM, DEMO_ROOM_2];
 
 export const DEMO_MEMBERS: Member[] = [
   { id: 'mem-ana', email: 'ana.headcoach@exemplo.invalid', displayName: 'Ana (Head Coach)', role: 'head_coach', active: true },
@@ -21,7 +24,7 @@ export function demoSlots(): Slot[] {
     rows.push([wd, '06:00', 'mem-bruno'], [wd, '07:00', 'mem-carla'], [wd, '08:00', 'mem-diego'], [wd, '12:00', 'mem-bruno'], [wd, '18:00', 'mem-ana'], [wd, '19:00', 'mem-carla']);
   }
   rows.push([6, '09:00', 'mem-ana']);
-  return rows.map(([weekday, startTime, coach]) => ({
+  const main = rows.map(([weekday, startTime, coach]) => ({
     id: `slot-${weekday}-${startTime.replace(':', '')}`,
     roomId: DEMO_ROOM.id,
     weekday,
@@ -31,6 +34,18 @@ export function demoSlots(): Slot[] {
     defaultCoachId: coach,
     active: true,
   }));
+  return [...main, ...demoSlotsRoom2()];
+}
+
+/** Horários da Sala 2 (fictícios). */
+export function demoSlotsRoom2(): Slot[] {
+  const out: Slot[] = [];
+  for (let wd = 1; wd <= 5; wd += 1) {
+    for (const [startTime, coach] of [['07:00', 'mem-diego'], ['18:00', 'mem-bruno']] as const) {
+      out.push({ id: `slot2-${wd}-${startTime.replace(':', '')}`, roomId: DEMO_ROOM_2.id, weekday: wd, startTime, durationMin: 60, title: 'LPO', defaultCoachId: coach, active: true });
+    }
+  }
+  return out;
 }
 
 function dayContent(variant: number) {

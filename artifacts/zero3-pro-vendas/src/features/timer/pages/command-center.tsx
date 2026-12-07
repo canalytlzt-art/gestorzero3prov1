@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link, useSearch } from 'wouter';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearch } from 'wouter';
 import {
-  BellRing, Check, ChevronLeft, ChevronRight, Flag, Minus, Monitor, Pause, Play, Plus, RotateCcw, Square, Timer, Tv, Volume2, VolumeX, X,
+  BellRing, Check, ChevronLeft, ChevronRight, Clock3, Flag, ListChecks, Megaphone, Minus, Monitor, NotebookPen, Pause, PenSquare, Play, Plus, RotateCcw, Square, Timer, Tv, Undo2, Volume2, VolumeX, X,
 } from 'lucide-react';
 import {
   TV_LAYOUTS,
@@ -10,83 +10,80 @@ import {
   allowedActions,
   categoryLabel,
   classProgress,
-  transitionWarning,
   displaySeconds,
   formatClock,
+  normalizeNotices,
+  pickRelevantClass,
   position,
+  transitionWarning,
   zonedParts,
 } from '@workspace/timer-engine';
-import { timerKeys, useTimer, useTimerMe } from '../context';
-import { useFrame, useRoom } from '../live/use-room';
-import { TvStage } from '../components/tv-stage';
-import { CategoryTag, LiveBadge, ProgressTrack } from '../components/ds';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BrandLogo } from '@/components/brand-logo';
-import { ConfirmButton, ConnectionPill, EmptyState, ErrorNote, PHASE_META, PhaseBadge, StatusChip } from '../components/ui';
+import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
+import { useFrame, useRoom, type UseRoomResult } from '../live/use-room';
+import { useCoachRoom } from '../live/use-coach-room';
+import { TvStage } from '../components/tv-stage';
+import { CategoryTag, LiveBadge, ProgressTrack, SegmentedControl } from '../components/ds';
+import { ConfirmButton, ConnectionPill, EmptyState, ErrorNote, StatusChip } from '../components/ui';
 import { timerSummary } from '../components/block-view';
+import { StaffInfoView } from '../components/staff-info';
+import { EditStepsPanel } from '../components/edit-steps';
+import { QuickTimerPanel } from '../components/quick-timer-panel';
+import { ProgramKindBadge } from './program-editor';
+import type { ClassItem } from '../backend/types';
 
 const BIG = 'z3-btn !min-h-[64px] !rounded-[20px] text-base';
+const GENERAL_REF_MS = 60 * 60_000;
+type Tab = 'aulas' | 'rapido' | 'obs';
+const keyOf = (c: Pick<ClassItem, 'id' | 'slotId' | 'date'>) => c.id ?? `${c.slotId}:${c.date}`;
+const isLiveStatus = (s?: string) => s === 'running' || s === 'paused';
 
+/**
+ * Painel do Coach: Aulas do dia (controle remoto da TV da sala), Cronômetro Rápido e Observações de aula.
+ * Selecionar uma aula NUNCA coloca nada no ar: só "Carregar" e "Iniciar" mudam a TV, e só nesta sala.
+ */
 export function CommandCenterPage() {
-  const { backend, base } = useTimer();
+  const { backend } = useTimer();
   const me = useTimerMe();
   const search = new URLSearchParams(useSearch());
   const wantedClass = search.get('aula');
-  const roomId = me.data?.rooms[0]?.id ?? null;
-  const { room, status, presence, clock, pending, lastResult, send } = useRoom(roomId);
-  const [showTv, setShowTv] = useState(false);
-  const [message, setMessage] = useState('');
-  const [editDesc, setEditDesc] = useState<string | null>(null);
-  useFrame(!!room?.session && (room.session.clock.status === 'running'));
+  const { roomId, rooms, choose } = useCoachRoom(search.get('sala'));
+  const live = useRoom(roomId);
+  const { room, status, presence, clock, pending, lastResult, send } = live;
+  const [tab, setTab] = useState<Tab>('aulas');
+  const session = room?.session ?? null;
+  useFrame(!!session && (isLiveStatus(session.clock.status) || session.startedAt !== null));
   const now = clock.now();
   const today = zonedParts(now).date;
-  const classes = useQuery({ queryKey: timerKeys.classes(backend.kind, today, today), queryFn: () => backend.listClasses(today, today), enabled: !room?.session || !!wantedClass });
-  const session = room?.session ?? null;
-  const pos = session ? position(session.timeline, session.clock, now) : null;
-  const actions = session ? allowedActions(session.clock) : [];
-  const isMine = !!session && (session.controllerUserId === '' || session.controllerName === me.data?.name || me.data?.role === 'admin' || me.data?.role === 'head_coach');
-  const currentBlock = pos?.segment ? session?.content.blocks[pos.segment.blockIndex] ?? null : null;
-  const nextSegment = pos && session ? session.timeline[pos.segmentIndex + 1] ?? null : null;
-  const warning = session && pos ? transitionWarning(session.timeline, pos) : null;
-  const nextBlockIndex = pos?.segment ? pos.segment.blockIndex + 1 : 0;
-  const nextBlock = session ? session.content.blocks[warning?.nextBlockIndex ?? nextBlockIndex] ?? null : null;
+  const classes = useQuery({ queryKey: timerKeys.classes(backend.kind, today, today), queryFn: () => backend.listClasses(today, today) });
+  const roomClasses = useMemo(() => (classes.data ?? []).filter((c) => c.roomId === roomId).sort((a, b) => a.startTime.localeCompare(b.startTime)), [classes.data, roomId]);
 
+  // Pré-seleção: aula pedida na URL, a que está no ar, a atual ou a próxima (sem carregar nada).
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  useEffect(() => setSelectedKey(null), [roomId]);
   useEffect(() => {
-    setMessage(session?.message ?? '');
-  }, [session?.message]);
-
-  // Atalhos de teclado apenas para ações não destrutivas.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!session || (e.target as HTMLElement)?.closest('input,textarea,select')) return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        if (actions.includes('start')) void send({ type: 'clock', action: 'start' }, { label: 'Iniciar' });
-        else if (actions.includes('pause')) void send({ type: 'clock', action: 'pause' }, { label: 'Pausar' });
-        else if (actions.includes('resume')) void send({ type: 'clock', action: 'resume' }, { label: 'Continuar' });
-      }
-      if (e.key === 'ArrowRight' && actions.includes('next') && pos) void send({ type: 'clock', action: 'next', expectSegment: pos.segmentIndex }, { label: 'Avançar etapa' });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [session, actions, pos, send]);
-
-  const loadable = useMemo(() => {
-    const list = classes.data ?? [];
-    return [...list].sort((a, b) => Number(b.coachId === me.data?.memberId) - Number(a.coachId === me.data?.memberId) || a.startTime.localeCompare(b.startTime));
-  }, [classes.data, me.data?.memberId]);
-
-  const loadClass = async (classId: string | null, slotId: string | null, force = false) => {
-    const id = classId ?? (await backend.ensureClass(slotId!, today)).id!;
-    const result = await send({ type: 'session.loadClass', classInstanceId: id, force }, { label: 'Carregar aula' });
-    return result;
-  };
+    if (selectedKey || !roomClasses.length) return;
+    const byId = (id: string | null | undefined) => roomClasses.find((c) => c.id && c.id === id);
+    const relevant = pickRelevantClass(roomClasses.map((c) => ({ ...c, id: keyOf(c) })), now);
+    const pick = byId(wantedClass) ?? byId(session?.classInstanceId) ?? (relevant.current ?? relevant.next ? roomClasses.find((c) => keyOf(c) === (relevant.current ?? relevant.next)!.id) : roomClasses[0]);
+    if (pick) setSelectedKey(keyOf(pick));
+  }, [roomClasses, selectedKey, wantedClass, session?.classInstanceId, now]);
+  // Mantém a seleção quando um horário da grade vira aula registrada (ganha id).
+  const selected = roomClasses.find((c) => keyOf(c) === selectedKey || `${c.slotId}:${c.date}` === selectedKey) ?? null;
 
   if (!roomId && me.isSuccess) return <EmptyState title="Nenhuma sala configurada">Peça a um administrador para cadastrar a sala em “Salas e dispositivos”.</EmptyState>;
 
   return (
-    <div className="mx-auto max-w-[680px] pb-24" data-testid="command-center">
+    <div className="mx-auto max-w-[760px] pb-24" data-testid="command-center">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="z3-chip"><Monitor size={13} /> {room?.roomName ?? '…'}</span>
+        {rooms.length > 1 ? (
+          <label className="z3-chip !py-0 pr-0"><Monitor size={13} />
+            <select className="bg-transparent py-1 pr-2 font-bold outline-none" value={roomId ?? ''} onChange={(e) => choose(e.target.value)} aria-label="Sala" data-testid="select-room">
+              {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+          </label>
+        ) : <span className="z3-chip"><Monitor size={13} /> {room?.roomName ?? '…'}</span>}
         <ConnectionPill status={status} extra={clock.rtt !== null ? `${Math.round(clock.rtt)} ms` : undefined} />
         <span className={`z3-chip ${presence?.displays ? '!bg-[var(--z3-cyan-soft)] !text-[var(--z3-cyan-ink)]' : ''}`} data-testid="tv-status"><Tv size={13} /> {presence?.displays ? `TV conectada (${presence.displays})` : 'TV não conectada'}</span>
         <button className="z3-chip" onClick={() => void send({ type: 'audio.set', patch: { muted: !room?.audio.muted } }, { label: room?.audio.muted ? 'Ativar som' : 'Silenciar' })} aria-pressed={room?.audio.muted} data-testid="toggle-mute">
@@ -102,173 +99,515 @@ export function CommandCenterPage() {
         </p>
       ) : null}
 
-      {!session ? (
+      <div className="mb-3">
+        <SegmentedControl value={tab} onChange={(v) => setTab(v as Tab)} label="Painel do coach" options={[{ value: 'aulas', label: 'Aulas do dia' }, { value: 'rapido', label: 'Cronômetro Rápido' }, { value: 'obs', label: 'Observações de aula' }]} />
+      </div>
+
+      {tab === 'aulas' ? (
         <div className="space-y-3">
-          <div className="z3-surface p-4">
-            <p className="z3-eyebrow">aulas de hoje</p>
-            {classes.isLoading ? <div className="skeleton mt-2 h-16 rounded-xl" /> : null}
-            {loadable.length === 0 && !classes.isLoading ? <p className="mt-2 text-sm text-[var(--z3-text-3)]">Nenhuma aula hoje.</p> : null}
-            <div className="mt-2 space-y-2">
-              {loadable.map((c) => (
-                <div key={c.id ?? c.slotId} className={`flex items-center gap-3 rounded-2xl border p-3 ${wantedClass && c.id === wantedClass ? 'border-[var(--z3-cyan)] bg-[var(--z3-cyan-soft)]' : 'border-[var(--z3-border)]'}`}>
-                  <span className="z3-digits text-3xl font-extrabold">{c.startTime}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate font-bold">{c.title}</span><StatusChip status={c.status} /></span>
-                  <button className={`${BIG} z3-btn-primary !min-h-[52px]`} onClick={() => void loadClass(c.id, c.slotId)} data-testid={`button-load-${c.startTime}`}>Carregar</button>
-                </div>
-              ))}
-            </div>
-          </div>
-          <Link href={`${base}/rapido`} className={`${BIG} z3-btn-dark w-full`} data-testid="link-quick-timer"><Timer size={18} /> Cronômetro rápido</Link>
+          {room?.suspended ? <SuspendedCard live={live} /> : null}
+          {session ? <LivePanel live={live} now={now} roomClasses={roomClasses} /> : null}
+          <TvRemote live={live} now={now} today={today} roomClasses={roomClasses} selected={selected} onSelect={(c) => setSelectedKey(keyOf(c))} loading={classes.isLoading} />
+          <NoticeCard send={send} />
         </div>
-      ) : (
-        <div className="space-y-3">
-          <div className="z3-dark-surface overflow-hidden" data-testid="command-header">
-            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-              <BrandLogo tone="dark" height={18} />
-              {pos ? <LiveBadge phase={pos.phase} dark /> : null}
-            </div>
-            <div className="px-4 pt-3">
-              <p className="truncate text-base font-bold">{session.title}</p>
-              <p className="truncate text-xs text-white/60">{session.coachName ? `Coach ${session.coachName}` : 'Cronômetro rápido'} · controle: {session.controllerName ?? '—'} · {presence?.displays ? 'TV conectada' : 'TV desconectada'}</p>
-            </div>
-            {pos ? (
-              <div className="px-4 pb-4 pt-3 text-center">
-                <div className="flex items-center justify-center gap-2">
-                  {currentBlock ? <CategoryTag block={currentBlock} active dark /> : null}
-                  <span className="text-sm font-semibold text-white/80">{pos.segment?.kind === 'prep' ? 'Preparação' : pos.segment?.label}{pos.segment?.round ? ` · ${pos.segment.round}/${pos.segment.totalRounds}` : ''}</span>
-                </div>
-                <p className="z3-digits mt-1 text-[clamp(4.8rem,26vw,9rem)] font-bold leading-[0.9]" style={{ color: pos.phase === 'paused' ? 'rgba(255,255,255,.55)' : '#fff' }} data-testid="command-clock" aria-live="off">{formatClock(displaySeconds(pos) * 1000)}</p>
-                <p className="text-xs text-white/60">Tempo esportivo {formatClock(pos.sportElapsedMs)}</p>
-                <div className="mt-3 space-y-2 text-left">
-                  <ProgressTrack value={pos.segmentProgress ?? 0} label="Etapa" dark />
-                  <ProgressTrack value={session ? classProgress(session.content, session.timeline, pos) : 0} label="Progresso da aula" dark tone="purple" />
-                </div>
-                <p className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-white/5 px-3 py-2 text-left text-xs text-white/70">
-                  <span>Próxima categoria</span>
-                  {nextBlock ? <span className="flex min-w-0 items-center gap-2"><CategoryTag block={nextBlock} dark /><b className="truncate text-white">{nextBlock.name || categoryLabel(nextBlock)}</b></span> : <b className="text-white">Fim da aula</b>}
-                </p>
-              </div>
-            ) : null}
-          </div>
+      ) : null}
+      {tab === 'rapido' ? (
+        <div className="z3-surface p-4">
+          <QuickTimerPanel room={room} send={send} roomReady={!!roomId} onStarted={() => setTab('aulas')} />
+        </div>
+      ) : null}
+      {tab === 'obs' ? <NotesPanel roomClasses={roomClasses} selected={selected} onSelect={(c) => setSelectedKey(keyOf(c))} /> : null}
+      <ErrorNote error={classes.error} />
+    </div>
+  );
+}
 
-          {warning?.show && pos ? (
-            <div className="rounded-2xl border-2 border-[var(--z3-select)] bg-[var(--z3-select-soft)] p-3" role="alert" data-testid="transition-warning">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--z3-select-ink)]">Mudança de etapa</p>
-              <p className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="truncate text-base font-bold">{nextBlock ? (nextBlock.name || categoryLabel(nextBlock)) : 'Próxima etapa'}</span>
-                {pos.phase === 'transition' ? <span className="shrink-0 rounded-md bg-[var(--z3-select)] px-2 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-white">Aguardando você</span> : <span className="z3-digits text-3xl font-bold tabular-nums">{formatClock(Math.ceil((warning.remainingMs ?? 0) / 1000) * 1000)}</span>}
-              </p>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                <button className="z3-btn z3-btn-primary !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock', action: 'next', expectSegment: pos.segmentIndex }, { label: 'Confirmar transição' })} data-testid="button-confirm-transition">Confirmar</button>
-                <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock.adjust', deltaMs: 60_000 }, { label: 'Adiar +1 min' })} data-testid="button-postpone">Adiar +1 min</button>
-                <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" disabled={pos.phase === 'transition'} onClick={() => void send({ type: 'clock', action: 'hold' }, { label: 'Segurar etapa' })} data-testid="button-hold">Segurar</button>
-              </div>
-              <p className="mt-2 text-[11px] text-[var(--z3-text-3)]">{pos.segment?.transition === 'auto' && pos.phase !== 'transition' ? 'Transição automática: sem intervenção, a próxima etapa começa ao fim da contagem.' : 'A próxima etapa só começa quando você confirmar.'}</p>
-            </div>
-          ) : null}
+// ---------------------------------------------------------------- aula guardada pelo Cronômetro Rápido
 
-          <div className="grid grid-cols-2 gap-2">
-            {actions.includes('start') ? <button className={`${BIG} z3-btn-primary col-span-2`} onClick={() => void send({ type: 'clock', action: 'start' }, { label: 'Iniciar' })} data-testid="button-start"><Play size={22} /> Iniciar</button> : null}
-            {actions.includes('pause') ? <button className={`${BIG} z3-btn-dark col-span-2`} onClick={() => void send({ type: 'clock', action: 'pause' }, { label: 'Pausar' })} data-testid="button-pause"><Pause size={22} /> Pausar</button> : null}
-            {actions.includes('resume') ? <button className={`${BIG} z3-btn-primary col-span-2`} onClick={() => void send({ type: 'clock', action: 'resume' }, { label: 'Continuar' })} data-testid="button-resume"><Play size={22} /> Continuar</button> : null}
-            {actions.includes('prev') && pos ? (
-              <ConfirmButton className={`${BIG} z3-btn-ghost`} confirmLabel="Voltar etapa" onConfirm={() => void send({ type: 'clock', action: 'prev', expectSegment: pos.segmentIndex }, { label: 'Retornar etapa' })} testId="button-prev"><ChevronLeft size={20} /> Etapa</ConfirmButton>
-            ) : null}
-            {actions.includes('next') && pos ? (
-              <button className={`${BIG} ${pos.phase === 'transition' ? 'z3-btn-primary' : 'z3-btn-ghost'}`} onClick={() => void send({ type: 'clock', action: 'next', expectSegment: pos.segmentIndex }, { label: 'Avançar etapa' })} data-testid="button-next">Etapa <ChevronRight size={20} /></button>
-            ) : null}
-          </div>
-
-          {actions.includes('adjust') && pos?.durationMs !== null ? (
-            <div className="grid grid-cols-4 gap-2" aria-label="Ajuste de tempo">
-              {[[-60_000, '−1:00'], [-10_000, '−0:10'], [10_000, '+0:10'], [60_000, '+1:00']].map(([delta, label]) => (
-                <button key={label} className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock.adjust', deltaMs: delta as number }, { label: `Ajuste ${label}` })} data-testid={`button-adjust-${delta}`}>
-                  {(delta as number) < 0 ? <Minus size={14} /> : <Plus size={14} />}{String(label).replace(/[−+]/, '')}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {currentBlock && ['amrap', 'rounds_for_time', 'for_time'].includes(currentBlock.timer.format) ? (
-            <div className="z3-surface flex items-center justify-between gap-3 p-3">
-              <span className="text-sm font-semibold">Rounds marcados (manual)</span>
-              <span className="flex items-center gap-2">
-                <button className="z3-btn z3-btn-ghost !min-h-11 !px-3" onClick={() => void send({ type: 'session.rounds', blockId: currentBlock.id, delta: -1 }, { label: 'Round −1' })} aria-label="Diminuir round"><Minus size={16} /></button>
-                <span className="z3-digits w-10 text-center text-3xl font-extrabold">{session.roundCounts[currentBlock.id] ?? 0}</span>
-                <button className="z3-btn z3-btn-dark !min-h-11 !px-3" onClick={() => void send({ type: 'session.rounds', blockId: currentBlock.id, delta: 1 }, { label: 'Round +1' })} aria-label="Aumentar round"><Plus size={16} /></button>
-              </span>
-            </div>
-          ) : null}
-
-          <div className="z3-surface space-y-3 p-4">
-            <label className="block text-sm font-semibold">Mensagem na TV
-              <span className="mt-1 flex gap-2">
-                <input className="z3-input" maxLength={280} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex.: Scaled: troque C2B por ring row" data-testid="input-tv-message" />
-                <button className="z3-btn z3-btn-dark" onClick={() => void send({ type: 'session.message', text: message || null }, { label: 'Mensagem' })}>Enviar</button>
-              </span>
-            </label>
-            {currentBlock ? (
-              editDesc === null ? (
-                <button className="z3-btn z3-btn-ghost w-full" onClick={() => setEditDesc(currentBlock.description)} data-testid="button-edit-description">Alterar descrição do bloco atual</button>
-              ) : (
-                <div className="space-y-2">
-                  <textarea className="z3-input min-h-[90px]" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
-                  <p className="text-xs text-[var(--z3-text-3)]">Efeito: muda somente a execução desta aula (TV atualiza na hora). A programação salva não é alterada.</p>
-                  <div className="flex gap-2">
-                    <button className="z3-btn z3-btn-primary" onClick={() => { void send({ type: 'session.updateBlock', blockId: currentBlock.id, patch: { description: editDesc } }, { label: 'Descrição' }); setEditDesc(null); }}>Aplicar</button>
-                    <button className="z3-btn z3-btn-ghost" onClick={() => setEditDesc(null)}>Cancelar</button>
-                  </div>
-                </div>
-              )
-            ) : null}
-            <label className="block text-sm font-semibold">Painel da TV
-              <select className="z3-input mt-1" value={room?.display.rotation === 'manual' ? room.display.layout : 'auto'} onChange={(e) => void send(e.target.value === 'auto' ? { type: 'display.set', patch: { rotation: 'stage' } } : { type: 'display.set', patch: { rotation: 'manual', layout: e.target.value as (typeof TV_LAYOUTS)[number] } }, { label: 'Painel da TV' })} data-testid="select-tv-layout">
-                <option value="auto">Automático por etapa</option>
-                {TV_LAYOUTS.map((l) => <option key={l} value={l}>{TV_LAYOUT_LABELS[l]}</option>)}
-              </select>
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button className="z3-btn z3-btn-ghost" onClick={() => void send({ type: 'oneShot', kind: 'attention' }, { label: 'Alerta na TV' })}><BellRing size={15} /> Alerta</button>
-              <button className="z3-btn z3-btn-ghost" onClick={() => setShowTv((v) => !v)} data-testid="toggle-tv-preview"><Tv size={15} /> {showTv ? 'Ocultar' : 'Prévia da TV'}</button>
-              <Link href={`${base}/rapido`} className="z3-btn z3-btn-ghost"><Timer size={15} /> Cronômetro rápido</Link>
-            </div>
-          </div>
-
-          {showTv ? (
-            <div className="overflow-hidden rounded-[16px]">
-              <TvStage roomName={room?.roomName ?? ''} room={room} pos={pos} nowMs={now} preview />
-            </div>
-          ) : null}
-
-          <div className="z3-surface flex flex-wrap gap-2 p-3">
-            {actions.includes('finish') ? <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Finalizar aula" onConfirm={() => void send({ type: 'clock', action: 'finish' }, { label: 'Finalizar' })} testId="button-finish"><Flag size={15} /> Finalizar</ConfirmButton> : null}
-            <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Reiniciar do zero" onConfirm={() => void send({ type: 'clock', action: 'reset' }, { label: 'Reiniciar' })} testId="button-reset"><RotateCcw size={15} /> Reiniciar</ConfirmButton>
-            {actions.includes('cancel') ? <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Cancelar sessão" onConfirm={() => void send({ type: 'clock', action: 'cancel' }, { label: 'Cancelar' })}><Square size={15} /> Cancelar</ConfirmButton> : null}
-            {!actions.includes('pause') && !actions.includes('resume') ? <button className="z3-btn z3-btn-ghost" onClick={() => void send({ type: 'session.close' }, { label: 'Fechar sessão' })} data-testid="button-close-session">Fechar sessão</button> : null}
-            {!isMine ? <button className="z3-btn z3-btn-dark" onClick={() => void send({ type: 'session.takeover' }, { label: 'Assumir controle' })}>Assumir controle</button> : null}
-          </div>
-
-          {wantedClass && session.classInstanceId !== wantedClass ? (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              Há outra sessão na sala. Para carregar a aula selecionada, finalize a atual ou substitua.
-              <div className="mt-2"><ConfirmButton className="z3-btn z3-btn-dark" confirmLabel="Substituir sessão" onConfirm={() => void loadClass(wantedClass, null, true)}>Substituir pela aula selecionada</ConfirmButton></div>
-            </div>
-          ) : null}
-
-          <details className="z3-surface p-3 text-sm">
-            <summary className="cursor-pointer font-semibold">Etapas da aula</summary>
-            <ol className="mt-2 space-y-1">
-              {session.content.blocks.map((b, i) => (
-                <li key={b.id} className={`flex items-center justify-between rounded-lg px-2 py-1 ${currentBlock?.id === b.id ? 'bg-[var(--z3-cyan-soft)] font-bold' : ''}`}>
-                  <span>{i + 1}. {categoryLabel(b)} · {b.name || timerSummary(b)}</span>
-                  <button className="text-xs underline" onClick={() => void send({ type: 'display.set', patch: { focusBlockId: room?.display.focusBlockId === b.id ? null : b.id } }, { label: 'Destacar na TV' })}>{room?.display.focusBlockId === b.id ? 'remover destaque' : 'mostrar na TV'}</button>
-                </li>
-              ))}
-            </ol>
-          </details>
+function SuspendedCard({ live }: { live: UseRoomResult }) {
+  const { room, send } = live;
+  const stash = room?.suspended;
+  if (!stash) return null;
+  const busy = isLiveStatus(room?.session?.clock.status);
+  return (
+    <div className="rounded-2xl border-2 border-[var(--z3-select)] bg-[var(--z3-select-soft)] p-3" data-testid="suspended-card">
+      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--z3-select-ink)]">Aula guardada</p>
+      <p className="mt-1 text-sm"><b>{stash.title}</b> foi pausada no ponto exato para o Cronômetro Rápido.</p>
+      {busy ? <p className="mt-1 text-xs text-[var(--z3-text-3)]">Encerre o cronômetro rápido para escolher o que fazer.</p> : (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button className="z3-btn z3-btn-primary !min-h-[52px]" onClick={() => void send({ type: 'session.resumeSuspended' }, { label: 'Retomar aula' })} data-testid="button-resume-suspended"><Undo2 size={16} /> Retomar a aula daqui</button>
+          <ConfirmButton className="z3-btn z3-btn-ghost !min-h-[52px]" confirmLabel="Descartar e ir para a Tela Livre" onConfirm={async () => { const r = await send({ type: 'session.discardSuspended' }, { label: 'Descartar aula guardada' }); if (r.ok && room?.session && !isLiveStatus(room.session.clock.status)) void send({ type: 'session.close' }, { label: 'Tela Livre' }); }} testId="button-discard-suspended">Tela Livre</ConfirmButton>
         </div>
       )}
-      <ErrorNote error={classes.error} />
+      <p className="mt-2 text-[11px] text-[var(--z3-text-3)]">O próximo horário nunca é iniciado automaticamente.</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- sessão no ar
+
+function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: number; roomClasses: ClassItem[] }) {
+  const { backend } = useTimer();
+  const me = useTimerMe();
+  const qc = useQueryClient();
+  const { room, presence, send } = live;
+  const session = room!.session!;
+  const [message, setMessage] = useState(session.message ?? '');
+  const [editDesc, setEditDesc] = useState<string | null>(null);
+  const [showAdjust, setShowAdjust] = useState(false);
+  const [showTv, setShowTv] = useState(false);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setMessage(session.message ?? ''), [session.message]);
+  const pos = position(session.timeline, session.clock, now);
+  const actions = allowedActions(session.clock);
+  const isMine = session.controllerUserId === '' || session.controllerName === me.data?.name || me.data?.role === 'admin' || me.data?.role === 'head_coach';
+  const currentBlock = pos.segment ? session.content.blocks[pos.segment.blockIndex] ?? null : null;
+  const blockIndex = pos.segment?.blockIndex ?? 0;
+  const warning = transitionWarning(session.timeline, pos);
+  const nextBlock = session.content.blocks[warning.nextBlockIndex ?? blockIndex + 1] ?? null;
+  const detail = useQuery({ queryKey: timerKeys.class(backend.kind, session.classInstanceId ?? 'none'), queryFn: () => backend.getClass(session.classInstanceId!), enabled: !!session.classInstanceId });
+  const fullContent = detail.data?.content ?? null; // inclui anexos (a sessão ao vivo é leve e não os carrega)
+  const fullBlock = currentBlock ? fullContent?.blocks.find((b) => b.id === currentBlock.id) ?? currentBlock : null;
+  const cls = roomClasses.find((c) => c.id === session.classInstanceId) ?? null;
+  const generalMs = session.startedAt ? Math.max(0, now - session.startedAt) : 0;
+  const isClass = session.kind === 'class';
+  const finishedOrIdle = !isLiveStatus(session.clock.status);
+
+  // Atalhos de teclado apenas para ações não destrutivas.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest('input,textarea,select')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (actions.includes('start')) void send({ type: 'clock', action: 'start' }, { label: 'Iniciar' });
+        else if (actions.includes('pause')) void send({ type: 'clock', action: 'pause' }, { label: 'Pausar' });
+        else if (actions.includes('resume')) void send({ type: 'clock', action: 'resume' }, { label: 'Continuar' });
+      }
+      if (e.key === 'ArrowRight' && actions.includes('stepNext')) void send({ type: 'clock', action: 'stepNext', expectSegment: pos.segmentIndex }, { label: 'Avançar etapa' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [actions, pos.segmentIndex, send]);
+
+  return (
+    <div className="space-y-3">
+      <div className="z3-dark-surface overflow-hidden" data-testid="command-header">
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+          <BrandLogo tone="dark" height={18} />
+          <LiveBadge phase={pos.phase} dark />
+        </div>
+        <div className="px-4 pt-3">
+          <p className="truncate text-base font-bold">{session.kind === 'quick' ? `Cronômetro rápido · ${session.title}` : session.title}</p>
+          <p className="truncate text-xs text-white/60">{session.coachName ? `Coach ${session.coachName}` : 'Cronômetro rápido'} · controle: {session.controllerName ?? '—'} · {presence?.displays ? 'TV conectada' : 'TV desconectada'}</p>
+        </div>
+        <div className="px-4 pb-4 pt-3 text-center">
+          <div className="flex items-center justify-center gap-2">
+            {currentBlock ? <CategoryTag block={currentBlock} active dark /> : null}
+            <span className="text-sm font-semibold text-white/80" data-testid="step-name">{currentBlock ? (currentBlock.name || categoryLabel(currentBlock)) : '—'}</span>
+          </div>
+          <p className="mt-0.5 text-xs text-white/60" data-testid="step-type">
+            {currentBlock ? timerSummary(currentBlock) : ''}{pos.segment?.kind === 'prep' ? ' · largada' : pos.segment?.label && pos.segment.label !== currentBlock?.name ? ` · ${pos.segment.label}` : ''}{pos.segment?.round ? ` · ${pos.segment.round}/${pos.segment.totalRounds}` : ''}
+          </p>
+          <p className="z3-digits mt-1 text-[clamp(4.8rem,26vw,9rem)] font-bold leading-[0.9]" style={{ color: pos.phase === 'paused' ? 'rgba(255,255,255,.55)' : '#fff' }} data-testid="command-clock" aria-live="off">{formatClock(displaySeconds(pos) * 1000)}</p>
+          {pos.phase === 'transition' ? <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--z3-cyan)]">Tempo da etapa encerrado · quadro mantido na TV</p> : null}
+          <div className="mt-3 grid grid-cols-2 gap-2 text-left">
+            <div className="rounded-lg bg-white/5 px-3 py-2" data-testid="general-clock">
+              <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.1em] text-white/55"><Clock3 size={12} /> Relógio geral</p>
+              <p className="z3-digits text-2xl font-bold">{formatClock(generalMs)} <span className="text-sm text-white/45">/ 60:00</span></p>
+            </div>
+            <div className="rounded-lg bg-white/5 px-3 py-2">
+              <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-white/55">Etapa {blockIndex + 1} de {session.content.blocks.length}</p>
+              <p className="z3-digits text-2xl font-bold">{formatClock(pos.sportElapsedMs)} <span className="text-sm text-white/45">esportivo</span></p>
+            </div>
+          </div>
+          <div className="mt-3 space-y-2 text-left">
+            <ProgressTrack value={pos.segmentProgress ?? 0} label="Etapa" dark />
+            <ProgressTrack value={Math.min(1, generalMs / GENERAL_REF_MS)} label="Referência de 60 min" dark tone="purple" />
+            {isClass ? <ProgressTrack value={classProgress(session.content, session.timeline, pos)} label="Progresso do treino" dark /> : null}
+          </div>
+          <p className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-white/5 px-3 py-2 text-left text-xs text-white/70">
+            <span>Próxima etapa</span>
+            {nextBlock ? <span className="flex min-w-0 items-center gap-2"><CategoryTag block={nextBlock} dark /><b className="truncate text-white">{nextBlock.name || categoryLabel(nextBlock)}</b></span> : <b className="text-white">Fim do treino</b>}
+          </p>
+        </div>
+      </div>
+
+      {warning.show ? (
+        <div className="rounded-2xl border-2 border-[var(--z3-select)] bg-[var(--z3-select-soft)] p-3" role="alert" data-testid="transition-warning">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--z3-select-ink)]">Mudança de etapa</p>
+          <p className="mt-1 flex items-baseline justify-between gap-2">
+            <span className="truncate text-base font-bold">{nextBlock ? (nextBlock.name || categoryLabel(nextBlock)) : 'Próxima etapa'}</span>
+            {pos.phase === 'transition' ? <span className="shrink-0 rounded-md bg-[var(--z3-select)] px-2 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-white">Aguardando você</span> : <span className="z3-digits text-3xl font-bold tabular-nums">{formatClock(Math.ceil((warning.remainingMs ?? 0) / 1000) * 1000)}</span>}
+          </p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            <button className="z3-btn z3-btn-primary !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock', action: 'next', expectSegment: pos.segmentIndex }, { label: 'Confirmar transição' })} data-testid="button-confirm-transition">Confirmar</button>
+            <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock.adjust', deltaMs: 60_000 }, { label: 'Adiar +1 min' })} data-testid="button-postpone">Adiar +1 min</button>
+            <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" disabled={pos.phase === 'transition'} onClick={() => void send({ type: 'clock', action: 'hold' }, { label: 'Segurar etapa' })} data-testid="button-hold">Segurar</button>
+          </div>
+          <p className="mt-2 text-[11px] text-[var(--z3-text-3)]">{pos.segment?.transition === 'auto' && pos.phase !== 'transition' ? 'Transição automática: sem intervenção, a próxima etapa começa ao fim da contagem.' : 'A próxima etapa só começa quando você confirmar.'}</p>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-2" data-testid="step-controls">
+        {actions.includes('start') ? <button className={`${BIG} z3-btn-primary col-span-2`} onClick={() => void send({ type: 'clock', action: 'start' }, { label: 'Iniciar' })} data-testid="button-start"><Play size={22} /> Iniciar</button> : null}
+        {actions.includes('pause') ? <button className={`${BIG} z3-btn-dark col-span-2`} onClick={() => void send({ type: 'clock', action: 'pause' }, { label: 'Pausar' })} data-testid="button-pause"><Pause size={22} /> Pausar</button> : null}
+        {actions.includes('resume') ? <button className={`${BIG} z3-btn-primary col-span-2`} onClick={() => void send({ type: 'clock', action: 'resume' }, { label: 'Continuar' })} data-testid="button-resume"><Play size={22} /> Continuar</button> : null}
+        {actions.includes('stepPrev') ? (
+          <button className={`${BIG} z3-btn-ghost`} disabled={blockIndex === 0} onClick={() => void send({ type: 'clock', action: 'stepPrev', expectSegment: pos.segmentIndex }, { label: 'Voltar etapa' })} data-testid="button-prev"><ChevronLeft size={20} /> Voltar etapa</button>
+        ) : null}
+        {actions.includes('stepNext') ? (
+          <button className={`${BIG} ${pos.phase === 'transition' ? 'z3-btn-primary' : 'z3-btn-ghost'}`} onClick={() => void send({ type: 'clock', action: 'stepNext', expectSegment: pos.segmentIndex }, { label: 'Avançar etapa' })} data-testid="button-next">Avançar etapa <ChevronRight size={20} /></button>
+        ) : null}
+        {actions.includes('adjust') && pos.durationMs !== null ? (
+          <button className="z3-btn z3-btn-ghost col-span-2 !min-h-[48px]" aria-pressed={showAdjust} onClick={() => setShowAdjust(!showAdjust)} data-testid="button-edit-time"><Timer size={16} /> Editar tempo</button>
+        ) : null}
+      </div>
+      {actions.includes('stepNext') ? <p className="text-[11px] text-[var(--z3-text-3)]">Ao sair de uma etapa, o ponto dela fica guardado: voltar retoma pausado de onde parou, sem nova largada.</p> : null}
+
+      {showAdjust && actions.includes('adjust') && pos.durationMs !== null ? (
+        <div className="space-y-1" aria-label="Ajuste de tempo">
+          <div className="grid grid-cols-4 gap-2">
+            {[[-60_000, '−1:00'], [-10_000, '−0:10'], [10_000, '+0:10'], [60_000, '+1:00']].map(([delta, label]) => (
+              <button key={label} className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock.adjust', deltaMs: delta as number }, { label: `Ajuste ${label}` })} data-testid={`button-adjust-${delta}`}>
+                {(delta as number) < 0 ? <Minus size={14} /> : <Plus size={14} />}{String(label).replace(/[−+]/, '')}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-[var(--z3-text-3)]">Ajuste ao vivo: vale só para esta sessão; o treino salvo não muda.</p>
+        </div>
+      ) : null}
+
+      {currentBlock && ['amrap', 'rounds_for_time', 'for_time'].includes(currentBlock.timer.format) ? (
+        <div className="z3-surface flex items-center justify-between gap-3 p-3">
+          <span className="text-sm font-semibold">Rounds marcados (manual)</span>
+          <span className="flex items-center gap-2">
+            <button className="z3-btn z3-btn-ghost !min-h-11 !px-3" onClick={() => void send({ type: 'session.rounds', blockId: currentBlock.id, delta: -1 }, { label: 'Round −1' })} aria-label="Diminuir round"><Minus size={16} /></button>
+            <span className="z3-digits w-10 text-center text-3xl font-extrabold">{session.roundCounts[currentBlock.id] ?? 0}</span>
+            <button className="z3-btn z3-btn-dark !min-h-11 !px-3" onClick={() => void send({ type: 'session.rounds', blockId: currentBlock.id, delta: 1 }, { label: 'Round +1' })} aria-label="Aumentar round"><Plus size={16} /></button>
+          </span>
+        </div>
+      ) : null}
+
+      {fullBlock ? (
+        <div className="space-y-2" data-testid="coach-step-context">
+          {fullBlock.descriptionMode === 'full' && fullBlock.description ? (
+            <div className="z3-surface p-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-[var(--z3-text-3)]">Descrição completa da etapa</p>
+              <p className="mt-1 whitespace-pre-line text-sm">{fullBlock.description}</p>
+            </div>
+          ) : null}
+          <StaffInfoView info={fullBlock.staffInfo} title={`Ao profissional · ${fullBlock.name || 'etapa atual'}`} />
+          <StaffInfoView info={fullContent?.staffInfo} compact title="Ao profissional · geral do treino" />
+          {fullBlock.coachNotes ? <p className="rounded-xl border border-dashed border-[var(--z3-purple)] bg-[var(--z3-purple-soft)] p-2 text-xs"><b>Nota privada:</b> {fullBlock.coachNotes}</p> : null}
+        </div>
+      ) : null}
+
+      <div className="z3-surface space-y-3 p-4">
+        {isClass && cls && fullContent ? (
+          <button className="z3-btn z3-btn-ghost w-full" onClick={() => setEditing(true)} data-testid="button-edit-steps"><PenSquare size={15} /> Editar etapas (outros horários)</button>
+        ) : null}
+        <label className="block text-sm font-semibold">Mensagem na TV
+          <span className="mt-1 flex gap-2">
+            <input className="z3-input" maxLength={280} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex.: Scaled: troque C2B por ring row" data-testid="input-tv-message" />
+            <button className="z3-btn z3-btn-dark" onClick={() => void send({ type: 'session.message', text: message || null }, { label: 'Mensagem' })}>Enviar</button>
+          </span>
+        </label>
+        {currentBlock ? (
+          editDesc === null ? (
+            <button className="z3-btn z3-btn-ghost w-full" onClick={() => setEditDesc(currentBlock.description)} data-testid="button-edit-description">Alterar descrição da etapa atual (só nesta sessão)</button>
+          ) : (
+            <div className="space-y-2">
+              <textarea className="z3-input min-h-[90px]" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
+              <p className="text-xs text-[var(--z3-text-3)]">Muda somente esta execução (a TV atualiza na hora, sem reiniciar o cronômetro). O treino salvo não é alterado.</p>
+              <div className="flex gap-2">
+                <button className="z3-btn z3-btn-primary" onClick={() => { void send({ type: 'session.updateBlock', blockId: currentBlock.id, patch: { description: editDesc } }, { label: 'Descrição' }); setEditDesc(null); }}>Aplicar</button>
+                <button className="z3-btn z3-btn-ghost" onClick={() => setEditDesc(null)}>Cancelar</button>
+              </div>
+            </div>
+          )
+        ) : null}
+        <label className="block text-sm font-semibold">Painel da TV
+          <select className="z3-input mt-1" value={room?.display.rotation === 'manual' ? room.display.layout : 'auto'} onChange={(e) => void send(e.target.value === 'auto' ? { type: 'display.set', patch: { rotation: 'stage' } } : { type: 'display.set', patch: { rotation: 'manual', layout: e.target.value as (typeof TV_LAYOUTS)[number] } }, { label: 'Painel da TV' })} data-testid="select-tv-layout">
+            <option value="auto">Automático por etapa</option>
+            {TV_LAYOUTS.map((l) => <option key={l} value={l}>{TV_LAYOUT_LABELS[l]}</option>)}
+          </select>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button className="z3-btn z3-btn-ghost" onClick={() => void send({ type: 'oneShot', kind: 'attention' }, { label: 'Alerta na TV' })}><BellRing size={15} /> Alerta</button>
+          <button className="z3-btn z3-btn-ghost" onClick={() => setShowTv((v) => !v)} data-testid="toggle-tv-preview"><Tv size={15} /> {showTv ? 'Ocultar' : 'Prévia da TV'}</button>
+        </div>
+      </div>
+
+      {showTv ? (
+        <div className="overflow-hidden rounded-[16px]">
+          <TvStage roomName={room?.roomName ?? ''} room={room} pos={pos} nowMs={now} preview />
+        </div>
+      ) : null}
+
+      <div className="z3-surface flex flex-wrap gap-2 p-3">
+        {actions.includes('finish') ? <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Encerrar aula" onConfirm={() => void send({ type: 'clock', action: 'finish' }, { label: 'Encerrar aula' })} testId="button-finish"><Flag size={15} /> Encerrar aula</ConfirmButton> : null}
+        <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Reiniciar do zero" onConfirm={() => void send({ type: 'clock', action: 'reset' }, { label: 'Reiniciar' })} testId="button-reset"><RotateCcw size={15} /> Reiniciar</ConfirmButton>
+        {actions.includes('cancel') ? <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Cancelar sessão" onConfirm={() => void send({ type: 'clock', action: 'cancel' }, { label: 'Cancelar' })}><Square size={15} /> Cancelar</ConfirmButton> : null}
+        {finishedOrIdle ? <button className="z3-btn z3-btn-ghost" onClick={() => void send({ type: 'session.close' }, { label: 'Tela Livre' })} data-testid="button-close-session"><Monitor size={15} /> Tela Livre</button> : null}
+        {!isMine ? <button className="z3-btn z3-btn-dark" onClick={() => void send({ type: 'session.takeover' }, { label: 'Assumir controle' })}>Assumir controle</button> : null}
+      </div>
+
+      <details className="z3-surface p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">Etapas desta sessão</summary>
+        <ol className="mt-2 space-y-1">
+          {session.content.blocks.map((b, i) => (
+            <li key={b.id} className={`flex items-center justify-between rounded-lg px-2 py-1 ${currentBlock?.id === b.id ? 'bg-[var(--z3-cyan-soft)] font-bold' : ''}`}>
+              <span>{i + 1}. {categoryLabel(b)} · {b.name || timerSummary(b)}{session.clock.stepMemory?.[i] && i !== blockIndex ? ' · ponto guardado' : ''}</span>
+              <button className="text-xs underline" onClick={() => void send({ type: 'display.set', patch: { focusBlockId: room?.display.focusBlockId === b.id ? null : b.id } }, { label: 'Destacar na TV' })}>{room?.display.focusBlockId === b.id ? 'remover destaque' : 'mostrar na TV'}</button>
+            </li>
+          ))}
+        </ol>
+      </details>
+
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar etapas</DialogTitle>
+            <DialogDescription>A aula no ar não é alterada nem reiniciada (ajuste-a pelos controles ao vivo). Salve para outros horários desta data.</DialogDescription>
+          </DialogHeader>
+          {cls && fullContent ? <EditStepsPanel cls={cls} content={fullContent} onDone={() => { setEditing(false); void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }); }} /> : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- controle remoto da TV desta sala
+
+function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }: {
+  live: UseRoomResult; now: number; today: string; roomClasses: ClassItem[]; selected: ClassItem | null; onSelect: (c: ClassItem) => void; loading: boolean;
+}) {
+  const { backend } = useTimer();
+  const me = useTimerMe();
+  const qc = useQueryClient();
+  const canAssign = useCan('class.assign');
+  const canControl = useCan('session.control');
+  const { room, send } = live;
+  const session = room?.session ?? null;
+  const onAir = session && isLiveStatus(session.clock.status);
+  const programs = useQuery({ queryKey: timerKeys.programs(backend.kind, today, today), queryFn: () => backend.listPrograms(today, today) });
+  const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
+  const [editing, setEditing] = useState<{ cls: ClassItem; content: import('@workspace/timer-engine').ProgramContent } | null>(null);
+  const ensure = async (c: ClassItem) => (c.id ? c : backend.ensureClass(c.slotId!, c.date));
+  // Abre o editor já preenchido com as etapas efetivas do horário (materializa a aula se ainda for só da grade).
+  const openEditor = useMutation({
+    mutationFn: async (c: ClassItem) => {
+      const real = await ensure(c);
+      const d = await backend.getClass(real.id!);
+      if (!d.content) throw new Error('Este horário ainda não tem treino publicado para editar.');
+      return { cls: { ...c, ...real }, content: d.content };
+    },
+    onSuccess: (v) => setEditing(v),
+  });
+  const load = useMutation({
+    mutationFn: async ({ c, force }: { c: ClassItem; force: boolean }) => {
+      const real = await ensure(c);
+      void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
+      const result = await send({ type: 'session.loadClass', classInstanceId: real.id!, force }, { label: `Carregar ${c.startTime}` });
+      if (!result.ok) throw new Error(result.message ?? 'Não foi possível carregar.');
+      return result;
+    },
+  });
+  const activate = useMutation({
+    mutationFn: async ({ c, programId }: { c: ClassItem; programId: string | null }) => {
+      const real = await ensure(c);
+      return backend.activateProgram(real.id!, programId, 'class', false);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }),
+  });
+  const coach = (id: string | null) => members.data?.find((m) => m.id === id)?.displayName ?? 'Sem coach';
+  const dayPrograms = [...(programs.data ?? [])].filter((p) => p.status === 'published' || canAssign).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'main' ? -1 : 1));
+  const currentTime = zonedParts(now).time;
+  const afterSession = session?.classInstanceId ? roomClasses.find((c) => c.id === session.classInstanceId)?.startTime ?? currentTime : currentTime;
+  const nextClass = roomClasses.find((c) => c.startTime > afterSession && c.status === 'scheduled') ?? null;
+  const own = (c: ClassItem) => !!me.data?.memberId && c.coachId === me.data.memberId;
+  const canActivateOn = (c: ClassItem) => canAssign || (own(c) && canControl);
+  const selectedIsOnAir = !!selected?.id && session?.classInstanceId === selected.id;
+
+  return (
+    <div className="z3-surface space-y-3 p-4" data-testid="tv-remote">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="z3-eyebrow">controle da TV · {room?.roomName ?? 'sala'}</p>
+        <span className="z3-chip" data-testid="on-air">{session ? (onAir ? `No ar: ${session.title}` : session.clock.status === 'finished' ? `Último quadro: ${session.title}` : `Carregada: ${session.title}`) : 'Tela Livre'}</span>
+      </div>
+      {session && !onAir ? (
+        <div className="flex flex-wrap gap-2">
+          {nextClass ? <button className="z3-btn z3-btn-primary" disabled={load.isPending} onClick={() => load.mutate({ c: nextClass, force: false })} data-testid="button-load-next">Carregar próximo horário ({nextClass.startTime})</button> : null}
+          <button className="z3-btn z3-btn-ghost" onClick={() => void send({ type: 'session.close' }, { label: 'Tela Livre' })} data-testid="button-free-screen"><Monitor size={15} /> Voltar à Tela Livre</button>
+        </div>
+      ) : null}
+      {loading ? <div className="skeleton h-16 rounded-xl" /> : null}
+      {!loading && roomClasses.length === 0 ? <p className="text-sm text-[var(--z3-text-3)]">Nenhum horário hoje nesta sala.</p> : null}
+      <ul className="space-y-1.5" data-testid="day-times">
+        {roomClasses.map((c) => {
+          const isSel = selected && keyOf(selected) === keyOf(c);
+          const onAirHere = !!c.id && session?.classInstanceId === c.id;
+          return (
+            <li key={keyOf(c)}>
+              <button className={`flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left ${isSel ? 'z3-row-selected border-[var(--z3-select)]' : 'border-[var(--z3-border)]'}`} aria-pressed={!!isSel} onClick={() => onSelect(c)} data-testid={`time-${c.startTime}`}>
+                <span className="z3-digits text-2xl font-extrabold">{c.startTime}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold">{c.title} · {coach(c.coachId)}</span>
+                  <span className="block truncate text-xs text-[var(--z3-text-3)]">
+                    {c.programId ? `treino: ${programs.data?.find((p) => p.id === c.programId)?.title ?? 'ativado'}` : 'treino padrão do dia'}
+                    {c.hasOverride ? ` · etapas adaptadas${c.overrideByName ? ` por ${c.overrideByName}` : ''}` : ''}
+                  </span>
+                </span>
+                {onAirHere ? <span className="z3-chip !bg-[var(--z3-cyan)] !text-[var(--z3-graphite)]">no ar</span> : <StatusChip status={c.status} />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {selected ? (
+        <div className="space-y-2 rounded-2xl bg-[var(--z3-surface-2)] p-3" data-testid="selected-class">
+          <p className="text-sm font-bold">{selected.startTime} · {selected.title}</p>
+          {selected.hasOverride && selected.overrideByName ? <p className="text-xs" data-testid="altered-by">Alterado pelo profissional {selected.overrideByName}</p> : null}
+          <ul className="space-y-1">
+            {dayPrograms.map((p) => {
+              const active = selected.programId ? selected.programId === p.id : p.kind === 'main';
+              return (
+                <li key={p.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-sm ${active ? 'border-[var(--z3-select)] bg-[var(--z3-select-soft)]' : 'border-[var(--z3-border)]'}`}>
+                  <span className="flex items-center gap-2"><ProgramKindBadge kind={p.kind} /> <b>{p.title}</b></span>
+                  {active ? <span className="text-xs font-bold text-[var(--z3-select-ink)]">nesta aula</span> : canActivateOn(selected) && selected.status === 'scheduled' ? (
+                    <button className="z3-btn z3-btn-ghost !min-h-8" disabled={activate.isPending} onClick={() => activate.mutate({ c: selected, programId: p.kind === 'main' ? null : p.id })} data-testid={`activate-${p.id}`}>{p.kind === 'main' ? 'Voltar ao padrão' : 'Ativar só nesta aula'}</button>
+                  ) : null}
+                </li>
+              );
+            })}
+            {dayPrograms.length === 0 ? <li className="text-xs text-[var(--z3-text-3)]">Nenhum treino publicado hoje.</li> : null}
+          </ul>
+          <p className="text-[11px] text-[var(--z3-text-3)]">Ativar um opcional muda só este horário; o treino padrão e os outros horários continuam iguais.</p>
+          <div className="flex flex-wrap gap-2">
+            {selectedIsOnAir ? null : onAir ? (
+              <ConfirmButton className="z3-btn z3-btn-dark" confirmLabel={`Substituir “${session?.title}” e carregar ${selected.startTime}`} onConfirm={() => load.mutate({ c: selected, force: true })} testId="button-load-selected">Carregar {selected.startTime}</ConfirmButton>
+            ) : (
+              <button className="z3-btn z3-btn-primary" disabled={load.isPending || selected.status === 'cancelled'} onClick={() => load.mutate({ c: selected, force: false })} data-testid="button-load-selected"><Play size={15} /> Carregar {selected.startTime} na TV</button>
+            )}
+            {!selectedIsOnAir && selected.status === 'scheduled' ? <button className="z3-btn z3-btn-ghost" disabled={openEditor.isPending} onClick={() => openEditor.mutate(selected)} data-testid="button-edit-steps-selected"><PenSquare size={15} /> Editar etapas</button> : null}
+          </div>
+          <p className="text-[11px] text-[var(--z3-text-3)]">Carregar deixa a aula pronta na TV; o cronômetro só começa em “Iniciar”.</p>
+          <ErrorNote error={load.error ?? activate.error ?? openEditor.error} />
+        </div>
+      ) : null}
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar etapas · {editing?.cls.startTime}</DialogTitle>
+            <DialogDescription>Abre com as etapas atuais deste horário. Nada vai para a TV ao salvar.</DialogDescription>
+          </DialogHeader>
+          {editing ? <EditStepsPanel cls={editing.cls} content={editing.content} onDone={() => { setEditing(null); void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }); }} /> : null}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- avisos na TV
+
+function NoticeCard({ send }: { send: UseRoomResult['send'] }) {
+  const { backend } = useTimer();
+  const settings = useQuery({ queryKey: ['timer', backend.kind, 'settings'], queryFn: () => backend.getSettings() });
+  const notices = normalizeNotices(settings.data?.announcements).filter((n) => n.active);
+  const [noticeId, setNoticeId] = useState('');
+  const [quick, setQuick] = useState({ title: '', message: '' });
+  return (
+    <div className="z3-surface space-y-2 p-4" data-testid="notice-card">
+      <p className="flex items-center gap-2 font-bold"><Megaphone size={16} /> Aviso na TV desta sala</p>
+      <p className="text-xs text-[var(--z3-text-3)]">Aparece por alguns segundos sem reiniciar nem trocar o cronômetro. Avisos institucionais continuam com as regras deles.</p>
+      {notices.length ? (
+        <div className="flex gap-2">
+          <select className="z3-input" value={noticeId} onChange={(e) => setNoticeId(e.target.value)} aria-label="Aviso cadastrado" data-testid="select-notice">
+            <option value="">Aviso cadastrado…</option>
+            {notices.map((n) => <option key={n.id} value={n.id}>{n.title || n.message.slice(0, 40)}</option>)}
+          </select>
+          <button className="z3-btn z3-btn-dark" disabled={!noticeId} onClick={() => void send({ type: 'oneShot', kind: 'notice', noticeId }, { label: 'Exibir aviso na TV' })} data-testid="button-show-notice">Exibir na TV</button>
+        </div>
+      ) : null}
+      <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+        <input className="z3-input" maxLength={80} placeholder="Título (opcional)" value={quick.title} onChange={(e) => setQuick({ ...quick, title: e.target.value })} aria-label="Título do aviso rápido" />
+        <input className="z3-input" maxLength={280} placeholder="Aviso rápido" value={quick.message} onChange={(e) => setQuick({ ...quick, message: e.target.value })} aria-label="Texto do aviso rápido" data-testid="input-quick-notice" />
+        <button className="z3-btn z3-btn-primary" disabled={!quick.title.trim() && !quick.message.trim()} onClick={async () => { const r = await send({ type: 'oneShot', kind: 'notice', title: quick.title.trim() || undefined, message: quick.message.trim() || undefined }, { label: 'Exibir aviso rápido' }); if (r.ok) setQuick({ title: '', message: '' }); }} data-testid="button-show-quick-notice">Exibir na TV</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- observações de aula + auditoria
+
+function NotesPanel({ roomClasses, selected, onSelect }: { roomClasses: ClassItem[]; selected: ClassItem | null; onSelect: (c: ClassItem) => void }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const canAssign = useCan('class.assign');
+  const canControl = useCan('session.control');
+  const [text, setText] = useState('');
+  const ensure = useMutation({ mutationFn: (c: ClassItem) => (c.id ? Promise.resolve(c) : backend.ensureClass(c.slotId!, c.date)), onSuccess: (c) => { onSelect(c); void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }); } });
+  const classId = selected?.id ?? null;
+  const notes = useQuery({ queryKey: ['timer', backend.kind, 'notes', classId], queryFn: () => backend.listClassNotes(classId!), enabled: !!classId });
+  const audit = useQuery({ queryKey: ['timer', backend.kind, 'audit', classId], queryFn: () => backend.listAudit({ classId: classId! }), enabled: !!classId && (canControl || canAssign) });
+  const add = useMutation({
+    mutationFn: async () => {
+      const real = selected!.id ? selected! : await backend.ensureClass(selected!.slotId!, selected!.date);
+      return backend.addClassNote(real.id!, text.trim());
+    },
+    onSuccess: () => {
+      setText('');
+      void qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'notes'] });
+      void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
+    },
+  });
+  const fmt = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="space-y-3" data-testid="notes-panel">
+      <div className="z3-surface p-3">
+        <label className="block text-sm font-semibold">Aula
+          <select className="z3-input mt-1" value={selected ? keyOf(selected) : ''} onChange={(e) => { const c = roomClasses.find((x) => keyOf(x) === e.target.value); if (c) onSelect(c); }} data-testid="select-notes-class">
+            {roomClasses.map((c) => <option key={keyOf(c)} value={keyOf(c)}>{c.startTime} · {c.title}</option>)}
+          </select>
+        </label>
+      </div>
+      {selected ? (
+        <div className="z3-surface space-y-3 p-4">
+          <p className="flex items-center gap-2 font-bold"><NotebookPen size={16} /> Observações · {selected.startTime}</p>
+          <p className="text-xs text-[var(--z3-text-3)]">Registro da equipe, com autor e horário. Nunca aparece na TV. Outros professores podem complementar.</p>
+          {!classId ? <button className="z3-btn z3-btn-ghost" onClick={() => ensure.mutate(selected)}>Abrir observações deste horário</button> : null}
+          <ul className="space-y-2">
+            {(notes.data ?? []).map((n) => (
+              <li key={n.id} className="rounded-xl border border-[var(--z3-border)] p-2.5" data-testid="class-note">
+                <p className="text-xs font-bold text-[var(--z3-text-3)]">{n.authorName ?? 'Profissional'} · {fmt(n.createdAt)}</p>
+                <p className="mt-0.5 whitespace-pre-wrap text-sm">{n.text}</p>
+              </li>
+            ))}
+            {classId && notes.data?.length === 0 ? <li className="text-sm text-[var(--z3-text-3)]">Nenhuma observação ainda.</li> : null}
+          </ul>
+          <textarea className="z3-input min-h-[80px]" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ex.: aluno novo com restrição no ombro; adaptar para ring row." data-testid="input-class-note" />
+          <button className="z3-btn z3-btn-primary" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()} data-testid="button-add-note"><Plus size={15} /> Registrar observação</button>
+          <ErrorNote error={notes.error ?? add.error ?? ensure.error} />
+        </div>
+      ) : null}
+      {classId && (canControl || canAssign) ? (
+        <div className="z3-surface p-4" data-testid="audit-panel">
+          <p className="flex items-center gap-2 font-bold"><ListChecks size={16} /> Registro de auditoria</p>
+          <p className="text-xs text-[var(--z3-text-3)]">Gerado automaticamente pelo sistema (separado das observações).</p>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {(audit.data ?? []).map((a) => (
+              <li key={a.id} className="rounded-lg bg-[var(--z3-surface-2)] px-2.5 py-1.5" data-testid="audit-entry">
+                <span className="text-xs font-bold text-[var(--z3-text-3)]">{fmt(a.createdAt)} · {a.actorName ?? a.actorId}</span>
+                <span className="block">{a.summary}</span>
+              </li>
+            ))}
+            {audit.data?.length === 0 ? <li className="text-xs text-[var(--z3-text-3)]">Sem registros para esta aula.</li> : null}
+          </ul>
+          <ErrorNote error={audit.error} />
+        </div>
+      ) : null}
     </div>
   );
 }

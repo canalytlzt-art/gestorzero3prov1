@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type ClockPosition, type Notice, type RoomState, dueNotice, effectivePresentation, noticeAllowance } from '@workspace/timer-engine';
+import { type ClockPosition, type Notice, type RoomState, dueNotice, effectivePresentation, noticeAllowance, normalizeNotices } from '@workspace/timer-engine';
 import { BrandLogo } from '@/components/brand-logo';
 
 /**
@@ -27,20 +27,23 @@ export function useNoticeDisplay(notices: Notice[], roomId: string | null, pos: 
       setActive(null);
       return;
     }
-    if (active) {
-      // Se o cronômetro entrou em momento crítico, recolhe imediatamente.
-      if (allowance === 'blocked') setActive(null);
-      return;
-    }
-    // Teste manual pela gestão (oneShot "notice").
-    if (oneShot?.kind === 'notice' && oneShot.noticeId && nowMs - oneShot.at < 15_000 && !shown.current.has(`test:${oneShot.id}`)) {
-      const n = notices.find((x) => x.id === oneShot.noticeId);
+    // "Exibir na TV" pelo coach (aviso cadastrado ou aviso rápido digitado) — só nesta sala, sem mexer no cronômetro.
+    // Tem prioridade sobre um aviso automático que já esteja na tela.
+    if (oneShot?.kind === 'notice' && (oneShot.noticeId || oneShot.title || oneShot.message) && nowMs - oneShot.at < 15_000 && !shown.current.has(`test:${oneShot.id}`)) {
+      const n = oneShot.noticeId
+        ? notices.find((x) => x.id === oneShot.noticeId)
+        : normalizeNotices([{ id: `quick-${oneShot.id}`, title: oneShot.title ?? '', message: oneShot.message ?? '', mode: 'frequency', perHour: 1, durationSec: 12, presentation: 'band', animation: 'fade', priority: 3 }])[0];
       const presentation = n ? effectivePresentation(n, allowance === 'blocked' ? 'compact' : allowance) : null;
       if (n && presentation) {
         shown.current.add(`test:${oneShot.id}`);
         setActive({ notice: n, presentation, key: `test:${oneShot.id}`, until: nowMs + n.durationSec * 1000 });
         return;
       }
+    }
+    if (active) {
+      // Se o cronômetro entrou em momento crítico, recolhe imediatamente.
+      if (allowance === 'blocked') setActive(null);
+      return;
     }
     if (allowance === 'blocked') return; // adiado para um momento apropriado
     const due = dueNotice(notices, nowMs, roomId, shown.current);

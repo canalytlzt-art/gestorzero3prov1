@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CalendarRange, Plus, Save, Trash2, Users } from 'lucide-react';
 import { WEEKDAY_LABELS, WEEKDAY_SHORT, addDays, type GradePlan, zonedParts } from '@workspace/timer-engine';
@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
 import { SegmentedControl, StatTile } from '../components/ds';
-import type { Absence, ClassItem, GradeConfig, Member, RecurrenceScope } from '../backend/types';
+import type { Absence, ClassItem, GradeConfig, Member, RecurrenceScope, Slot } from '../backend/types';
 
 const PRESET_TIMES = ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '12:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
@@ -77,6 +77,14 @@ function MemberSlots({ member, canManage }: { member: Member; canManage: boolean
   const slots = useQuery({ queryKey: timerKeys.slots(backend.kind), queryFn: () => backend.listSlots() });
   const today = zonedParts(Date.now()).date;
   const end = useMutation({ mutationFn: (slotId: string) => backend.endRecurring(slotId, today, 'all'), onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }) });
+  const [editing, setEditing] = useState<ClassItem | null>(null);
+  const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
+  /** Próxima ocorrência do horário (para editar a grade a partir dela). */
+  const nextOccurrence = (s: Slot): ClassItem => {
+    let date = s.startDate && s.startDate > today ? s.startDate : today;
+    for (let i = 0; i < 7 && new Date(`${date}T12:00:00Z`).getUTCDay() !== s.weekday; i += 1) date = addDays(date, 1);
+    return { id: null, date, slotId: s.id, roomId: s.roomId, startTime: s.startTime, durationMin: s.durationMin, title: s.title, coachId: s.defaultCoachId, programId: null, hasOverride: false, status: 'scheduled', revision: 0, capacity: s.capacity ?? null };
+  };
   const own = (slots.data ?? []).filter((s) => s.defaultCoachId === member.id && s.active && (!s.endDate || s.endDate >= today)).sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   return (
     <Card>
@@ -93,13 +101,20 @@ function MemberSlots({ member, canManage }: { member: Member; canManage: boolean
                 <td>{s.title} · {s.durationMin} min</td>
                 <td className="text-xs">{s.startDate ? fmtDate(s.startDate) : 'sempre'} → {s.endDate ? fmtDate(s.endDate) : 'sem fim'}</td>
                 <td>{s.capacity ?? 'Não informado'}</td>
-                <td className="text-right">{canManage ? <ConfirmButton className="z3-btn z3-btn-ghost !min-h-8" confirmLabel="Encerrar a partir de hoje" onConfirm={() => end.mutate(s.id)}>Encerrar</ConfirmButton> : null}</td>
+                <td className="text-right">{canManage ? (
+                  <span className="inline-flex gap-1">
+                    <button className="z3-btn z3-btn-ghost !min-h-8" onClick={() => setEditing(nextOccurrence(s))} data-testid="button-edit-slot">Editar</button>
+                    <ConfirmButton className="z3-btn z3-btn-ghost !min-h-8" confirmLabel="Excluir da grade a partir de hoje" onConfirm={() => end.mutate(s.id)} testId="button-delete-slot"><Trash2 size={14} /> Excluir</ConfirmButton>
+                  </span>
+                ) : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="mt-2 text-xs text-[var(--z3-text-3)]">Excluir remove o horário da grade semanal a partir de hoje. Aulas já realizadas, treinos e histórico são preservados.</p>
       <ErrorNote error={end.error} />
+      <ClassActionsDialog cls={editing} onClose={() => setEditing(null)} members={members.data ?? []} initialScope="following" />
     </Card>
   );
 }
@@ -173,16 +188,18 @@ function MemberAbsences({ member, canManage, members, absences }: { member: Memb
 // ---------------------------------------------------------------- Ações por aula
 
 /** Editar/cancelar/excluir uma aula com alcance: só esta, esta e as próximas, toda a recorrência futura. */
-export function ClassActionsDialog({ cls, onClose, members }: { cls: ClassItem | null; onClose: () => void; members: Member[] }) {
+export function ClassActionsDialog({ cls, onClose, members, initialScope = 'this' }: { cls: ClassItem | null; onClose: () => void; members: Member[]; initialScope?: RecurrenceScope }) {
   const { backend } = useTimer();
   const qc = useQueryClient();
-  const [scope, setScope] = useState<RecurrenceScope>('this');
+  const [scope, setScope] = useState<RecurrenceScope>(initialScope);
+  useEffect(() => setScope(initialScope), [cls, initialScope]);
+  const scopeText = { this: `somente em ${cls ? fmtDate(cls.date) : ''}`, following: `de ${cls ? fmtDate(cls.date) : ''} em diante (grade semanal)`, all: 'em toda a recorrência futura (grade semanal)' }[scope];
   const [change, setChange] = useState<{ startTime?: string; durationMin?: number; coachId?: string | null }>({});
   const inv = () => {
     void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
     onClose();
     setChange({});
-    setScope('this');
+    setScope(initialScope);
   };
   const ensure = async (c: ClassItem) => (c.id ? c : backend.ensureClass(c.slotId!, c.date));
   const apply = useMutation({
@@ -209,11 +226,12 @@ export function ClassActionsDialog({ cls, onClose, members }: { cls: ClassItem |
       <DialogContent className="max-w-lg" data-testid="class-actions-dialog">
         <DialogHeader>
           <DialogTitle>{cls ? `${cls.startTime} · ${cls.title} — ${fmtDate(cls.date)}` : ''}</DialogTitle>
-          <DialogDescription>O treino do dia continua disponível para as demais aulas. Aulas realizadas e sessões anteriores são preservadas.</DialogDescription>
+          <DialogDescription>Cancelar ou excluir não apaga a série, o treino do dia nem o histórico. Aulas realizadas e sessões anteriores são preservadas.</DialogDescription>
         </DialogHeader>
         {locked ? <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Aula em andamento ou realizada: não pode ser alterada.</p> : (
           <div className="space-y-3">
-            {cls?.slotId ? <SegmentedControl value={scope} onChange={(v) => setScope(v as RecurrenceScope)} label="Alcance" options={[{ value: 'this', label: 'Somente esta aula' }, { value: 'following', label: 'Esta e as próximas' }, { value: 'all', label: 'Toda a recorrência futura' }]} /> : null}
+            {cls?.slotId ? <SegmentedControl value={scope} onChange={(v) => setScope(v as RecurrenceScope)} label="Alcance" options={[{ value: 'this', label: 'Só neste dia' }, { value: 'following', label: 'Grade: deste dia em diante' }, { value: 'all', label: 'Grade: toda a recorrência' }]} /> : <p className="text-xs text-[var(--z3-text-3)]">Horário avulso: alterações valem só para este dia.</p>}
+            <p className="rounded-xl bg-[var(--z3-surface-2)] px-3 py-2 text-xs" data-testid="scope-summary">Alcance: <b>{scopeText}</b>.</p>
             <div className="grid gap-2 sm:grid-cols-3">
               <Field label="Horário"><input type="time" className="z3-input" defaultValue={cls?.startTime} onChange={(e) => setChange({ ...change, startTime: e.target.value })} /></Field>
               <Field label="Duração (min)"><input type="number" min={5} max={240} className="z3-input" defaultValue={cls?.durationMin} onChange={(e) => setChange({ ...change, durationMin: Number(e.target.value) || undefined })} /></Field>
@@ -225,16 +243,21 @@ export function ClassActionsDialog({ cls, onClose, members }: { cls: ClassItem |
               </Field>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button className="z3-btn z3-btn-primary" disabled={!Object.keys(change).length || apply.isPending} onClick={() => apply.mutate()} data-testid="button-apply-class-change"><Save size={15} /> Aplicar alteração</button>
+              {scope === 'this' || !cls?.slotId ? (
+                <button className="z3-btn z3-btn-primary" disabled={!Object.keys(change).length || apply.isPending} onClick={() => apply.mutate()} data-testid="button-apply-class-change"><Save size={15} /> Aplicar só neste dia</button>
+              ) : (
+                <ConfirmButton className="z3-btn z3-btn-primary" disabled={!Object.keys(change).length || apply.isPending} confirmLabel={`Confirmar: ${scopeText}`} onConfirm={() => apply.mutate()} testId="button-apply-class-change"><Save size={15} /> Aplicar na grade</ConfirmButton>
+              )}
               {cls?.status === 'cancelled' ? (
                 <button className="z3-btn z3-btn-ghost" onClick={() => cancel.mutate('restore')}>Reativar aula</button>
               ) : (
                 <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Cancelar esta aula" onConfirm={() => cancel.mutate('cancel')} testId="button-cancel-class">Cancelar aula</ConfirmButton>
               )}
-              <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Excluir esta aula" onConfirm={() => cancel.mutate('remove')} testId="button-remove-class"><Trash2 size={14} /> Excluir aula</ConfirmButton>
-              {cls?.slotId && scope !== 'this' ? (
-                <ConfirmButton className="z3-btn z3-btn-danger" confirmLabel={scope === 'all' ? 'Remover toda a recorrência futura' : 'Remover esta e as próximas'} onConfirm={() => cancel.mutate('end')} testId="button-end-recurrence">Remover horários futuros</ConfirmButton>
-              ) : null}
+              {scope === 'this' || !cls?.slotId ? (
+                <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel={`Excluir só em ${cls ? fmtDate(cls.date) : ''}`} onConfirm={() => cancel.mutate('remove')} testId="button-remove-class"><Trash2 size={14} /> Excluir só neste dia</ConfirmButton>
+              ) : (
+                <ConfirmButton className="z3-btn z3-btn-danger" confirmLabel={`Excluir da grade ${scope === 'all' ? '(toda a recorrência futura)' : `de ${cls ? fmtDate(cls.date) : ''} em diante`}`} onConfirm={() => cancel.mutate('end')} testId="button-end-recurrence"><Trash2 size={14} /> Excluir da grade</ConfirmButton>
+              )}
             </div>
           </div>
         )}

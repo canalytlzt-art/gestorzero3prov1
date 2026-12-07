@@ -20,6 +20,11 @@
   --z3-select: var(--z3-purple);
   --z3-select-ink: var(--z3-purple-ink);
   --z3-select-soft: var(--z3-purple-soft);
+  /* Data com aulas e sem treino padrão publicado: vermelho claro, discreto (texto ≈ 7:1). */
+  --z3-lacking: #fdecec;
+  --z3-lacking-border: #f3b9b9;
+  --z3-lacking-chip: #f9d4d4;
+  --z3-lacking-ink: #9b1c1c;
   --z3-graphite: #15171d;
   --z3-graphite-2: #1f222b;
   --z3-graphite-3: #2b2f3a;
@@ -79,6 +84,10 @@
   --z3-purple-soft: rgba(132, 85, 234, 0.2);
   --z3-focus: #ab8cf4;
   --z3-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --z3-lacking: rgba(239, 68, 68, 0.14);
+  --z3-lacking-border: rgba(239, 68, 68, 0.45);
+  --z3-lacking-chip: rgba(239, 68, 68, 0.28);
+  --z3-lacking-ink: #fca5a5;
 }
 
 [data-z3-theme='contrast'] {
@@ -271,6 +280,11 @@ input[type='checkbox'].z3-toggle,
 .z3-surface input[type='range'] {
   accent-color: var(--z3-select);
 }
+.z3-day-lacking {
+  background: var(--z3-lacking);
+  border-color: var(--z3-lacking-border) !important;
+}
+
 .z3-row-selected {
   outline: 2px solid var(--z3-select);
   outline-offset: -2px;

@@ -86,6 +86,16 @@ function movementScale(block: Block): string {
   return 'text-[min(2.8vh,1.7vw)]';
 }
 
+/** Descrição COMPLETA: escala por linhas e caracteres; textos longos usam 2 colunas. Nunca invade a coluna do cronômetro. */
+function fullDescriptionScale(text: string): string {
+  const lines = text.split('\n').filter((l) => l.trim()).length;
+  const chars = text.length;
+  if (lines <= 6 && chars <= 240) return 'text-[min(4.2vh,2.6vw)]';
+  if (lines <= 10 && chars <= 420) return 'text-[min(3.3vh,2.05vw)]';
+  if (lines <= 16 && chars <= 700) return 'text-[min(2.7vh,1.65vw)]';
+  return 'text-[min(2.2vh,1.35vw)] columns-2 gap-[2vw]';
+}
+
 function hasDetail(block: Block | null): boolean {
   return !!block && (block.movements.length > 0 || block.description.trim().length > 0);
 }
@@ -99,7 +109,16 @@ function WodPanel({ block, active, variants = true }: { block: Block; active: bo
         <span className="text-[min(2.4vh,1.5vw)] font-bold uppercase tracking-[0.1em] text-[var(--z3-cyan)]">{timerSummary(block)}</span>
       </div>
       {block.name ? <h2 className="font-[family-name:var(--z3-font-display)] text-[min(6.4vh,3.9vw)] font-extrabold leading-[1.02] tracking-[-0.03em]">{block.name}</h2> : null}
-      {block.movements.length ? (
+      {block.descriptionMode === 'full' && block.description.trim() ? (
+        <div className="min-h-0 flex-1 overflow-hidden" data-testid="tv-description-full">
+          {block.movements.length ? (
+            <ul className="mb-[1.4vh] space-y-[0.6vh] text-[min(3vh,1.9vw)] font-semibold leading-tight">
+              {block.movements.map((m) => <li key={m.id}>{[m.calories ? `${m.calories} cal` : m.distance || m.reps, m.name, m.load].filter(Boolean).join(' ')}</li>)}
+            </ul>
+          ) : null}
+          <p className={`whitespace-pre-line font-semibold leading-snug ${fullDescriptionScale(block.description)}`}>{block.description}</p>
+        </div>
+      ) : block.movements.length ? (
         <ul className={`space-y-[1vh] font-semibold leading-tight ${movementScale(block)}`}>
           {block.movements.map((m) => {
             const qty = m.calories ? `${m.calories} cal` : m.distance || m.reps;

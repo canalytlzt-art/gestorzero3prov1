@@ -41,3 +41,20 @@ Status: **A** = aprovada pelo usuário (todas aprovadas em 2026-11-30).
 | 31 | Presentes na Visão geral vêm de `occupancy_records` (mesma data e horário); inscritos só quando informados na aula; caso contrário "Não informado" | Proibido inventar dados ou integração externa | Sim | P |
 | 32 | Avisos: modo intervalo OU frequência (frequência → intervalo = 60/n min); posição de exibição estável por hash do id; bloqueados em preparação/largada/últimos 10 s/transição; em atividade só faixa/painel; sem repetição após reconexão | Avisos não podem competir com o cronômetro | Sim | P |
 | 33 | Menu principal em grupos expansíveis (Gestor, Timer); rotas antigas mantidas (`/semana`, `/comando`…) | Organização sem quebrar links | Sim | P |
+
+## V1.5 — Calendário, treino, professores e operação do Coach/TV
+| # | Decisão | Motivo | Reversível | Status |
+|---|---|---|---|---|
+| 34 | Data com aulas válidas e sem treino **padrão publicado** fica vermelho-claro («Aula sem treino»); opcional sozinho não resolve; sem aulas = neutra | Regra do prompt V1.5; rascunho não conta como treino | Sim | P |
+| 35 | Rótulos «Padrão» / «Opcional» (antes Principal/Alternativo); "Definir como principal" mantido como troca explícita; remover o padrão NÃO promove outro | Linguagem discreta; nada silencioso | Sim | P |
+| 36 | "Vincular a todas as aulas do dia" pula exceções deliberadas (outro treino ativado, etapas adaptadas, aula não agendada) | Publicar/vincular nunca sobrescreve exceção | Sim | P |
+| 37 | Descrição da etapa: um campo `description` + `descriptionMode` (`short`/`full`); TV escala o texto completo (até 2 colunas) na coluna do treino, nunca sobre o cronômetro | Sem duplicar textos; contagem intacta | Sim (default `short`) | P |
+| 38 | "Informações ao profissional" (`staffInfo`: texto, até 10 links http(s), até 4 imagens) no treino e em cada etapa. Imagens = data URL JPEG comprimida no navegador (≤ 480 mil caracteres cada, ≤ 1,2 milhão por treino), dentro do JSON privado; **sem R2** | Anexos privados sem novo serviço; removidos de `publicProgramContent` e da sessão ao vivo | Sim | P — ver questão Q3 |
+| 39 | «Salvar para quais horários?» = `POST /timer/classes/apply-override` (só a mesma data; pula aulas ao vivo/realizadas/sem permissão); grava `override_by_name`/`override_at` do usuário autenticado | Edição do coach não atinge padrão, Biblioteca, outras datas nem sessão no ar | Sim (0011 aditiva) | P |
+| 40 | Observações de aula (`timer_class_notes`) e Registro de auditoria (`timer_audit_log`) em tabelas separadas; auditoria nunca bloqueia a operação | Notas humanas ≠ trilha do sistema | Sim | P |
+| 41 | Troca manual de etapa = `stepNext`/`stepPrev` com memória por etapa (`clock.stepMemory`): ao voltar, retoma **pausado** no ponto salvo, sem nova largada | Regra "memória de etapa" | Sim | P |
+| 42 | Largada padrão 10 s (`defaultPrepSec`), ajustável por etapa (`prepSec`); Descanso sem largada automática | Largada ≠ etapa de Descanso | Sim | P |
+| 43 | Tela Livre na TV fora do horário de aula (o treino do próximo horário não é puxado); "Tela Livre" no painel = `session.close` (só fora do ar) | TV não é tomada por passagem de tempo | Sim | P |
+| 44 | Cronômetro Rápido com aula no ar: `loadQuick{suspend:true}` pausa e guarda a aula em `room.suspended`; ao terminar, "Retomar a aula daqui" ou "Tela Livre"; nunca inicia o próximo horário | Prioridade visual só na sala, sem perder o ponto | Sim | P |
+| 45 | Aviso pelo coach (`oneShot notice` com `noticeId` ou `title`/`message`) tem prioridade sobre aviso automático na tela, só na sala selecionada | "Exibir na TV" deve aparecer na hora | Sim | P |
+| 46 | Demonstração ganhou a "Sala 2 (demo)" com estado próprio (chave local por sala) | Testar isolamento entre salas | Sim | P |

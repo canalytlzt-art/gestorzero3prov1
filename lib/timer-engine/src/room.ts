@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type ClockAction, type ClockState, CLOCK_ACTIONS, applyClock, initialClock, normalize } from "./clock";
-import { type ProgramContent, blockSchema, programContentSchema, publicProgramContent } from "./model";
+import { type ProgramContent, blockSchema, programContentSchema, publicProgramContent, withoutStaffImages } from "./model";
 import { can, type TimerRole } from "./permissions";
 import { compileTimeline, type Segment } from "./timeline";
 
@@ -76,8 +76,16 @@ export interface RoomState {
   session: SessionState | null;
   display: DisplaySettings;
   audio: AudioSettings;
-  /** Teste de som/aviso pontual: a TV toca uma única vez por id. */
-  oneShot: { id: string; kind: "audio_test" | "attention" | "notice"; at: number; noticeId?: string } | null;
+  /**
+   * Teste de som/aviso pontual: a TV toca uma única vez por id.
+   * Aviso: cadastrado (noticeId) ou rápido (title/message), sempre só nesta sala.
+   */
+  oneShot: { id: string; kind: "audio_test" | "attention" | "notice"; at: number; noticeId?: string; title?: string; message?: string } | null;
+  /**
+   * Aula interrompida pelo Cronômetro Rápido: guardada PAUSADA no ponto exato,
+   * para o coach retomar depois. Nunca é apagada sem ação explícita. Opcional p/ estados antigos.
+   */
+  suspended?: SessionState | null;
   recentCommandIds: string[];
 }
 
@@ -98,7 +106,11 @@ export const roomCommandSchema = z.discriminatedUnion("type", [
     blocks: quickBlocksSchema,
     defaultPrepSec: z.number().int().min(0).max(120).default(10),
     force: z.boolean().default(false),
+    /** Aula em andamento é pausada e guardada (não substituída) para retomar depois. */
+    suspend: z.boolean().default(false),
   }),
+  z.object({ type: z.literal("session.resumeSuspended") }),
+  z.object({ type: z.literal("session.discardSuspended") }),
   z.object({ type: z.literal("session.loadClass"), classInstanceId: z.string().min(1).max(64), force: z.boolean().default(false) }),
   z.object({
     type: z.literal("session.updateBlock"),
@@ -107,6 +119,7 @@ export const roomCommandSchema = z.discriminatedUnion("type", [
     patch: z.object({
       name: z.string().max(80).optional(),
       description: z.string().max(4000).optional(),
+      descriptionMode: z.enum(["short", "full"]).optional(),
       coachNotes: z.string().max(4000).optional(),
       variants: z.object({ rx: z.string().max(4000), scaled: z.string().max(4000), beginner: z.string().max(4000) }).partial().optional(),
       movements: blockSchema.shape.movements.optional(),
@@ -119,7 +132,14 @@ export const roomCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("session.close") }),
   z.object({ type: z.literal("display.set"), patch: displaySettingsSchema.partial() }),
   z.object({ type: z.literal("audio.set"), patch: audioSettingsSchema.partial() }),
-  z.object({ type: z.literal("oneShot"), kind: z.enum(["audio_test", "attention", "notice"]), noticeId: z.string().max(64).optional() }),
+  z.object({
+    type: z.literal("oneShot"),
+    kind: z.enum(["audio_test", "attention", "notice"]),
+    noticeId: z.string().max(64).optional(),
+    /** Aviso rápido escrito pelo coach (somente nesta sala; não altera o cronômetro). */
+    title: z.string().max(80).optional(),
+    message: z.string().max(280).optional(),
+  }),
 ]);
 export type RoomCommand = z.infer<typeof roomCommandSchema>;
 export type RoomCommandInput = z.input<typeof roomCommandSchema>;
@@ -172,6 +192,7 @@ export function initialRoom(roomId: string, roomName: string, now: number): Room
     display: displaySettingsSchema.parse({}),
     audio: audioSettingsSchema.parse({}),
     oneShot: null,
+    suspended: null,
     recentCommandIds: [],
   };
 }
@@ -193,10 +214,14 @@ function newSession(
   base: Omit<SessionState, "id" | "timeline" | "clock" | "message" | "roundCounts" | "startedAt" | "createdAt">,
   now: number,
 ): SessionState {
+  // Anexos (imagens) das informações ao profissional ficam fora do estado ao vivo (leveza);
+  // o painel do coach os consulta pela aula. Texto e links privados seguem para o coach.
+  const content = withoutStaffImages(base.content);
   return {
     ...base,
+    content,
     id,
-    timeline: compileTimeline(base.content),
+    timeline: compileTimeline(content),
     clock: initialClock(),
     message: null,
     roundCounts: {},
@@ -242,10 +267,19 @@ export function applyRoomCommand(
   switch (cmd.type) {
     case "session.loadQuick":
     case "session.loadClass": {
+      const suspend = cmd.type === "session.loadQuick" && cmd.suspend;
+      let suspended = room.suspended ?? null;
       if (isLive(room.session) && room.session) {
         const owner = room.session.controllerUserId === actor.userId;
-        if (!cmd.force) return reject("room_busy", "Há uma sessão em andamento nesta sala. Finalize-a ou confirme a substituição.");
+        if (!cmd.force && !suspend) return reject("room_busy", "Há uma sessão em andamento nesta sala. Finalize-a ou confirme a substituição.");
         if (!owner && !can(actor.role, "session.override")) return reject("forbidden", "Apenas o coach da sessão ou um Head Coach pode substituí-la.");
+        if (suspend) {
+          if (room.session.kind !== "class") return reject("room_busy", "Encerre o cronômetro rápido atual antes de iniciar outro.");
+          if (suspended) return reject("room_busy", "Já existe uma aula guardada nesta sala. Retome-a ou descarte-a antes.");
+          // Pausa a aula no ponto exato e guarda (o relógio geral da aula continua contando).
+          const paused = room.session.clock.status === "running" ? applyClock(room.session.timeline, room.session.clock, { action: "pause" }, now) : null;
+          suspended = { ...room.session, clock: paused?.ok ? paused.state : normalize(room.session.timeline, room.session.clock, now) };
+        }
       }
       let session: SessionState;
       if (cmd.type === "session.loadQuick") {
@@ -281,7 +315,25 @@ export function applyRoomCommand(
         }, now);
       }
       if (session.timeline.length === 0) return reject("empty_timeline", "A aula não possui blocos.");
-      next = { ...room, session, display: { ...room.display, focusBlockId: null } };
+      next = { ...room, session, suspended, display: { ...room.display, focusBlockId: null } };
+      break;
+    }
+    case "session.resumeSuspended": {
+      const stash = room.suspended ?? null;
+      if (!stash) return reject("no_session", "Não há aula guardada nesta sala.");
+      if (isLive(room.session)) return reject("room_busy", "Encerre o cronômetro rápido antes de retomar a aula.");
+      const owner = stash.controllerUserId === actor.userId || stash.assignedUserId === actor.userId;
+      if (!owner && !can(actor.role, "session.override")) return reject("forbidden", "Apenas o coach da aula ou um Head Coach pode retomá-la.");
+      // Volta pausada no mesmo ponto; o coach decide quando continuar.
+      next = { ...room, session: { ...stash, controllerUserId: actor.userId, controllerName: actor.name }, suspended: null };
+      break;
+    }
+    case "session.discardSuspended": {
+      const stash = room.suspended ?? null;
+      if (!stash) return reject("no_session", "Não há aula guardada nesta sala.");
+      const owner = stash.controllerUserId === actor.userId || stash.assignedUserId === actor.userId;
+      if (!owner && !can(actor.role, "session.override")) return reject("forbidden");
+      next = { ...room, suspended: null };
       break;
     }
     case "clock":
@@ -377,7 +429,18 @@ export function applyRoomCommand(
       break;
     }
     case "oneShot": {
-      next = { ...room, oneShot: { id: options.newId(), kind: cmd.kind, at: now, ...(cmd.noticeId ? { noticeId: cmd.noticeId } : {}) } };
+      if (cmd.kind === "notice" && !cmd.noticeId && !cmd.title?.trim() && !cmd.message?.trim()) return reject("invalid_value", "Escreva o aviso ou escolha um aviso cadastrado.");
+      next = {
+        ...room,
+        oneShot: {
+          id: options.newId(),
+          kind: cmd.kind,
+          at: now,
+          ...(cmd.noticeId ? { noticeId: cmd.noticeId } : {}),
+          ...(cmd.title?.trim() ? { title: cmd.title.trim() } : {}),
+          ...(cmd.message?.trim() ? { message: cmd.message.trim() } : {}),
+        },
+      };
       break;
     }
   }
@@ -402,9 +465,11 @@ export function settleRoom(room: RoomState, now: number): RoomState {
 
 /** Visão pública (TV): remove notas privadas e dados de controle. */
 export function publicRoomView(room: RoomState): RoomState {
-  if (!room.session) return { ...room, recentCommandIds: [] };
+  // A aula guardada nunca vai para a TV (só existe no controle).
+  if (!room.session) return { ...room, suspended: null, recentCommandIds: [] };
   return {
     ...room,
+    suspended: null,
     recentCommandIds: [],
     session: {
       ...room.session,

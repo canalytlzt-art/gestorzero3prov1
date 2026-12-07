@@ -34,9 +34,14 @@ export interface ClockState {
   completedMs: Record<number, number>;
   /** Etapas que o coach mandou segurar no fim ("adiar transição"). Opcional p/ estados antigos. */
   holds?: Record<number, boolean>;
+  /**
+   * Memória por etapa (bloco): ponto exato em que o coach saiu dela. Ao voltar, a etapa
+   * retorna PAUSADA no mesmo tempo (sem nova largada). Opcional p/ estados antigos.
+   */
+  stepMemory?: Record<number, { segmentIndex: number; elapsedMs: number }>;
 }
 
-export const CLOCK_ACTIONS = ["start", "pause", "resume", "next", "prev", "finish", "cancel", "reset", "hold"] as const;
+export const CLOCK_ACTIONS = ["start", "pause", "resume", "next", "prev", "finish", "cancel", "reset", "hold", "stepNext", "stepPrev"] as const;
 export type ClockAction = (typeof CLOCK_ACTIONS)[number];
 
 export type ClockCommand =
@@ -214,7 +219,7 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
   const clock = normalize(segments, current, now);
   const live = clock.status === "running" || clock.status === "paused";
   if (
-    (command.action === "next" || command.action === "prev") &&
+    (command.action === "next" || command.action === "prev" || command.action === "stepNext" || command.action === "stepPrev") &&
     "expectSegment" in command &&
     command.expectSegment !== undefined &&
     live &&
@@ -279,6 +284,39 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
     case "reset": {
       return { ok: true, state: initialClock() };
     }
+    case "stepNext":
+    case "stepPrev": {
+      // Troca MANUAL de etapa (bloco). Guarda o ponto da etapa atual; ao voltar a uma etapa já
+      // visitada, ela retorna pausada com o mesmo tempo restante (sem repetir a largada).
+      if (!live) return fail(clock, "invalid_transition", "Não há etapa em andamento.");
+      const t = clock.status === "paused" && clock.pausedAt !== null ? clock.pausedAt : now;
+      const current = segments[clock.segmentIndex];
+      if (!current) return fail(clock, "invalid_transition", "Etapa inválida.");
+      const elapsed = Math.max(0, t - (clock.segmentStartedAt ?? t));
+      const memory = { ...(clock.stepMemory ?? {}), [current.blockIndex]: { segmentIndex: clock.segmentIndex, elapsedMs: elapsed } };
+      const lastBlock = segments[segments.length - 1].blockIndex;
+      const targetBlock = current.blockIndex + (command.action === "stepNext" ? 1 : -1);
+      if (targetBlock < 0) return fail(clock, "invalid_transition", "Esta já é a primeira etapa.");
+      if (targetBlock > lastBlock) {
+        // Avançar na última etapa encerra a aula (o quadro final fica retido na TV).
+        return { ok: true, state: { ...clock, stepMemory: memory, completedMs: { ...clock.completedMs, [clock.segmentIndex]: elapsed }, status: "finished", endedAt: t, pausedAt: null } };
+      }
+      const saved = memory[targetBlock];
+      const completedMs: Record<number, number> = {};
+      const firstOfTarget = segments.find((segment) => segment.blockIndex === targetBlock)!.index;
+      const targetIndex = saved ? saved.segmentIndex : firstOfTarget;
+      for (const [key, value] of Object.entries({ ...clock.completedMs, [clock.segmentIndex]: elapsed })) {
+        if (Number(key) < targetIndex) completedMs[Number(key)] = value;
+      }
+      const holds: Record<number, boolean> = {};
+      for (const [key, value] of Object.entries(clock.holds ?? {})) if (Number(key) < firstOfTarget || segments[Number(key)]?.blockIndex === targetBlock) holds[Number(key)] = value;
+      if (saved) {
+        // Etapa já visitada: volta pausada no mesmo ponto.
+        return { ok: true, state: { ...clock, stepMemory: memory, completedMs, holds, segmentIndex: saved.segmentIndex, status: "paused", pausedAt: t, segmentStartedAt: t - saved.elapsedMs } };
+      }
+      // Etapa nova: começa do início (com a sua largada) mantendo o estado (rodando ou pausado).
+      return { ok: true, state: { ...clock, stepMemory: memory, completedMs, holds, segmentIndex: firstOfTarget, segmentStartedAt: t, ...(clock.status === "paused" ? { pausedAt: t } : {}) } };
+    }
     case "hold": {
       // Adiar transição: a etapa atual não avança sozinha; aguarda "avançar".
       if (!live) return fail(clock, "invalid_transition", "Não há etapa em andamento para segurar.");
@@ -318,9 +356,9 @@ export function allowedActions(clock: ClockState): Array<ClockAction | "adjust">
     case "waiting":
       return ["start", "cancel", "reset"];
     case "running":
-      return ["pause", "next", "prev", "finish", "cancel", "reset", "adjust", "hold"];
+      return ["pause", "next", "prev", "stepNext", "stepPrev", "finish", "cancel", "reset", "adjust", "hold"];
     case "paused":
-      return ["resume", "next", "prev", "finish", "cancel", "reset", "adjust", "hold"];
+      return ["resume", "next", "prev", "stepNext", "stepPrev", "finish", "cancel", "reset", "adjust", "hold"];
     case "finished":
     case "cancelled":
       return ["reset"];

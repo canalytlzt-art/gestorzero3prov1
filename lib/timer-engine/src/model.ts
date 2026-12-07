@@ -165,6 +165,35 @@ export const alertsSchema = z.object({
 });
 export type BlockAlerts = z.infer<typeof alertsSchema>;
 
+/** Link aceito nas informações ao profissional (somente http/https). */
+const safeUrl = z
+  .string()
+  .max(600)
+  .refine((v) => /^https?:\/\//i.test(v.trim()), "Use um link http(s).");
+
+/** Imagem anexada (print) como data URL comprimida no navegador. Limite por imagem: ~350 KB. */
+export const MAX_STAFF_IMAGE_CHARS = 480_000;
+export const MAX_STAFF_IMAGES = 4;
+export const staffImageSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().max(120).default(""),
+  dataUrl: z
+    .string()
+    .max(MAX_STAFF_IMAGE_CHARS)
+    .refine((v) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v), "Formato de imagem inválido."),
+});
+
+/**
+ * Informações ao profissional: PRIVADAS. Nunca vão para a TV nem para a visão pública.
+ * Texto livre, links (inclusive vídeo) e prints anexados.
+ */
+export const staffInfoSchema = z.object({
+  text: z.string().max(LIMITS.maxText).default(""),
+  links: z.array(z.object({ label: z.string().max(120).default(""), url: safeUrl })).max(10).default([]),
+  images: z.array(staffImageSchema).max(MAX_STAFF_IMAGES).default([]),
+});
+export type StaffInfo = z.infer<typeof staffInfoSchema>;
+
 export const blockSchema = z.object({
   id: z.string().min(1).max(64),
   category: z.enum(BLOCK_CATEGORIES),
@@ -172,6 +201,13 @@ export const blockSchema = z.object({
   name: z.string().max(80).default(""),
   /** Texto público exibido na TV. */
   description: z.string().max(LIMITS.maxText).default(""),
+  /**
+   * Forma da descrição escolhida pelo coach: curta (texto direto, grande na TV) ou
+   * completa (multilinha com exercícios e instruções; a TV adapta ao espaço). Não altera a contagem.
+   */
+  descriptionMode: z.enum(["short", "full"]).default("short"),
+  /** Informações ao profissional desta etapa (privadas). */
+  staffInfo: staffInfoSchema.default({}),
   /** Notas privadas dos professores: nunca vão para a TV. */
   coachNotes: z.string().max(LIMITS.maxText).default(""),
   movements: z.array(movementLineSchema).max(40).default([]),
@@ -205,6 +241,8 @@ export const programContentSchema = z.object({
   /** Se true, a preparação conta no tempo esportivo (padrão: não conta). */
   prepCountsAsSport: z.boolean().default(false),
   publicNotes: z.string().max(LIMITS.maxText).default(""),
+  /** Informações ao profissional gerais da aula (privadas). */
+  staffInfo: staffInfoSchema.default({}),
   /** Duração total da aula (min) — padrão 60, editável. */
   classDurationMin: z.number().int().min(5).max(240).default(60),
   /** Modelos da biblioteca importados (referência de origem; o modelo original não muda). */
@@ -220,13 +258,36 @@ export function emptyProgramContent(): ProgramContent {
   return programContentSchema.parse({});
 }
 
-/** Conteúdo público: remove notas privadas (usado para TV e pessoas sem autorização). */
+const EMPTY_STAFF: StaffInfo = { text: "", links: [], images: [] };
+
+/**
+ * Conteúdo público: remove notas privadas e informações ao profissional (texto, links e anexos).
+ * Usado para TV e pessoas sem autorização.
+ */
 export function publicProgramContent(content: ProgramContent): ProgramContent {
   return {
     ...content,
-    blocks: content.blocks.map((block) => ({ ...block, coachNotes: "" })),
+    staffInfo: EMPTY_STAFF,
+    blocks: content.blocks.map((block) => ({ ...block, coachNotes: "", staffInfo: EMPTY_STAFF })),
   };
 }
+
+/** Remove apenas os anexos (imagens) — usado no snapshot da sessão ao vivo para mantê-la leve. */
+export function withoutStaffImages(content: ProgramContent): ProgramContent {
+  return {
+    ...content,
+    staffInfo: { ...content.staffInfo, images: [] },
+    blocks: content.blocks.map((block) => ({ ...block, staffInfo: { ...block.staffInfo, images: [] } })),
+  };
+}
+
+/** Tamanho aproximado dos anexos do conteúdo (caracteres). Usado para limitar o registro salvo. */
+export function staffImageChars(content: ProgramContent): number {
+  let total = content.staffInfo.images.reduce((sum, image) => sum + image.dataUrl.length, 0);
+  for (const block of content.blocks) total += block.staffInfo.images.reduce((sum, image) => sum + image.dataUrl.length, 0);
+  return total;
+}
+export const MAX_CONTENT_IMAGE_CHARS = 1_200_000;
 
 export function categoryLabel(block: Pick<Block, "category" | "customCategory">): string {
   if (block.category === "personalizada" && block.customCategory.trim()) {
@@ -266,7 +327,7 @@ export function estimateBlockSec(block: Block, defaultPrepSec = 10): number | nu
       break;
   }
   if (core === null) return null;
-  const prep = t.format === "none" ? 0 : (block.prepSec ?? defaultPrepSec);
+  const prep = t.format === "none" ? 0 : (block.prepSec ?? (block.category === "descanso" ? 0 : defaultPrepSec));
   return core + prep;
 }
 

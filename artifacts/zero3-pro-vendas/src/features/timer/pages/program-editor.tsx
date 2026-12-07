@@ -11,11 +11,12 @@ import { TvStage } from '../components/tv-stage';
 import { Card, ConfirmButton, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
 import type { Program } from '../backend/types';
 import { LinkWorkoutDialog } from './library';
+import { StaffInfoEditor, StaffInfoView } from '../components/staff-info';
 
 export function ProgramKindBadge({ kind }: { kind: Program['kind'] }) {
   return kind === 'alternative'
-    ? <span className="z3-chip !border-[var(--z3-purple)]/50 !bg-[var(--z3-purple-soft)] !text-[var(--z3-purple-ink)]" data-testid="badge-alternative">Alternativo</span>
-    : <span className="z3-chip !border-[var(--z3-cyan)]/50 !bg-[var(--z3-cyan-soft)] !text-[var(--z3-cyan-ink)]" data-testid="badge-main">Principal</span>;
+    ? <span className="z3-chip !border-[var(--z3-purple)]/50 !bg-[var(--z3-purple-soft)] !text-[var(--z3-purple-ink)]" data-testid="badge-alternative">Opcional</span>
+    : <span className="z3-chip !border-[var(--z3-cyan)]/50 !bg-[var(--z3-cyan-soft)] !text-[var(--z3-cyan-ink)]" data-testid="badge-main">Padrão</span>;
 }
 
 /** "YYYY-MM-DDTHH:MM" em Brasília → ISO UTC (Brasil sem horário de verão desde 2019: UTC−03:00). */
@@ -56,10 +57,18 @@ export function ProgramEditorPage({ id }: { id: string }) {
   const link = useMutation({
     mutationFn: async () => {
       const list = classes.data ?? [];
+      let skipped = 0;
       for (const c of list) {
+        // Exceções deliberadas (outro treino ativado ou etapas adaptadas), aulas em andamento/realizadas/canceladas ficam como estão.
+        if ((c.programId && c.programId !== id) || c.hasOverride || c.status !== 'scheduled') {
+          if (c.programId !== id) skipped += 1;
+          continue;
+        }
+        if (c.programId === id) continue;
         const cls = c.id ? c : await backend.ensureClass(c.slotId!, c.date);
-        if (cls.programId !== id && cls.status !== 'live') await backend.updateClass(cls.id!, { expectedRevision: cls.revision, programId: id });
+        await backend.updateClass(cls.id!, { expectedRevision: cls.revision, programId: id });
       }
+      return skipped;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }),
   });
@@ -112,6 +121,11 @@ export function ProgramEditorPage({ id }: { id: string }) {
           ) : (
             <div className="space-y-3">{draft.content.blocks.map((b) => <BlockView key={b.id} block={b} privateNotes />)}</div>
           )}
+          {canEdit ? (
+            <StaffInfoEditor value={draft.content.staffInfo} onChange={(staffInfo) => setDraft({ ...draft, content: { ...draft.content, staffInfo } })} title="Informações ao profissional (gerais do treino)" testId="program-staff-info" />
+          ) : (
+            <StaffInfoView info={draft.content.staffInfo} title="Informações ao profissional (gerais)" />
+          )}
         </div>
         <div className="space-y-4">
           {canPublish ? (
@@ -139,7 +153,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
                 {(classes.data ?? []).map((c) => <li key={c.id ?? c.slotId} className="flex justify-between"><span>{c.startTime} · {c.title}</span><span className="text-xs text-[var(--z3-text-3)]">{c.programId === id ? 'vinculada' : c.programId ? 'outra programação' : '—'}</span></li>)}
               </ul>
               <button className="z3-btn z3-btn-ghost mt-3 w-full" disabled={link.isPending || !classes.data?.length} onClick={() => link.mutate()} data-testid="button-link-classes"><Link2 size={15} /> Vincular a todas as aulas do dia</button>
-              {link.isSuccess ? <p className="mt-2 text-xs text-[var(--z3-cyan-ink)]">Aulas vinculadas (aulas em andamento foram preservadas).</p> : null}
+              {link.isSuccess ? <p className="mt-2 text-xs text-[var(--z3-cyan-ink)]">Aulas vinculadas.{link.data ? ` ${link.data} aula(s) com exceção, em andamento ou cancelada(s) foram preservadas.` : ''}</p> : null}
             </Card>
           ) : null}
           {canEdit ? (
@@ -147,8 +161,8 @@ export function ProgramEditorPage({ id }: { id: string }) {
               <p className="font-bold">Treino do dia</p>
               <p className="mt-1 text-xs text-[var(--z3-text-3)]">
                 {program.kind === 'main'
-                  ? 'Este é o treino principal: vale para todas as aulas do dia que não tiverem outro treino ativado.'
-                  : 'Treino alternativo: só é usado nas aulas em que for ativado (aula, sala ou sessão atual).'}
+                  ? 'Treino padrão do dia: vale para todas as aulas desta data que não tiverem outro treino ativado.'
+                  : 'Treino opcional: só é usado nas aulas em que for ativado. O treino padrão do dia não muda.'}
               </p>
               {program.kind === 'alternative' ? (
                 <ConfirmButton className="z3-btn z3-btn-ghost mt-3 w-full" confirmLabel="Tornar principal" onConfirm={() => makeMain.mutate()} testId="button-make-main"><Star size={15} /> Definir como principal</ConfirmButton>

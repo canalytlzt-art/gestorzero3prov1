@@ -19,6 +19,7 @@ import {
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, FileText, Plus, Trash2, Wand2 } from 'lucide-react';
 import { ConfirmButton, Field, formatDuration } from './ui';
 import { timerSummary } from './block-view';
+import { StaffInfoEditor } from './staff-info';
 
 const newId = () => crypto.randomUUID();
 
@@ -227,8 +228,8 @@ export function BlockDetails({ block, onChange, listId, lockTiming, customCatego
           <TimerConfigEditor timer={block.timer} onChange={(timer) => onChange({ ...block, timer })} />
         )}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Preparação (s)" hint="Vazio = padrão da aula (10 s)">
-            <input type="number" min={0} max={120} className="z3-input" value={block.prepSec ?? ''} placeholder="padrão" onChange={(e) => onChange({ ...block, prepSec: e.target.value === '' ? null : Math.min(120, Math.max(0, Number(e.target.value))) })} />
+          <Field label="Largada (s)" hint={block.category === 'descanso' ? 'Descanso não tem largada automática; preencha só se quiser.' : 'Contagem antes de iniciar a etapa. Vazio = padrão da aula.'}>
+            <input type="number" min={0} max={120} className="z3-input" value={block.prepSec ?? ''} placeholder={block.category === 'descanso' ? 'sem largada' : 'padrão'} onChange={(e) => onChange({ ...block, prepSec: e.target.value === '' ? null : Math.min(120, Math.max(0, Number(e.target.value))) })} data-testid="input-prep-sec" />
           </Field>
           <Field label="Ao terminar o bloco">
             <select className="z3-input" value={block.transition} onChange={(e) => onChange({ ...block, transition: e.target.value as Block['transition'] })}>
@@ -250,9 +251,17 @@ export function BlockDetails({ block, onChange, listId, lockTiming, customCatego
             ))}
           </fieldset>
         </div>
-        <Field label="Descrição pública (TV)" hint="Texto livre: aparece na TV exatamente como escrito.">
-          <textarea className="z3-input min-h-[96px]" value={block.description} maxLength={4000} onChange={(e) => onChange({ ...block, description: e.target.value })} data-testid="input-block-description" />
-        </Field>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-[var(--z3-text-2)]">Descrição da etapa (TV)</span>
+            <div className="z3-segmented" role="radiogroup" aria-label="Tipo de descrição">
+              <button type="button" role="radio" aria-checked={block.descriptionMode !== 'full'} onClick={() => onChange({ ...block, descriptionMode: 'short' })} data-testid="description-short">Curta</button>
+              <button type="button" role="radio" aria-checked={block.descriptionMode === 'full'} onClick={() => onChange({ ...block, descriptionMode: 'full' })} data-testid="description-full">Completa</button>
+            </div>
+          </div>
+          <textarea className={`z3-input ${block.descriptionMode === 'full' ? 'min-h-[180px]' : 'min-h-[96px]'}`} value={block.description} maxLength={4000} onChange={(e) => onChange({ ...block, description: e.target.value })} data-testid="input-block-description" />
+          <p className="text-xs text-[var(--z3-text-3)]">{block.descriptionMode === 'full' ? 'Completa: texto longo em várias linhas. O coach vê tudo; na TV o texto é ajustado sem cobrir o cronômetro.' : 'Curta: destaque grande na TV.'} A descrição não altera a contagem.</p>
+        </div>
         <div>
           <p className="mb-2 text-sm font-semibold text-[var(--z3-text-2)]">Movimentos estruturados</p>
           <MovementsEditor block={block} onChange={onChange} listId={listId} />
@@ -267,6 +276,7 @@ export function BlockDetails({ block, onChange, listId, lockTiming, customCatego
         <Field label="Notas privadas dos professores" hint="Nunca aparecem na TV.">
           <textarea className="z3-input min-h-[64px] border-dashed" value={block.coachNotes} onChange={(e) => onChange({ ...block, coachNotes: e.target.value })} data-testid="input-coach-notes" />
         </Field>
+        <StaffInfoEditor value={block.staffInfo} onChange={(staffInfo) => onChange({ ...block, staffInfo })} title="Informações ao profissional desta etapa" />
       </div>
   );
 }

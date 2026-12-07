@@ -152,7 +152,9 @@ export function compileTimeline(content: ProgramContent): Segment[] {
   const segments: Segment[] = [];
   content.blocks.forEach((block, blockIndex) => {
     const drafts: Draft[] = [];
-    const prepSec = block.timer.format === "none" ? 0 : (block.prepSec ?? content.defaultPrepSec);
+    // Largada (contagem antes do tempo oficial). Etapa de Descanso não ganha largada automática:
+    // a largada não é descanso; só existe nela se o coach configurar explicitamente.
+    const prepSec = block.timer.format === "none" ? 0 : (block.prepSec ?? (block.category === "descanso" ? 0 : content.defaultPrepSec));
     if (prepSec > 0) {
       drafts.push({
         kind: "prep",

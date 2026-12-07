@@ -24,7 +24,7 @@ import {
   createWebSocketPair,
   upgradeResponse,
 } from "./runtime-types";
-import { closeSessionRecord, effectiveClassContent, getClass, markClassLive, recordSession } from "./store";
+import { audit, closeSessionRecord, effectiveClassContent, getClass, markClassLive, recordSession } from "./store";
 
 /**
  * Durable Object por sala: fonte autoritativa do estado ao vivo.
@@ -210,16 +210,47 @@ export class TimerRoom {
     });
     if (!result.ok || result.code === "duplicate") return { result, room };
     await this.save(next);
-    await this.persistSideEffects(previous, next.session, actor).catch((error) => {
+    await this.persistSideEffects(previous, next.session, actor, room.suspended ?? null, next.suspended ?? null).catch((error) => {
       console.warn(JSON.stringify({ event: "timer.persist_failed", message: error instanceof Error ? error.message : "unknown" }));
     });
+    await this.auditCommand(envelope, room, next, actor);
     this.broadcastState(next);
     return { result, room: next };
   }
 
+  /** Registro de auditoria das ações ao vivo que mudam o que os alunos veem (avisos, etapas, tempo, tomada de tela). */
+  private async auditCommand(envelope: CommandEnvelope, before: RoomState, after: RoomState, actor: Actor): Promise<void> {
+    const cmd = envelope.command;
+    const roomId = after.roomId;
+    const session = after.session;
+    const classIds = session?.classInstanceId ? [session.classInstanceId] : [];
+    const base = { actorId: actor.userId, actorName: actor.name, roomId, classIds };
+    if (cmd.type === "oneShot" && cmd.kind === "notice") {
+      await audit(this.env, { ...base, action: "tv.notice", summary: cmd.noticeId ? `Aviso cadastrado exibido na TV (${cmd.noticeId})` : `Aviso rápido na TV: ${[cmd.title, cmd.message].filter(Boolean).join(" — ")}`, after: { noticeId: cmd.noticeId ?? null, title: cmd.title ?? null, message: cmd.message ?? null } });
+    } else if (cmd.type === "session.updateBlock") {
+      const prevBlock = before.session?.content.blocks.find((b) => b.id === cmd.blockId);
+      await audit(this.env, { ...base, action: "session.edit", summary: `Etapa “${prevBlock?.name || prevBlock?.category || cmd.blockId}” alterada ao vivo (${Object.keys(cmd.patch).join(", ")}) — só nesta sessão`, before: prevBlock ? Object.fromEntries(Object.keys(cmd.patch).map((k) => [k, (prevBlock as Record<string, unknown>)[k]])) : null, after: cmd.patch });
+    } else if (cmd.type === "clock.adjust") {
+      await audit(this.env, { ...base, action: "session.adjust", summary: `Tempo da etapa ajustado ao vivo em ${cmd.deltaMs > 0 ? "+" : "−"}${Math.round(Math.abs(cmd.deltaMs) / 1000)} s — só nesta sessão`, after: { deltaMs: cmd.deltaMs } });
+    } else if (cmd.type === "session.loadQuick" && before.session && before.session.id !== session?.id && (before.session.clock.status === "running" || before.session.clock.status === "paused")) {
+      await audit(this.env, { ...base, classIds: before.session.classInstanceId ? [before.session.classInstanceId] : [], action: "session.quick", summary: cmd.suspend ? `Cronômetro rápido assumiu a TV; “${before.session.title}” pausada e guardada` : `Cronômetro rápido substituiu “${before.session.title}”` });
+    } else if (cmd.type === "session.resumeSuspended" || cmd.type === "session.discardSuspended") {
+      const stash = before.suspended;
+      await audit(this.env, { ...base, classIds: stash?.classInstanceId ? [stash.classInstanceId] : [], action: cmd.type === "session.resumeSuspended" ? "session.resume" : "session.discard", summary: cmd.type === "session.resumeSuspended" ? `Aula “${stash?.title ?? ""}” retomada do ponto guardado` : `Aula guardada “${stash?.title ?? ""}” descartada` });
+    }
+  }
+
   /** Grava no D1 apenas marcos operacionais (início/fim), nunca cada segundo. */
-  private async persistSideEffects(previous: RoomState["session"], current: RoomState["session"], actor: Actor): Promise<void> {
+  private async persistSideEffects(previous: RoomState["session"], current: RoomState["session"], actor: Actor, suspendedBefore: RoomState["suspended"] = null, suspendedAfter: RoomState["suspended"] = null): Promise<void> {
     const roomId = this.room?.roomId ?? "default";
+    // Aula guardada pelo Cronômetro Rápido não é encerrada nem registrada de novo ao retomar.
+    if (previous && suspendedAfter?.id === previous.id) previous = null;
+    if (current && suspendedBefore?.id === current.id) {
+      if (previous && previous.id !== current.id) {
+        await closeSessionRecord(this.env, previous.id, previous.clock.status === "finished" ? "finished" : "replaced", previous.classInstanceId, previous.startedAt);
+      }
+      return;
+    }
     if (previous && previous.id !== current?.id) {
       const live = previous.clock.status === "running" || previous.clock.status === "paused";
       const status = previous.clock.status === "finished" ? "finished" : live ? "replaced" : previous.clock.status === "cancelled" ? "cancelled" : "replaced";

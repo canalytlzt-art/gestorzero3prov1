@@ -6,6 +6,10 @@ import {
   permissionsFor,
   pickRelevantClass,
   programContentSchema,
+  publicProgramContent,
+  staffImageChars,
+  MAX_CONTENT_IMAGE_CHARS,
+  type ProgramContent,
   zonedParts,
   addDays,
 } from "@workspace/timer-engine";
@@ -32,6 +36,13 @@ import {
   SETTINGS_KEYS,
   type SettingsKey,
   activateProgram,
+  addClassNote,
+  applyClassOverride,
+  audit,
+  describeContentChange,
+  listAudit,
+  listClassNotes,
+  mainProgramFor,
   cancelOrRemoveClass,
   changeRecurring,
   copyProgram,
@@ -196,9 +207,9 @@ async function handleDisplay(request: Request, env: WorkerEnv, path: string, act
         const full = await getClass(env, cls.id);
         if (full) content = (await effectiveClassContent(env, full, { canSeeDrafts: false, publicOnly: true, nowMs: now })).content;
       } else {
-        // Aula ainda não materializada: usa a programação publicada do dia, se for única.
-        const programs = visiblePrograms(await listPrograms(env, cls.date, cls.date), false, now);
-        if (programs.length === 1) content = programContentSchema.parse({ ...programs[0].content, blocks: programs[0].content.blocks.map((b) => ({ ...b, coachNotes: "" })) });
+        // Aula ainda não materializada: usa o treino PRINCIPAL publicado da data (versão pública).
+        const main = await mainProgramFor(env, cls.date, true, now);
+        if (main) content = publicProgramContent(main.content);
       }
       items.push({ ...cls, content });
     }
@@ -300,6 +311,14 @@ const templateInput = z.object({
   favorite: z.boolean().default(false),
   kind: z.enum(["workout", "quick_timer"]).default("workout"),
 });
+
+/** Anexos das informações ao profissional têm limite por registro (D1). */
+function imagesTooBig(content: ProgramContent | null | undefined): Response | null {
+  if (!content) return null;
+  return staffImageChars(content) > MAX_CONTENT_IMAGE_CHARS
+    ? apiError(413, "Os anexos ultrapassam o limite desta programação. Use imagens menores ou links.", "timer_attachments_too_large")
+    : null;
+}
 
 export async function handleTimerRequest(request: Request, env: WorkerEnv, auth: AuthContext, path: string): Promise<Response | null> {
   if (path !== "/timer" && !path.startsWith("/timer/")) return null;
@@ -410,7 +429,8 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     if (method === "POST") {
       const denied = deny("program.edit");
       if (denied) return denied;
-      return json(await createProgram(env, await body(request, programCreate), actor.userId), 201);
+      const input = await body(request, programCreate);
+      return imagesTooBig(input.content) ?? json(await createProgram(env, input, actor.userId), 201);
     }
   }
   if (path === "/timer/programs/copy" && method === "POST") {
@@ -433,7 +453,7 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       const denied = deny("program.edit");
       if (denied) return denied;
       const input = await body(request, programPatch);
-      return json(await updateProgram(env, program.id, input.expectedRevision, input, actor.userId));
+      return imagesTooBig(input.content) ?? json(await updateProgram(env, program.id, input.expectedRevision, input, actor.userId));
     }
   }
   if (seg[1] === "programs" && seg[2] && (seg[3] === "publish" || seg[3] === "unpublish") && method === "POST") {
@@ -473,7 +493,7 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     const input = await body(request, z.object({ slotId: z.string().min(1).max(64), date: z.string().regex(DATE_RE) }));
     return json(await ensureClass(env, input.slotId, input.date));
   }
-  if (seg[1] === "classes" && seg[2] && seg.length === 3) {
+  if (seg[1] === "classes" && seg[2] && seg[2] !== "apply-override" && seg.length === 3) {
     const cls = await getClass(env, seg[2]);
     if (!cls) return apiError(404, "Aula não encontrada.", "class_not_found");
     if (method === "GET") {
@@ -495,7 +515,23 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       if (input.override !== undefined && !can(actor.role, "class.edit_any") && !(isOwn && can(actor.role, "class.edit_own"))) {
         return apiError(403, "Você só pode adaptar as suas próprias aulas.", "timer_forbidden");
       }
-      return json(await updateClass(env, cls.id!, input.expectedRevision, input));
+      const big = imagesTooBig(input.override);
+      if (big) return big;
+      const before = input.override !== undefined ? (await effectiveClassContent(env, cls, { canSeeDrafts: true, publicOnly: false })).content : null;
+      const updated = await updateClass(env, cls.id!, input.expectedRevision, input, { id: actor.userId, name: actor.name });
+      const fields = (["title", "startTime", "durationMin", "coachId", "programId", "status", "capacity", "enrolledCount"] as const).filter((k) => input[k] !== undefined && input[k] !== (cls as unknown as Record<string, unknown>)[k]);
+      if (fields.length || input.override !== undefined) {
+        await audit(env, {
+          actorId: actor.userId, actorName: actor.name, roomId: cls.roomId, classDate: cls.date, classIds: [cls.id!],
+          action: input.override !== undefined ? "class.steps" : "class.edit",
+          summary: input.override !== undefined
+            ? `${cls.startTime}: ${input.override === null ? "voltou ao treino do dia" : describeContentChange(before, input.override)}`
+            : `${cls.startTime}: ${fields.join(", ")} alterado(s)`,
+          before: Object.fromEntries(fields.map((k) => [k, (cls as unknown as Record<string, unknown>)[k] ?? null])),
+          after: Object.fromEntries(fields.map((k) => [k, input[k] ?? null])),
+        });
+      }
+      return json(updated);
     }
   }
 
@@ -514,17 +550,65 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       const program = await getProgram(env, input.programId);
       if (!program || visiblePrograms([program], false).length === 0) return apiError(403, "Somente treinos publicados podem ser ativados pelo coach.", "program_not_published");
     }
-    return json(await activateProgram(env, cls.id!, input.programId, input.scope, input.force));
+    const activated = await activateProgram(env, cls.id!, input.programId, input.scope, input.force);
+    await audit(env, {
+      actorId: actor.userId, actorName: actor.name, roomId: cls.roomId, classDate: cls.date, classIds: activated.map((c) => c.id!).filter(Boolean),
+      action: "class.activate", summary: `${input.programId ? "Treino ativado" : "Voltou ao treino padrão"} (${input.scope === "room" ? "sala no dia" : `somente ${cls.startTime}`})${input.force ? " — sessão em andamento" : ""}`,
+      before: { programId: cls.programId }, after: { programId: input.programId },
+    });
+    return json(activated);
   }
   if (seg[1] === "classes" && seg[2] && ["cancel", "remove", "restore"].includes(seg[3] ?? "") && method === "POST") {
     const denied = deny("class.assign");
     if (denied) return denied;
-    return json(await cancelOrRemoveClass(env, seg[2], seg[3] as "cancel" | "remove" | "restore"));
+    const before = await getClass(env, seg[2]);
+    const result = await cancelOrRemoveClass(env, seg[2], seg[3] as "cancel" | "remove" | "restore");
+    if (before) {
+      const label = { cancel: "cancelada", remove: "excluída neste dia", restore: "restaurada" }[seg[3] as "cancel" | "remove" | "restore"];
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: before.roomId, classDate: before.date, classIds: [before.id!], action: `class.${seg[3]}`, summary: `${before.startTime} · ${before.title}: ${label}`, before: { status: before.status }, after: { status: result.status } });
+    }
+    return json(result);
   }
   if (seg[1] === "programs" && seg[2] && seg[3] === "make-main" && method === "POST") {
     const denied = deny("program.edit");
     if (denied) return denied;
     return json(await setMainProgram(env, seg[2], actor.userId));
+  }
+
+  // ---- V1.5: edição de etapas por horários, observações e auditoria
+  if (path === "/timer/classes/apply-override" && method === "POST") {
+    if (!can(actor.role, "class.edit_any") && !can(actor.role, "class.edit_own")) return apiError(403, "Sem permissão para editar etapas.", "timer_forbidden");
+    const input = await body(request, z.object({
+      date: z.string().regex(DATE_RE),
+      targets: z.array(z.object({ classId: z.string().max(64).nullable().optional(), slotId: z.string().max(64).nullable().optional() })).min(1).max(30),
+      content: programContentSchema,
+    }));
+    const big = imagesTooBig(input.content);
+    if (big) return big;
+    return json(await applyClassOverride(env, input, { userId: actor.userId, name: actor.name, memberId: actor.memberId, canEditAny: can(actor.role, "class.edit_any"), canEditOwn: can(actor.role, "class.edit_own") }));
+  }
+  if (seg[1] === "classes" && seg[2] && seg[3] === "notes") {
+    // Observações: privadas da equipe (a TV não tem acesso a nenhuma rota autenticada).
+    if (!can(actor.role, "session.control") && !can(actor.role, "class.edit_own")) return apiError(403, "Sem permissão para observações de aula.", "timer_forbidden");
+    const cls = await getClass(env, seg[2]);
+    if (!cls) return apiError(404, "Aula não encontrada.", "class_not_found");
+    if (method === "GET") return json(await listClassNotes(env, cls.id!));
+    if (method === "POST") {
+      const input = await body(request, z.object({ text: z.string().trim().min(1).max(2000) }));
+      return json(await addClassNote(env, cls.id!, input.text, { id: actor.userId, name: actor.name }), 201);
+    }
+  }
+  if (path === "/timer/audit" && method === "GET") {
+    const classId = url.searchParams.get("classId");
+    if (classId) {
+      if (!can(actor.role, "session.control") && !can(actor.role, "class.assign")) return apiError(403, "Sem permissão.", "timer_forbidden");
+      return json(await listAudit(env, { classId }));
+    }
+    const denied = deny("class.assign");
+    if (denied) return denied;
+    const date = url.searchParams.get("date") ?? zonedParts(Date.now()).date;
+    if (!isValidDate(date)) return apiError(400, "Data inválida.", "invalid_date");
+    return json(await listAudit(env, { date }));
   }
 
   // ---- V1.4: visão geral, professores e grade
@@ -550,19 +634,29 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     const denied = deny("class.assign");
     if (denied) return denied;
     const input = await body(request, classChangeInput);
-    return json(await changeRecurring(env, seg[2], input.date, input.scope, input.change, zonedParts(Date.now()).date));
+    const result = await changeRecurring(env, seg[2], input.date, input.scope, input.change, zonedParts(Date.now()).date);
+    const scopeLabel = { this: "somente este dia", following: "este e os próximos", all: "toda a recorrência futura" }[input.scope];
+    await audit(env, { actorId: actor.userId, actorName: actor.name, classDate: input.date, classIds: [], action: "grade.change", summary: `Horário da grade alterado (${scopeLabel})`, before: { slotId: seg[2] }, after: input.change });
+    return json(result);
   }
   if (seg[1] === "slots" && seg[2] && seg[3] === "end" && method === "POST") {
     const denied = deny("class.assign");
     if (denied) return denied;
     const input = await body(request, z.object({ date: z.string().regex(DATE_RE), scope: z.enum(["following", "all"]) }));
-    return json(await endRecurring(env, seg[2], input.date, input.scope, zonedParts(Date.now()).date));
+    const result = await endRecurring(env, seg[2], input.date, input.scope, zonedParts(Date.now()).date);
+    await audit(env, { actorId: actor.userId, actorName: actor.name, classDate: input.date, classIds: [], action: "grade.delete", summary: `Horário excluído da grade (${input.scope === "all" ? "toda a recorrência futura" : "deste dia em diante"})`, before: { slotId: seg[2] }, after: null });
+    return json(result);
   }
 
   // ---- biblioteca opcional
   if (path === "/timer/templates") {
     if (method === "GET") return deny("library.use") ?? json(await listTemplates(env));
-    if (method === "POST") return deny("library.use") ?? json(await saveTemplate(env, await body(request, templateInput), actor.userId), 201);
+    if (method === "POST") {
+      const denied = deny("library.use");
+      if (denied) return denied;
+      const input = await body(request, templateInput);
+      return imagesTooBig(input.content) ?? json(await saveTemplate(env, input, actor.userId), 201);
+    }
   }
   if (seg[1] === "templates" && seg[2] && seg.length === 3) {
     const template = await getTemplate(env, seg[2]);

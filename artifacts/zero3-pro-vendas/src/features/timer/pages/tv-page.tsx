@@ -99,10 +99,12 @@ export function TvPage() {
     const key = (c: (typeof data.classes)[number]) => c.id ?? `${c.slotId}:${c.date}`;
     const current = data.classes.find((c) => key(c) === data.currentKey) ?? null;
     const next = data.classes.find((c) => key(c) === data.nextKey) ?? null;
-    const target = current ?? next;
+    // Fora do horário de uma aula a TV fica em Tela Livre: o treino do próximo horário NÃO é puxado para a tela.
     return {
-      idle: target ? { title: `${target.startTime} · ${target.title}`, subtitle: current ? 'Aula deste horário' : 'Próxima aula', content: target.content, coachName: target.coachName } : null,
-      nextClass: next && next !== target ? `${next.startTime} · ${next.title}` : current && next ? `${next.startTime} · ${next.title}` : null,
+      idle: current
+        ? { title: `${current.startTime} · ${current.title}`, subtitle: 'Aula deste horário', content: current.content, coachName: current.coachName }
+        : { title: 'Tela livre', subtitle: 'Sem aula neste horário', content: null },
+      nextClass: next && next !== current ? `${next.startTime} · ${next.title}` : null,
     };
   }, [today.data]);
 

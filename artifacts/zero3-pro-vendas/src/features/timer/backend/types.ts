@@ -79,6 +79,31 @@ export interface ClassItem {
   enrolledCount?: number | null;
   substituted?: boolean;
   suspended?: boolean;
+  /** Última adaptação de etapas: profissional autenticado e quando. */
+  overrideByName?: string | null;
+  overrideAt?: string | null;
+}
+
+/** "Salvar para quais horários?": alvo e resultado por aula. */
+export interface OverrideTarget { classId?: string | null; slotId?: string | null }
+export interface OverrideOutcome { classId: string | null; slotId: string | null; startTime: string | null; roomId: string | null; ok: boolean; reason?: string }
+
+/** Observação de aula (privada da equipe; nunca vai para a TV). */
+export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string }
+
+/** Registro de auditoria gravado pelo sistema. */
+export interface AuditEntry {
+  id: string;
+  createdAt: string;
+  actorId: string;
+  actorName: string | null;
+  roomId: string | null;
+  classDate: string | null;
+  classIds: string[];
+  action: string;
+  summary: string;
+  before: unknown;
+  after: unknown;
 }
 
 export interface Absence {
@@ -219,6 +244,10 @@ export interface TimerBackend {
   makeMainProgram(id: string): Promise<Program>;
   activateProgram(classId: string, programId: string | null, scope: 'class' | 'room', force?: boolean): Promise<ClassItem[]>;
   cancelClass(classId: string, mode: 'cancel' | 'remove' | 'restore'): Promise<ClassItem>;
+  applyClassOverride(input: { date: string; targets: OverrideTarget[]; content: ProgramContent }): Promise<OverrideOutcome[]>;
+  listClassNotes(classId: string): Promise<ClassNote[]>;
+  addClassNote(classId: string, text: string): Promise<ClassNote>;
+  listAudit(filter: { date?: string; classId?: string }): Promise<AuditEntry[]>;
   overview(date: string): Promise<DayOverview>;
   listAbsences(): Promise<Absence[]>;
   createAbsence(input: Omit<Absence, 'id'>): Promise<Absence>;

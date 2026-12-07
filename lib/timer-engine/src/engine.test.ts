@@ -56,6 +56,8 @@ import {
   slotActiveOn,
   type ClockState,
   type Segment,
+  withoutStaffImages,
+  publicProgramContent,
 } from "./index";
 
 const T0 = Date.UTC(2026, 11, 7, 9, 0, 0); // 2026-12-07 06:00 em São Paulo (segunda-feira)
@@ -724,5 +726,137 @@ describe("grade de professores (V1.4)", () => {
     assert.deepEqual(coachOnDate("bruno", "2027-01-19", [{ memberId: "bruno", startDate: "2027-01-18", endDate: "2027-01-22", substituteMemberId: "ana" }]), { coachId: "ana", substituted: true, suspended: false });
     assert.equal(coachOnDate("bruno", "2027-01-19", [{ memberId: "bruno", startDate: "2027-01-18", endDate: "2027-01-22" }]).suspended, true);
     assert.equal(slotActiveOn({ active: true, weekday: 1, startDate: "2027-01-01", endDate: "2027-01-31" }, "2027-02-01"), false);
+  });
+});
+
+
+describe("operação de aula (V1.5)", () => {
+  const coach: Actor = { userId: "user-a", role: "coach", name: "Coach A" };
+  const other: Actor = { userId: "user-b", role: "coach", name: "Coach B" };
+  const IMG = "data:image/png;base64,iVBORw0KGgo=";
+
+  it("largada: 10 s por padrão, 5 s por etapa; Descanso não ganha largada automática", () => {
+    const content = program([
+      block({ timer: { format: "amrap", durationSec: 300 } }),
+      block({ timer: { format: "amrap", durationSec: 300 }, prepSec: 5 }),
+      block({ category: "descanso", timer: { format: "countdown", durationSec: 60 } }),
+    ]);
+    const tl = compileTimeline(content);
+    const preps = tl.filter((s) => s.kind === "prep").map((s) => [s.blockIndex, s.durationMs]);
+    assert.deepEqual(preps, [[0, 10 * S], [1, 5 * S]]);
+  });
+
+  it("troca de etapa manual: segura no fim, volta pausada no mesmo tempo e retoma sem nova largada", () => {
+    const content = program([
+      block({ category: "briefing", timer: { format: "countdown", durationSec: 180 } }),
+      block({ timer: { format: "amrap", durationSec: 600 } }),
+    ]);
+    const tl = compileTimeline(content);
+    // Briefing: largada 10 s + 3 min. Avança aos 45 s do tempo oficial (2:15 restantes).
+    let clock = run(tl, [[T0, { action: "start" }]]);
+    const at = T0 + 10 * S + 45 * S;
+    let r = applyClock(tl, clock, { action: "stepNext" }, at);
+    assert.equal(r.ok, true);
+    clock = r.state;
+    let pos = position(tl, clock, at + 5 * S);
+    assert.equal(pos.segment?.blockIndex, 1);
+    assert.equal(pos.phase, "preparing", "etapa nova começa com a sua largada");
+    // Volta: briefing pausado com 2:15 restantes.
+    r = applyClock(tl, clock, { action: "stepPrev" }, at + 20 * S);
+    clock = r.state;
+    pos = position(tl, clock, at + 60 * S);
+    assert.equal(pos.status, "paused");
+    assert.equal(pos.segment?.blockIndex, 0);
+    assert.equal(pos.segment?.kind, "work");
+    assert.equal(pos.remainingMs, 135 * S);
+    // Continuar retoma do mesmo ponto, sem nova largada.
+    r = applyClock(tl, clock, { action: "resume" }, at + 90 * S);
+    clock = r.state;
+    pos = position(tl, clock, at + 100 * S);
+    assert.equal(pos.phase, "running");
+    assert.equal(pos.remainingMs, 125 * S);
+    // Fim da contagem: segura o quadro até o coach agir (não avança sozinho).
+    pos = position(tl, clock, at + 90 * S + 10 * MIN);
+    assert.equal(pos.phase, "transition");
+    assert.equal(pos.segment?.blockIndex, 0);
+  });
+
+  it("voltar ao WOD já visitado recupera o tempo dele; ajuste ao vivo vale só para a sessão", () => {
+    const content = program([
+      block({ timer: { format: "amrap", durationSec: 600 } }),
+      block({ category: "volta_calma", timer: { format: "countdown", durationSec: 120 } }),
+    ]);
+    const tl = compileTimeline(content);
+    let clock = run(tl, [[T0, { action: "start" }], [T0 + 10 * S + 4 * MIN, { action: "adjust", deltaMs: 60 * S }]]);
+    let r = applyClock(tl, clock, { action: "stepNext" }, T0 + 10 * S + 5 * MIN);
+    clock = r.state;
+    r = applyClock(tl, clock, { action: "stepPrev" }, T0 + 10 * S + 6 * MIN);
+    const pos = position(tl, r.state, T0 + 20 * MIN);
+    assert.equal(pos.remainingMs, 6 * MIN, "11 min (10 + 1 ajustado) − 5 min");
+    assert.equal(content.blocks[0].timer.format === "amrap" && content.blocks[0].timer.durationSec, 600, "treino salvo não muda");
+    assert.equal(applyClock(tl, r.state, { action: "stepPrev" }, T0 + 20 * MIN).ok, false, "não há etapa antes da primeira");
+  });
+
+  it("informações ao profissional e anexos nunca vão para a TV; links precisam ser http(s)", () => {
+    const content = program([
+      block({ timer: { format: "amrap", durationSec: 600 }, descriptionMode: "full", description: "21-15-9\nThruster\nPull-up", staffInfo: { text: "Atenção ao aluno X", links: [{ label: "Vídeo", url: "https://exemplo.com/v" }], images: [{ id: "i1", name: "print", dataUrl: IMG }] } }),
+    ], { staffInfo: { text: "Aula com iniciantes" } });
+    const pub = publicProgramContent(content);
+    assert.equal(pub.staffInfo.text, "");
+    assert.equal(pub.blocks[0].staffInfo.text, "");
+    assert.equal(pub.blocks[0].staffInfo.images.length, 0);
+    assert.equal(pub.blocks[0].staffInfo.links.length, 0);
+    assert.equal(pub.blocks[0].description, "21-15-9\nThruster\nPull-up");
+    const light = withoutStaffImages(content);
+    assert.equal(light.blocks[0].staffInfo.images.length, 0);
+    assert.equal(light.blocks[0].staffInfo.links.length, 1);
+    assert.throws(() => blockSchema.parse({ id: "x", category: "wod", timer: { format: "none" }, staffInfo: { links: [{ url: "javascript:alert(1)" }] } }));
+    assert.throws(() => blockSchema.parse({ id: "x", category: "wod", timer: { format: "none" }, staffInfo: { images: [{ id: "i", dataUrl: "data:text/html;base64,AAAA" }] } }));
+  });
+
+  it("cronômetro rápido pausa e guarda a aula; retomar volta ao mesmo ponto; TV não vê a aula guardada", () => {
+    const classContent = program([block({ timer: { format: "amrap", durationSec: 900 }, staffInfo: { text: "privado", images: [{ id: "i1", dataUrl: IMG }] } })]);
+    const resolved: Record<string, ResolvedClass> = { c1: { classInstanceId: "c1", title: "06:00", coachName: "Coach A", assignedUserId: "user-a", content: classContent, contentRevision: 1 } };
+    let seq = 0;
+    const env = (command: RoomCommandInput): CommandEnvelope => ({ commandId: `v15-cmd-${String(++seq).padStart(4, "0")}`, command: roomCommandSchema.parse(command) });
+    const opts = (now: number) => ({ now, newId: nextId, resolveClass: (id: string) => resolved[id] ?? null });
+    let room = initialRoom("sala-1", "Box", T0);
+    room = applyRoomCommand(room, env({ type: "session.loadClass", classInstanceId: "c1" }), coach, opts(T0)).room;
+    assert.equal(room.session?.content.blocks[0].staffInfo.images.length, 0, "anexos fora do estado ao vivo");
+    room = applyRoomCommand(room, env({ type: "clock", action: "start" }), coach, opts(T0)).room;
+    const quick = [{ id: "q1", category: "wod", name: "Rápido", timer: { format: "countdown", durationSec: 3600 } }];
+    // Sem confirmação explícita a sala recusa; com "suspend" a aula é pausada e guardada.
+    assert.equal(applyRoomCommand(room, env({ type: "session.loadQuick", blocks: quick }), coach, opts(T0 + 5 * MIN)).result.code, "room_busy");
+    const atQuick = T0 + 10 * S + 5 * MIN;
+    const r = applyRoomCommand(room, env({ type: "session.loadQuick", blocks: quick, suspend: true }), coach, opts(atQuick));
+    assert.equal(r.result.ok, true);
+    room = r.room;
+    assert.equal(room.session?.kind, "quick");
+    assert.equal(room.suspended?.clock.status, "paused");
+    assert.equal(publicRoomView(room).suspended, null);
+    // Outro coach não descarta a aula guardada.
+    assert.equal(applyRoomCommand(room, env({ type: "session.discardSuspended" }), other, opts(atQuick)).result.code, "forbidden");
+    // Não retoma com o rápido rodando.
+    room = applyRoomCommand(room, env({ type: "clock", action: "start" }), coach, opts(atQuick)).room;
+    assert.equal(applyRoomCommand(room, env({ type: "session.resumeSuspended" }), coach, opts(atQuick + MIN)).result.code, "room_busy");
+    room = applyRoomCommand(room, env({ type: "clock", action: "finish" }), coach, opts(atQuick + MIN)).room;
+    room = applyRoomCommand(room, env({ type: "session.resumeSuspended" }), coach, opts(atQuick + 2 * MIN)).room;
+    assert.equal(room.session?.kind, "class");
+    assert.equal(room.suspended, null);
+    const pos = position(room.session!.timeline, room.session!.clock, atQuick + 30 * MIN);
+    assert.equal(pos.status, "paused");
+    assert.equal(pos.remainingMs, 10 * MIN, "15 min − 5 min já feitos");
+  });
+
+  it("aviso rápido vale só para a sala e não mexe no cronômetro", () => {
+    let room = initialRoom("sala-1", "Box", T0);
+    let seq = 0;
+    const env = (command: RoomCommandInput): CommandEnvelope => ({ commandId: `v15-notice-${String(++seq).padStart(4, "0")}`, command: roomCommandSchema.parse(command) });
+    assert.equal(applyRoomCommand(room, env({ type: "oneShot", kind: "notice" }), coach, { now: T0, newId: nextId }).result.code, "invalid_value");
+    const r = applyRoomCommand(room, env({ type: "oneShot", kind: "notice", title: "Água", message: "Hidrate-se" }), coach, { now: T0, newId: nextId });
+    assert.equal(r.result.ok, true);
+    room = r.room;
+    assert.equal(room.oneShot?.message, "Hidrate-se");
+    assert.equal(room.session, null);
   });
 });
