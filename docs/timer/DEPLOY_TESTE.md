@@ -1,6 +1,8 @@
-# Ambiente de teste na Cloudflare — gestorzero3prov1 (NÃO publicado)
+# Ambiente de teste na Cloudflare — gestorzero3prov1
 
-Publicação autorizada pelo usuário em 2026-12-07. Feito: banco D1 de teste criado e `wrangler.test.jsonc` apontado para ele. Os passos seguintes (migrações remotas, secrets, deploy) são bloqueados pelo guarda e rodados pelo usuário.
+O usuário autorizou a publicação em 2026-12-07.
+- **Como sai o deploy:** pelo **Workers Builds** (GitHub → Cloudflare), no Worker `gestorzero3prov1` que o usuário criou no painel.
+- **Feito por Claude:** o banco D1 de teste foi criado, e o `wrangler.test.jsonc` recebeu o nome do Worker e o id desse banco.
 
 ## 1. Separação dos ambientes
 
@@ -8,7 +10,7 @@ Publicação autorizada pelo usuário em 2026-12-07. Feito: banco D1 de teste cr
 |---|---|---|
 | Repositório GitHub | `canalytlzt-art/zero3-gestor`, envio travado | `canalytlzt-art/gestorzero3prov1`, branch `feat/zero3-timer` |
 | Configuração | `artifacts/zero3-pro-vendas/wrangler.jsonc`, intocada | `artifacts/zero3-pro-vendas/wrangler.test.jsonc` |
-| Worker | `zero3-gestor` | `zero3-gestor-teste` (só `workers.dev`, sem rota nem domínio próprio) |
+| Worker | `zero3-gestor` | `gestorzero3prov1` (só `workers.dev`, sem rota nem domínio próprio) |
 | D1 | `zero3-pro-gestao-db` (`e2cf36df-…`) | `zero3-pro-gestao-db-teste` (`df0caf69-35d2-4648-a90d-0722ed54ce17`), criado em 2026-12-07, região ENAM |
 | Durable Object | nenhum | `TIMER_ROOM` → `TimerRoom`, migração `timer-v1` |
 | Login (Clerk) | instância de produção | instância de **desenvolvimento**, com chaves próprias |
@@ -16,61 +18,56 @@ Publicação autorizada pelo usuário em 2026-12-07. Feito: banco D1 de teste cr
 
 Nenhum recurso é compartilhado: nome do Worker, banco, Durable Object, chaves e URL são diferentes.
 
-Toda publicação de teste usa **sempre** `--config artifacts/zero3-pro-vendas/wrangler.test.jsonc`. Os scripts `deploy:cloudflare` e `deploy:cloudflare:test` têm nomes parecidos: o primeiro publica a produção e não deve ser usado nesta fase.
+Toda publicação de teste usa **sempre** `--config wrangler.test.jsonc`. Os scripts `deploy:cloudflare` e `deploy:cloudflare:test` têm nomes parecidos: o primeiro publica a produção e não deve ser usado nesta fase.
 
 ## 2. Validado localmente (sem Cloudflare)
-- As 11 migrações (`0001`–`0011`) foram aplicadas do zero num D1 local, com `--local --config wrangler.test.jsonc`, sem erro.
+- As 11 migrações (`0001`–`0011`) foram aplicadas do zero num D1 local (`--local --config wrangler.test.jsonc`), sem erro.
 - O build de produção do app passou.
-- O empacotamento com `wrangler deploy --dry-run --config wrangler.test.jsonc` passou: 683 KiB, bindings `TIMER_ROOM` (Durable Object), `DB` (`zero3-pro-gestao-db-teste`) e `ASSETS`.
+- O empacotamento em modo de teste (dry-run, `wrangler.test.jsonc`) passou: 683 KiB, com os bindings `TIMER_ROOM` (Durable Object), `DB` (`zero3-pro-gestao-db-teste`) e `ASSETS`.
 - Workers 30/30; node 197 aprovados (4 falhas antigas por falta do `python3`).
 
-## 3. O que o usuário precisa fornecer antes de publicar
-1. **Login na Cloudflare** nesta máquina (`npx wrangler login`), na conta onde o teste vai ficar.
-2. **Clerk de desenvolvimento** (painel Clerk → instância *Development*):
-   - Publishable key (`pk_test_…`), usada no build;
-   - Secret key (`sk_test_…`), que vira secret do Worker de teste. **O próprio usuário digita**, nunca no chat;
-   - JWT public key / issuer.
-3. **E-mails liberados** no teste (`ZERO3_ALLOWED_EMAILS`), separados por vírgula.
+## 3. Configuração do Workers Builds
+Caminho no painel da Cloudflare: Workers → `gestorzero3prov1` → Settings → Build.
 
-## 4. Passos de publicação (só após autorização), em PowerShell, a partir de `zero3-gestor`
-```powershell
-cd artifacts/zero3-pro-vendas
-npx wrangler whoami                                   # confirmar a conta
-npx wrangler d1 create zero3-pro-gestao-db-teste      # cria o banco NOVO; anote o database_id
-```
-1. Trocar em `wrangler.test.jsonc` o `database_id` placeholder pelo id criado. Conferir que **não** é `e2cf36df-…`, o id da produção.
-2. Aplicar as migrações e conferir o banco:
-   ```powershell
-   npx wrangler d1 migrations apply DB --remote --config wrangler.test.jsonc
-   npx wrangler d1 execute DB --remote --config wrangler.test.jsonc --command "select count(*) from timer_rooms"
-   ```
-   As migrações vão para o banco de teste, que está vazio.
-3. Secrets do Worker de teste (o usuário digita os valores):
-   ```powershell
-   npx wrangler secret put CLERK_SECRET_KEY --config wrangler.test.jsonc
-   npx wrangler secret put CLERK_JWT_KEY --config wrangler.test.jsonc
-   npx wrangler secret put CLERK_ISSUER --config wrangler.test.jsonc
-   npx wrangler secret put ZERO3_ALLOWED_EMAILS --config wrangler.test.jsonc
-   ```
-   `CLERK_AUTHORIZED_PARTIES` só entra depois do primeiro deploy, com a URL `https://zero3-gestor-teste.<conta>.workers.dev`.
-4. Build com as chaves de desenvolvimento e publicação:
-   ```powershell
-   $env:VITE_CLERK_PUBLISHABLE_KEY = "pk_test_..."
-   $env:VITE_CLERK_PROXY_URL = "https://zero3-gestor-teste.<conta>.workers.dev/api/__clerk"
-   $env:PORT = 5173; $env:BASE_PATH = '/'; $env:NODE_ENV = 'production'
-   npx vite build --config vite.config.ts
-   npx wrangler deploy --config wrangler.test.jsonc
-   ```
-5. Abrir a URL `workers.dev` e fazer o roteiro do coach (ver `V15_ENTREGA.md` §6):
-   - login;
-   - Timer → Administração: criar salas e coaches de teste;
-   - parear a TV em outra aba ou aparelho;
-   - testar o comando no celular.
+O build padrão (`pnpm run build` na raiz) compila todos os pacotes e falha no `mockup-sandbox` por falta de `PORT`. Use exatamente:
+
+| Campo | Valor |
+|---|---|
+| Git repository | `canalytlzt-art/gestorzero3prov1` |
+| Branch do build | `feat/zero3-timer` |
+| Root directory | `/` (raiz do repositório) |
+| Build command | `pnpm --filter @workspace/zero3-pro-vendas run build:cloudflare:test` |
+| Deploy command | `cd artifacts/zero3-pro-vendas && npx wrangler d1 migrations apply DB --remote --config wrangler.test.jsonc && npx wrangler deploy --config wrangler.test.jsonc` |
+| Deploy de outras branches | desligado |
+
+**Nunca** deixe o deploy command sem `--config wrangler.test.jsonc`. Na pasta do app, sem esse parâmetro, ele usaria o `wrangler.jsonc` da produção.
+
+**Variáveis do build** (Settings → Build → Variables and secrets), usadas pelo Vite:
+- `VITE_CLERK_PUBLISHABLE_KEY` = `pk_test_…` (Clerk *Development*)
+- `VITE_CLERK_PROXY_URL` = `https://gestorzero3prov1.<subdominio>.workers.dev/api/__clerk`
+
+**Variáveis e secrets do Worker** (Settings → Variables and Secrets). O usuário digita os valores e marca como *Secret*:
+- `CLERK_SECRET_KEY` (`sk_test_…`), `CLERK_JWT_KEY` e `CLERK_ISSUER`;
+- `CLERK_AUTHORIZED_PARTIES` = `https://gestorzero3prov1.<subdominio>.workers.dev`;
+- `ZERO3_ALLOWED_EMAILS` = os e-mails liberados, separados por vírgula.
+
+**Banco:** as migrações rodam dentro do deploy command e só atingem o banco de teste (`df0caf69-…`). São aditivas, e as que já foram aplicadas são puladas.
+
+## 4. Depois do primeiro build verde
+Abra `https://gestorzero3prov1.<subdominio>.workers.dev` e faça o roteiro do coach (ver `V15_ENTREGA.md` §6):
+- login;
+- Timer → Administração: criar salas e coaches de teste;
+- parear a TV em outra aba ou aparelho;
+- testar o comando no celular.
+
+**Alternativa manual, sem Git** (PowerShell, na pasta do app):
+1. Rodar o build com as variáveis `VITE_*` e mais `PORT=5173`, `BASE_PATH=/` e `NODE_ENV=production`.
+2. Publicar com o wrangler, sempre com `--config wrangler.test.jsonc`.
 
 ## 5. Reversão
-- **Worker de teste:** `npx wrangler delete --name zero3-gestor-teste`. Não afeta a produção.
-- **Banco de teste:** `npx wrangler d1 delete zero3-pro-gestao-db-teste`. Apagar só esse nome; nunca `zero3-pro-gestao-db`.
-- Os dois comandos de exclusão estão bloqueados pelo guarda do projeto e são executados manualmente pelo usuário.
+- **Worker de teste:** `npx wrangler delete --name gestorzero3prov1`. Não afeta a produção.
+- **Banco de teste:** `npx wrangler d1 delete zero3-pro-gestao-db-teste`. Apagar só esse nome, nunca `zero3-pro-gestao-db`.
+- Os dois comandos de exclusão estão bloqueados pelo guarda do projeto; o usuário roda manualmente.
 
 ## 6. Depois, se for para produção (não agora)
 Exige plano próprio:

@@ -19,4 +19,4 @@ description: Use ao alterar configuração Cloudflare (wrangler, D1, Durable Obj
 `wrangler deploy` real, `d1 ... --remote`, `secret put`, criar/excluir recursos, editar `wrangler.jsonc`.
 
 ## Preparação de staging (futuro)
-Criar D1 de teste real e trocar o placeholder; aplicar migrations no D1 de teste; secrets Clerk de desenvolvimento; publicar `zero3-gestor-teste`; testar pareamento da TV e WebSocket em `workers.dev`; só depois planejar a migration `new_sqlite_classes` em produção.
+Criar D1 de teste real e trocar o placeholder; aplicar migrations no D1 de teste; secrets Clerk de desenvolvimento; publicar o Worker de teste `gestorzero3prov1` (Workers Builds; ver `docs/timer/DEPLOY_TESTE.md`); testar pareamento da TV e WebSocket em `workers.dev`; só depois planejar a migration `new_sqlite_classes` em produção.

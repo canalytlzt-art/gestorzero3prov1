@@ -1,6 +1,7 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "zero3-gestor-teste",
+  // Worker de desenvolvimento/teste ligado ao GitHub gestorzero3prov1 (Workers Builds). Nunca "zero3-gestor" (produção).
+  "name": "gestorzero3prov1",
   "main": "./src/worker/index.ts",
   "compatibility_date": "2026-10-26",
   "assets": {
