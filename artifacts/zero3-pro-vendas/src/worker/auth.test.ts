@@ -32,6 +32,7 @@ function makeSessionToken(claimOverrides: Record<string, unknown> = {}): string 
       iat: now,
       iss: testIssuer,
       sub: "user_test",
+      sid: "sess_test",
       ...claimOverrides,
     }),
   ).toString("base64url");
@@ -685,6 +686,19 @@ const unverifiedUser = {
   primary_email_address_id: "email_test",
   email_addresses: [{ id: "email_test", email_address: "admin@example.test", verification: { status: "unverified" } }],
 };
+
+test("ID mode ignores the administrator email allowlist, including when the ID list is empty", async () => {
+  const mock = mockClerkUserLookup("admin@example.test");
+  try {
+    for (const ids of ["user_other", ""]) {
+      const result = await getAuthContext(requestWithSession(makeSessionToken()), makeWorkerEnv({ ZERO3_ALLOWED_USER_IDS: ids }));
+      assert.ok(result.ok);
+      assert.equal(result.context.authorized, false);
+    }
+  } finally {
+    mock.restore();
+  }
+});
 
 test("user-ID mode authorizes a listed Clerk user without a verified e-mail", async () => {
   const restore = mockClerkUser(unverifiedUser);

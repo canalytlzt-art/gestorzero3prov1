@@ -44,6 +44,8 @@ export interface WorkerEnv {
    * A produção não define esta variável e mantém a regra por e-mail verificado.
    */
   ZERO3_ALLOWED_USER_IDS?: string;
+  /** JSON cadastrado pelo administrador: Clerk User ID → ID interno de timer_members. */
+  ZERO3_TIMER_MEMBER_IDS?: string;
   CLERK_AUTHORIZED_PARTIES?: string;
 }
 

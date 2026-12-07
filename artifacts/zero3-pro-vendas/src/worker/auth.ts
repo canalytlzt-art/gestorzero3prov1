@@ -4,6 +4,7 @@ import {
   TokenVerificationErrorReason,
 } from "@clerk/backend/errors";
 import type { AuthContext, WorkerEnv } from "./types";
+import { usesClerkUserIds } from "./auth-mode";
 
 type AuthFailure = {
   ok: false;
@@ -231,7 +232,9 @@ async function verifiedUserId(
       issuer,
       authorizedParties: [authorizedOrigin],
     });
-    return typeof claims.sub === "string" && claims.sub
+    return typeof claims.sub === "string" && claims.sub &&
+      typeof claims.sid === "string" && claims.sid.length > 0 &&
+      claims.azp === authorizedOrigin && claims.iss === issuer
       ? claims.sub
       : authFailure(401, "session_invalid", "A sessão Clerk não contém um usuário válido. Entre novamente.");
   } catch (error) {
@@ -387,7 +390,7 @@ export async function getAuthContext(
       "ZERO3_ALLOWED_USER_IDS deve conter apenas Clerk User IDs (user_…) separados por vírgula.",
     );
   }
-  const byUserId = allowedUserIds.size > 0;
+  const byUserId = usesClerkUserIds(env);
 
   const emailResult = await verifiedPrimaryEmail(verifiedId, secretKey, !byUserId);
   if (!emailResult.ok) return emailResult;
@@ -407,9 +410,9 @@ export async function getAuthContext(
     context: {
       userId: verifiedId,
       email,
-      authorized:
-        (byUserId && allowedUserIds.has(verifiedId)) ||
-        (email !== null && allowedEmails.has(email)),
+      authorized: byUserId
+        ? allowedUserIds.has(verifiedId)
+        : email !== null && allowedEmails.has(email),
     },
   };
 }
@@ -425,7 +428,9 @@ export async function proxyClerkRequest(
   const incomingUrl = new URL(request.url);
   const proxyPath = "/api/__clerk";
   const upstreamPath = incomingUrl.pathname.slice(proxyPath.length) || "/";
-  const upstream = new URL(upstreamPath + incomingUrl.search, "https://frontend-api.clerk.dev");
+  const upstream = new URL("https://frontend-api.clerk.dev");
+  upstream.pathname = upstreamPath;
+  upstream.search = incomingUrl.search;
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.set("Clerk-Proxy-Url", `${incomingUrl.origin}${proxyPath}`);
