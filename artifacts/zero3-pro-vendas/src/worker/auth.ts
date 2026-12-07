@@ -1,4 +1,4 @@
-import { verifyToken } from "@clerk/backend";
+import { verifyJwt } from "@clerk/backend/jwt";
 import {
   TokenVerificationError,
   TokenVerificationErrorReason,
@@ -304,8 +304,14 @@ async function verifiedUserId(
   for (const { source, token } of candidates) {
     let failure: AuthFailure;
     try {
-      const claims = await verifyToken(token, {
-        jwtKey,
+      // verifyJwt (e não verifyToken com jwtKey): o carregador de chave local do
+      // verifyToken só entende RSA 2048 (remove um prefixo SPKI fixo) e falha com
+      // "token-invalid-signature" em instâncias RSA 3072, como a de teste. verifyJwt
+      // importa o PEM inteiro via WebCrypto (spki) e faz as mesmas checagens:
+      // assinatura, alg/typ, sub, iss, azp, exp, nbf e iat (com tolerância de relógio).
+      // A versão pública retorna as claims ou lança TokenVerificationError.
+      const claims = await verifyJwt(token, {
+        key: jwtKey,
         issuer: acceptedIssuers,
         authorizedParties: [authorizedOrigin],
       });

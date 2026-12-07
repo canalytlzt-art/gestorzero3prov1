@@ -264,6 +264,29 @@ test("rejects a proxy issuer from another origin or path before user lookup", as
   }
 });
 
+test("verifies sessions signed with an RSA 3072 instance key (CLERK_JWT_KEY in PEM)", async () => {
+  // Regressão: o carregador local do verifyToken só aceitava RSA 2048 e rejeitava
+  // tokens válidos de instâncias 3072 com token-invalid-signature.
+  const big = generateKeyPairSync("rsa", { modulusLength: 3072 });
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "ins_3072" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    azp: testOrigin, exp: now + 300, iat: now, iss: testIssuer, sub: "user_test", sid: "sess_test",
+  })).toString("base64url");
+  const signature = signJwt("RSA-SHA256", Buffer.from(`${header}.${payload}`), big.privateKey).toString("base64url");
+  const lookup = mockClerkUserLookup("admin@example.test");
+  try {
+    const result = await getAuthContext(
+      requestWithSession(`${header}.${payload}.${signature}`),
+      makeWorkerEnv({ CLERK_JWT_KEY: big.publicKey.export({ type: "spki", format: "pem" }).toString() }),
+    );
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.context.userId, "user_test");
+  } finally {
+    lookup.restore();
+  }
+});
+
 // Cookies de outra instância Clerk no mesmo subdomínio workers.dev (ex.: produção).
 const foreignKeyPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
 function makeForeignToken(): string {
