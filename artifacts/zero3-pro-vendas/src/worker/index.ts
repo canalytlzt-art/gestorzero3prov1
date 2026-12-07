@@ -62,6 +62,7 @@ async function handleApi(request: Request, env: WorkerEnv): Promise<Response> {
       ...(validation.upstreamStatus === undefined
         ? {}
         : { upstreamStatus: validation.upstreamStatus }),
+      ...(validation.candidates ? { candidates: validation.candidates } : {}),
       rayId: request.headers.get("cf-ray") ?? undefined,
     }));
     return apiError(validation.status, validation.message, validation.code);

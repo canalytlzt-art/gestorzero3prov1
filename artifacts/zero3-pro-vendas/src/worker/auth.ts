@@ -15,6 +15,8 @@ type AuthFailure = {
   message: string;
   upstreamStatus?: number;
   verificationReason?: string;
+  /** Diagnóstico seguro (origem do cookie, kid, iss, motivo) de cada sessão rejeitada. */
+  candidates?: string;
 };
 
 type AuthValidation =
@@ -209,9 +211,15 @@ function requestOrigin(
  * fim o bearer. Cada candidato é verificado por assinatura; só o da instância configurada passa.
  */
 export function sessionTokenCandidates(request: Request): string[] {
-  const suffixed: string[] = [];
-  const plain: string[] = [];
-  const legacy: string[] = [];
+  return sessionCandidatesWithSource(request).map((candidate) => candidate.token);
+}
+
+type SessionCandidate = { source: "suffixed" | "plain" | "legacy" | "bearer"; token: string };
+
+function sessionCandidatesWithSource(request: Request): SessionCandidate[] {
+  const suffixed: SessionCandidate[] = [];
+  const plain: SessionCandidate[] = [];
+  const legacy: SessionCandidate[] = [];
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const separator = part.indexOf("=");
     if (separator < 0) continue;
@@ -224,17 +232,44 @@ export function sessionTokenCandidates(request: Request): string[] {
       continue;
     }
     if (!value) continue;
-    if (name === "__session") plain.push(value);
-    else if (name === "__session_legacy") legacy.push(value);
-    else suffixed.push(value);
+    if (name === "__session") plain.push({ source: "plain", token: value });
+    else if (name === "__session_legacy") legacy.push({ source: "legacy", token: value });
+    else suffixed.push({ source: "suffixed", token: value });
   }
   const candidates = [...suffixed, ...plain, ...legacy];
   const bearer = request.headers.get("authorization");
   if (bearer?.startsWith("Bearer ")) {
     const value = bearer.slice(7).trim();
-    if (value) candidates.push(value);
+    if (value) candidates.push({ source: "bearer", token: value });
   }
-  return [...new Set(candidates)].slice(0, 8);
+  const seen = new Set<string>();
+  return candidates
+    .filter((candidate) => !seen.has(candidate.token) && Boolean(seen.add(candidate.token)))
+    .slice(0, 8);
+}
+
+/** Diagnóstico seguro de um token NÃO verificado: só kid e a origem do iss (nunca o token, sub ou e-mail). */
+function unverifiedTokenHint(token: string): string {
+  try {
+    const [rawHeader, rawPayload] = token.split(".");
+    const decode = (part: string) =>
+      JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    const header = decode(rawHeader ?? "") as { kid?: unknown };
+    const payload = decode(rawPayload ?? "") as { iss?: unknown };
+    const kid = typeof header.kid === "string" ? header.kid.slice(0, 40) : "?";
+    let iss = "?";
+    if (typeof payload.iss === "string") {
+      try {
+        const url = new URL(payload.iss);
+        iss = `${url.origin}${url.pathname === "/" ? "" : url.pathname}`.slice(0, 100);
+      } catch {
+        iss = "invalid";
+      }
+    }
+    return `kid=${kid},iss=${iss}`;
+  } catch {
+    return "nao-jwt";
+  }
 }
 
 export function sessionToken(request: Request): string | null {
@@ -250,8 +285,8 @@ async function verifiedUserId(
   issuer: string,
   authorizedOrigin: string,
 ): Promise<string | AuthFailure> {
-  const tokens = sessionTokenCandidates(request);
-  if (tokens.length === 0) {
+  const candidates = sessionCandidatesWithSource(request);
+  if (candidates.length === 0) {
     return authFailure(
       401,
       "session_missing",
@@ -265,7 +300,8 @@ async function verifiedUserId(
   const acceptedIssuers = [issuer, `${authorizedOrigin}${CLERK_PROXY_PATH}`];
   let firstFailure: AuthFailure | null = null;
   let expiredFailure: AuthFailure | null = null;
-  for (const token of tokens) {
+  const hints: string[] = [];
+  for (const { source, token } of candidates) {
     let failure: AuthFailure;
     try {
       const claims = await verifyToken(token, {
@@ -288,10 +324,11 @@ async function verifiedUserId(
     if (failure.status === 503) return failure;
     if (failure.code === "session_expired") expiredFailure ??= failure;
     firstFailure ??= failure;
+    hints.push(`${source}:${unverifiedTokenHint(token)}:${failure.verificationReason ?? failure.code}`);
   }
   // Se a sessão desta instância só expirou, o navegador renova; os demais candidatos
   // (de outra instância) não devem mascarar isso.
-  return expiredFailure ?? firstFailure!;
+  return { ...(expiredFailure ?? firstFailure!), candidates: hints.join(" | ") };
 }
 
 /**
