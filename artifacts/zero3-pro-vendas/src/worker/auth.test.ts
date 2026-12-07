@@ -224,6 +224,109 @@ test("rejects a local JWT signed for another Clerk issuer before user lookup", a
   }
 });
 
+test("accepts a session issued through this Worker's own Clerk proxy (iss = origin + /api/__clerk)", async () => {
+  const lookup = mockClerkUserLookup("admin@example.test");
+  try {
+    const result = await getAuthContext(
+      requestWithSession(makeSessionToken({ iss: `${testOrigin}/api/__clerk` })),
+      makeWorkerEnv(),
+    );
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.context.authorized, true);
+  } finally {
+    lookup.restore();
+  }
+});
+
+test("rejects a proxy issuer from another origin or path before user lookup", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    requests.push(String(input));
+    return Response.json({});
+  }) as typeof fetch;
+  try {
+    for (const iss of [
+      "https://attacker.example/api/__clerk",
+      `${testOrigin}/api/__clerk/extra`,
+      `${testOrigin}/__clerk`,
+    ]) {
+      const result = await getAuthContext(
+        requestWithSession(makeSessionToken({ iss })),
+        makeWorkerEnv(),
+      );
+      assert.equal(result.ok, false, iss);
+      if (!result.ok) assert.equal(result.code, "session_invalid", iss);
+    }
+    assert.deepEqual(requests, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+// Cookies de outra instância Clerk no mesmo subdomínio workers.dev (ex.: produção).
+const foreignKeyPair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+function makeForeignToken(): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "prod-key" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    azp: testOrigin, exp: now + 300, iat: now, iss: "https://clerk.production.example", sub: "user_prod", sid: "sess_prod",
+  })).toString("base64url");
+  const signature = signJwt("RSA-SHA256", Buffer.from(`${header}.${payload}`), foreignKeyPair.privateKey).toString("base64url");
+  return `${header}.${payload}.${signature}`;
+}
+
+function requestWithCookie(cookie: string): Request {
+  return new Request(`${testOrigin}/api/access-status`, { headers: { origin: testOrigin, cookie } });
+}
+
+test("a __session from another Clerk instance does not hide this instance's session", async () => {
+  const lookup = mockClerkUserLookup("admin@example.test");
+  try {
+    for (const cookie of [
+      `__session=${makeForeignToken()}; __session=${makeSessionToken()}`,
+      `__session=${makeForeignToken()}; __session_AbC123xy=${makeSessionToken()}`,
+      `__session_AbC123xy=${makeSessionToken()}; __session=${makeForeignToken()}`,
+    ]) {
+      const result = await getAuthContext(requestWithCookie(cookie), makeWorkerEnv());
+      assert.equal(result.ok, true, cookie.slice(0, 30));
+      if (result.ok) assert.equal(result.context.userId, "user_test");
+    }
+  } finally {
+    lookup.restore();
+  }
+});
+
+test("only sessions from another Clerk instance are still rejected before user lookup", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    requests.push(String(input));
+    return Response.json({});
+  }) as typeof fetch;
+  try {
+    const result = await getAuthContext(
+      requestWithCookie(`__session=${makeForeignToken()}; __session_zz=${makeForeignToken()}`),
+      makeWorkerEnv(),
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, "session_invalid");
+    assert.deepEqual(requests, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("an expired session of this instance is reported as expired even with foreign cookies", async () => {
+  const past = Math.floor(Date.now() / 1000) - 3600;
+  const result = await getAuthContext(
+    requestWithCookie(`__session=${makeForeignToken()}; __session_AbC123xy=${makeSessionToken({ iat: past - 60, exp: past })}`),
+    makeWorkerEnv(),
+  );
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.code, "session_expired");
+});
+
 test("rejects expired local JWTs before user lookup", async () => {
   const originalFetch = globalThis.fetch;
   const requests: string[] = [];

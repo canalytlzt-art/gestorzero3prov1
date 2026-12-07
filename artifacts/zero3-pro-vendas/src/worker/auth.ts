@@ -6,6 +6,8 @@ import {
 import type { AuthContext, WorkerEnv } from "./types";
 import { usesClerkUserIds } from "./auth-mode";
 
+const CLERK_PROXY_PATH = "/api/__clerk";
+
 type AuthFailure = {
   ok: false;
   status: number;
@@ -198,17 +200,48 @@ function requestOrigin(
   return origin;
 }
 
+/**
+ * Todos os tokens de sessão Clerk candidatos, em ordem de preferência.
+ * Vários Workers do mesmo subdomínio workers.dev (ex.: produção e teste em
+ * <conta>.workers.dev) podem compartilhar cookies do Clerk de instâncias diferentes,
+ * inclusive dois "__session" com o mesmo nome. Por isso: primeiro os cookies com sufixo
+ * da instância (__session_<sufixo>), depois cada "__session" e "__session_legacy", e por
+ * fim o bearer. Cada candidato é verificado por assinatura; só o da instância configurada passa.
+ */
+export function sessionTokenCandidates(request: Request): string[] {
+  const suffixed: string[] = [];
+  const plain: string[] = [];
+  const legacy: string[] = [];
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const separator = part.indexOf("=");
+    if (separator < 0) continue;
+    const name = part.slice(0, separator).trim();
+    if (name !== "__session" && !name.startsWith("__session_")) continue;
+    let value: string;
+    try {
+      value = decodeURIComponent(part.slice(separator + 1).trim());
+    } catch {
+      continue;
+    }
+    if (!value) continue;
+    if (name === "__session") plain.push(value);
+    else if (name === "__session_legacy") legacy.push(value);
+    else suffixed.push(value);
+  }
+  const candidates = [...suffixed, ...plain, ...legacy];
+  const bearer = request.headers.get("authorization");
+  if (bearer?.startsWith("Bearer ")) {
+    const value = bearer.slice(7).trim();
+    if (value) candidates.push(value);
+  }
+  return [...new Set(candidates)].slice(0, 8);
+}
+
 export function sessionToken(request: Request): string | null {
   // The web app authenticates with Clerk's same-origin session cookie.
   // Prefer it over an incidental Authorization header; bearer remains a fallback
   // for clients that cannot send browser cookies.
-  const cookie = cookieValue(request, "__session") ??
-    cookieValue(request, "__session_legacy");
-  if (cookie) return cookie;
-
-  const bearer = request.headers.get("authorization");
-  if (bearer?.startsWith("Bearer ")) return bearer.slice(7).trim() || null;
-  return null;
+  return sessionTokenCandidates(request)[0] ?? null;
 }
 
 async function verifiedUserId(
@@ -217,8 +250,8 @@ async function verifiedUserId(
   issuer: string,
   authorizedOrigin: string,
 ): Promise<string | AuthFailure> {
-  const token = sessionToken(request);
-  if (!token) {
+  const tokens = sessionTokenCandidates(request);
+  if (tokens.length === 0) {
     return authFailure(
       401,
       "session_missing",
@@ -226,20 +259,39 @@ async function verifiedUserId(
     );
   }
 
-  try {
-    const claims = await verifyToken(token, {
-      jwtKey,
-      issuer,
-      authorizedParties: [authorizedOrigin],
-    });
-    return typeof claims.sub === "string" && claims.sub &&
-      typeof claims.sid === "string" && claims.sid.length > 0 &&
-      claims.azp === authorizedOrigin && claims.iss === issuer
-      ? claims.sub
-      : authFailure(401, "session_invalid", "A sessão Clerk não contém um usuário válido. Entre novamente.");
-  } catch (error) {
-    return classifyTokenVerificationFailure(error);
+  // Com o proxy do próprio Worker (/api/__clerk), o Clerk pode emitir o token com
+  // iss = URL do proxy em vez da Frontend API. Aceita só esse proxy, na MESMA origem já
+  // autorizada; a assinatura continua exigindo a chave pública da instância (jwtKey).
+  const acceptedIssuers = [issuer, `${authorizedOrigin}${CLERK_PROXY_PATH}`];
+  let firstFailure: AuthFailure | null = null;
+  let expiredFailure: AuthFailure | null = null;
+  for (const token of tokens) {
+    let failure: AuthFailure;
+    try {
+      const claims = await verifyToken(token, {
+        jwtKey,
+        issuer: acceptedIssuers,
+        authorizedParties: [authorizedOrigin],
+      });
+      if (
+        typeof claims.sub === "string" && claims.sub &&
+        typeof claims.sid === "string" && claims.sid.length > 0 &&
+        claims.azp === authorizedOrigin && acceptedIssuers.includes(String(claims.iss))
+      ) {
+        return claims.sub;
+      }
+      failure = authFailure(401, "session_invalid", "A sessão Clerk não contém um usuário válido. Entre novamente.");
+    } catch (error) {
+      failure = classifyTokenVerificationFailure(error);
+    }
+    // Falha de infraestrutura do verificador: não adianta tentar os demais.
+    if (failure.status === 503) return failure;
+    if (failure.code === "session_expired") expiredFailure ??= failure;
+    firstFailure ??= failure;
   }
+  // Se a sessão desta instância só expirou, o navegador renova; os demais candidatos
+  // (de outra instância) não devem mascarar isso.
+  return expiredFailure ?? firstFailure!;
 }
 
 /**
@@ -426,7 +478,7 @@ export async function proxyClerkRequest(
   }
 
   const incomingUrl = new URL(request.url);
-  const proxyPath = "/api/__clerk";
+  const proxyPath = CLERK_PROXY_PATH;
   const upstreamPath = incomingUrl.pathname.slice(proxyPath.length) || "/";
   const upstream = new URL("https://frontend-api.clerk.dev");
   upstream.pathname = upstreamPath;
