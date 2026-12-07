@@ -13,8 +13,8 @@
     {
       "binding": "DB",
       "database_name": "zero3-pro-gestao-db-teste",
-      // Deliberately non-production placeholder; replace only after a separate test D1 is provisioned.
-      "database_id": "00000000-0000-4000-8000-000000000001",
+      // D1 exclusivo do ambiente de teste (criado em 2026-12-07). NUNCA o da produção (e2cf36df-…).
+      "database_id": "df0caf69-35d2-4648-a90d-0722ed54ce17",
       "migrations_dir": "../../scripts/d1/migrations"
     }
   ],

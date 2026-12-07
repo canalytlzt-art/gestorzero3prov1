@@ -1,6 +1,6 @@
 # Ambiente de teste na Cloudflare — gestorzero3prov1 (NÃO publicado)
 
-Nada aqui foi executado na Cloudflare. **Publicar exige autorização explícita do usuário.**
+Publicação autorizada pelo usuário em 2026-12-07. Feito: banco D1 de teste criado e `wrangler.test.jsonc` apontado para ele. Os passos seguintes (migrações remotas, secrets, deploy) são bloqueados pelo guarda e rodados pelo usuário.
 
 ## 1. Separação dos ambientes
 
@@ -9,7 +9,7 @@ Nada aqui foi executado na Cloudflare. **Publicar exige autorização explícita
 | Repositório GitHub | `canalytlzt-art/zero3-gestor`, envio travado | `canalytlzt-art/gestorzero3prov1`, branch `feat/zero3-timer` |
 | Configuração | `artifacts/zero3-pro-vendas/wrangler.jsonc`, intocada | `artifacts/zero3-pro-vendas/wrangler.test.jsonc` |
 | Worker | `zero3-gestor` | `zero3-gestor-teste` (só `workers.dev`, sem rota nem domínio próprio) |
-| D1 | `zero3-pro-gestao-db` (`e2cf36df-…`) | `zero3-pro-gestao-db-teste`, novo. Hoje o id ainda é um placeholder, `00000000-0000-4000-8000-000000000001`. |
+| D1 | `zero3-pro-gestao-db` (`e2cf36df-…`) | `zero3-pro-gestao-db-teste` (`df0caf69-35d2-4648-a90d-0722ed54ce17`), criado em 2026-12-07, região ENAM |
 | Durable Object | nenhum | `TIMER_ROOM` → `TimerRoom`, migração `timer-v1` |
 | Login (Clerk) | instância de produção | instância de **desenvolvimento**, com chaves próprias |
 | Dados | reais | só fictícios; nunca copiar dados da produção |
