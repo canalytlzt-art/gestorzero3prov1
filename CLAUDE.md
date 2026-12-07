@@ -13,6 +13,12 @@ Detalhes históricos e regras de domínio: @replit.md. Arquitetura do Timer: @do
 - Permissões sempre validadas no backend (`src/worker/timer/access.ts` + `can()` do motor).
 
 ## Mapa
+
+No Worker de teste, autorize administradores exclusivamente por `ZERO3_ALLOWED_USER_IDS`.
+Para head coach e coach, configure `ZERO3_TIMER_MEMBER_IDS` como objeto JSON que associa cada
+Clerk User ID aprovado ao ID de um profissional ativo de `timer_members`. O perfil vem do D1.
+O pareamento da TV continua específico da sala. O cadastro de um e-mail no Gestor, por si só,
+não concede acesso ao teste. A cópia de dados reais exige aprovação específica da operação.
 - `artifacts/zero3-pro-vendas/` — SPA React 19 + Vite **e** Cloudflare Worker (`src/worker/index.ts`, D1 `DB`, assets).
 - `artifacts/zero3-pro-vendas/src/features/timer/` — UI do Timer (backends HTTP e demo, páginas, TV, áudio).
 - `artifacts/zero3-pro-vendas/src/worker/timer/` — rotas `/api/timer/*`, Durable Object `TimerRoom`, acesso e D1.
