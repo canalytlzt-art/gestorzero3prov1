@@ -18,29 +18,73 @@ O usuário autorizou a publicação em 2026-12-07.
 
 Nenhum recurso é compartilhado: nome do Worker, banco, Durable Object, chaves e URL são diferentes.
 
-Toda publicação de teste usa **sempre** `--config wrangler.test.jsonc`. Os scripts `deploy:cloudflare` e `deploy:cloudflare:test` têm nomes parecidos: o primeiro publica a produção e não deve ser usado nesta fase.
+Toda publicação de teste usa **sempre** `wrangler.test.jsonc`. Os scripts `deploy:cloudflare` e `deploy:cloudflare:test` têm nomes parecidos: o primeiro publica a produção e não deve ser usado nesta fase.
 
-## 2. Validado localmente (sem Cloudflare)
-- As 11 migrações (`0001`–`0011`) foram aplicadas do zero num D1 local (`--local --config wrangler.test.jsonc`), sem erro.
-- O build de produção do app passou.
-- O empacotamento em modo de teste (dry-run, `wrangler.test.jsonc`) passou: 683 KiB, com os bindings `TIMER_ROOM` (Durable Object), `DB` (`zero3-pro-gestao-db-teste`) e `ASSETS`.
-- Workers 30/30; node 197 aprovados (4 falhas antigas por falta do `python3`).
+## 2. Comandos oficiais do ambiente de teste (na raiz do repositório)
 
-## 3. Configuração do Workers Builds
+| Comando | O que faz |
+|---|---|
+| `pnpm run cf:test:build` | Typecheck de todo o monorepo, trava de isolamento e build **só** do Gestor (`zero3-pro-vendas`). O `mockup-sandbox` não é compilado. |
+| `pnpm run cf:test:dry-run` | Trava de isolamento e empacotamento do Worker, sem publicar. Usa o `dist` já gerado e não recompila. |
+| `pnpm run cf:test:deploy` | Trava de isolamento, migrações no D1 de teste e publicação do Worker `gestorzero3prov1`. Usa o `dist` já gerado e não recompila. |
+
+**Trava de isolamento** (`artifacts/zero3-pro-vendas/scripts/check-test-env.mjs`): interrompe o build ou o deploy se:
+- o Worker for `zero3-gestor`;
+- o D1 for o de produção ou ainda o placeholder;
+- faltar o Durable Object `TIMER_ROOM` ou a migração `timer-v1`;
+- houver rota ou domínio próprio;
+- a chave do Clerk não for `pk_test_`;
+- o proxy do Clerk não for `https://gestorzero3prov1.<subdominio>.workers.dev/api/__clerk`;
+- `VITE_ZERO3_DEMO` estiver definido.
+
+**Build sem dependências de desenvolvimento** (`vite.config.ts`):
+- `PORT` só é exigido no servidor de desenvolvimento; no build tem um valor padrão.
+- `BASE_PATH` tem padrão `/` (o Worker serve o app na raiz).
+- Os plugins do Replit (overlay de erro, cartographer, dev-banner) e a prévia com login e dados fictícios ficam fora do build.
+- Um build com `VITE_ZERO3_DEMO` é recusado.
+- No `mockup-sandbox`, `PORT` e `BASE_PATH` também deixaram de ser obrigatórios no build. Com isso, o `pnpm run build` da raiz volta a funcionar, embora não seja usado na publicação.
+
+**Scripts de instalação bloqueados pelo pnpm:** `workerd` e `@clerk/shared` foram revisados e seguem sem rodar (declarados em `ignoredBuiltDependencies`).
+- `workerd`: o binário chega pela dependência de plataforma.
+- `@clerk/shared`: o script só imprime o aviso de telemetria.
+
+## 3. Validado localmente (sem Cloudflare), em clone limpo
+- `pnpm install --frozen-lockfile` limpo, sem aviso de scripts bloqueados.
+- `pnpm run build` da raiz, sem `PORT` nem `BASE_PATH`, passou com todos os pacotes. Era o comando que falhava na Cloudflare.
+- `pnpm run cf:test:build` passou: typecheck de todo o monorepo e build do Gestor.
+  - O `dist` não contém o backend de demonstração nem os shims do Clerk.
+  - O `dist` traz o proxy do Clerk do Worker de teste.
+- `pnpm run cf:test:dry-run` passou: 683 KiB, com os bindings `TIMER_ROOM` (Durable Object), `DB` (`zero3-pro-gestao-db-teste`) e `ASSETS`.
+- A trava recusou, como esperado:
+  - build sem variáveis;
+  - chave `pk_live_`;
+  - proxy apontando para `zero3-gestor`;
+  - `database_id` da produção;
+  - build com `VITE_ZERO3_DEMO=1`.
+- As 11 migrações (`0001`–`0011`) foram aplicadas do zero num D1 local, sem erro.
+- Testes:
+  - Workers 30/30;
+  - node 197 aprovados, 1 ignorado e 4 falhas antigas (exportação XLSX chama `python3`, ausente no Windows).
+- Prévia local: Lançamentos, Scoreboard, Gráficos, Ocupação, Calendário, Biblioteca e Coach abriram, sem erros no console.
+
+## 4. Configuração do Workers Builds
 Caminho no painel da Cloudflare: Workers → `gestorzero3prov1` → Settings → Build.
-
-O build padrão (`pnpm run build` na raiz) compila todos os pacotes e falha no `mockup-sandbox` por falta de `PORT`. Use exatamente:
 
 | Campo | Valor |
 |---|---|
 | Git repository | `canalytlzt-art/gestorzero3prov1` |
 | Branch do build | `feat/zero3-timer` |
 | Root directory | `/` (raiz do repositório) |
-| Build command | `pnpm --filter @workspace/zero3-pro-vendas run build:cloudflare:test` |
-| Deploy command | `cd artifacts/zero3-pro-vendas && npx wrangler d1 migrations apply DB --remote --config wrangler.test.jsonc && npx wrangler deploy --config wrangler.test.jsonc` |
+| Build command | `pnpm run cf:test:build` |
+| Deploy command | `pnpm run cf:test:deploy` |
 | Deploy de outras branches | desligado |
 
-**Nunca** deixe o deploy command sem `--config wrangler.test.jsonc`. Na pasta do app, sem esse parâmetro, ele usaria o `wrangler.jsonc` da produção.
+**Nunca** use `npx wrangler deploy` sem `--config wrangler.test.jsonc` no deploy command. Na pasta do app, sem esse parâmetro, ele usaria o `wrangler.jsonc` da produção. O `cf:test:deploy` já passa o arquivo certo e roda a trava antes.
+
+**Bindings** (vêm do `wrangler.test.jsonc`; não é preciso criar no painel):
+- `DB` → D1 `zero3-pro-gestao-db-teste` (`df0caf69-35d2-4648-a90d-0722ed54ce17`);
+- `TIMER_ROOM` → Durable Object `TimerRoom` (migração `timer-v1`);
+- `ASSETS` → `dist/public`.
 
 **Variáveis do build** (Settings → Build → Variables and secrets), usadas pelo Vite:
 - `VITE_CLERK_PUBLISHABLE_KEY` = `pk_test_…` (Clerk *Development*)
@@ -53,7 +97,7 @@ O build padrão (`pnpm run build` na raiz) compila todos os pacotes e falha no `
 
 **Banco:** as migrações rodam dentro do deploy command e só atingem o banco de teste (`df0caf69-…`). São aditivas, e as que já foram aplicadas são puladas.
 
-## 4. Depois do primeiro build verde
+## 5. Depois do primeiro build verde
 Abra `https://gestorzero3prov1.<subdominio>.workers.dev` e faça o roteiro do coach (ver `V15_ENTREGA.md` §6):
 - login;
 - Timer → Administração: criar salas e coaches de teste;
@@ -64,12 +108,12 @@ Abra `https://gestorzero3prov1.<subdominio>.workers.dev` e faça o roteiro do co
 1. Rodar o build com as variáveis `VITE_*` e mais `PORT=5173`, `BASE_PATH=/` e `NODE_ENV=production`.
 2. Publicar com o wrangler, sempre com `--config wrangler.test.jsonc`.
 
-## 5. Reversão
+## 6. Reversão
 - **Worker de teste:** `npx wrangler delete --name gestorzero3prov1`. Não afeta a produção.
 - **Banco de teste:** `npx wrangler d1 delete zero3-pro-gestao-db-teste`. Apagar só esse nome, nunca `zero3-pro-gestao-db`.
 - Os dois comandos de exclusão estão bloqueados pelo guarda do projeto; o usuário roda manualmente.
 
-## 6. Depois, se for para produção (não agora)
+## 7. Depois, se for para produção (não agora)
 Exige plano próprio:
 - backup do D1 de produção;
 - aplicar `0009`–`0011` na produção;

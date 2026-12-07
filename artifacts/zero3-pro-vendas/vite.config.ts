@@ -5,7 +5,12 @@ import { defineConfig } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
-const rawPort = process.env.PORT;
+export default defineConfig(async ({ command }) => {
+const isBuild = command === 'build';
+
+// PORT só importa para o servidor de desenvolvimento/preview (Replit, prévia local).
+// No build ele não é usado, então não pode interromper a compilação.
+const rawPort = process.env.PORT ?? (isBuild ? '5173' : undefined);
 
 if (!rawPort) {
   throw new Error(
@@ -19,26 +24,31 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-const basePath = process.env.BASE_PATH;
+// O Worker serve o SPA na raiz do domínio; BASE_PATH só muda em hospedagens com subcaminho (Replit).
+const basePath = process.env.BASE_PATH || '/';
 
-if (!basePath) {
-  throw new Error(
-    'BASE_PATH environment variable is required but was not provided.',
-  );
+if (!basePath.startsWith('/')) {
+  throw new Error(`BASE_PATH must start with "/": "${basePath}"`);
 }
 
 // Prévia local (node scripts/dev/timer-demo.mjs): API com a lógica real do Worker sobre SQLite em
-// memória + usuário fictício no lugar do Clerk. Nunca ativa no build de produção.
-const demoPreview = process.env.VITE_ZERO3_DEMO === '1' && process.env.NODE_ENV !== 'production';
+// memória + usuário fictício no lugar do Clerk. Só existe no servidor de desenvolvimento.
+// Um build com VITE_ZERO3_DEMO=1 embutiria o backend fictício no app publicado: é recusado.
+if (isBuild && process.env.VITE_ZERO3_DEMO) {
+  throw new Error('VITE_ZERO3_DEMO não pode estar definido no build publicado (autenticação/dados fictícios).');
+}
+const demoPreview = !isBuild && process.env.VITE_ZERO3_DEMO === '1' && process.env.NODE_ENV !== 'production';
 
-export default defineConfig({
+return {
   base: basePath,
   plugins: [
     react(),
     tailwindcss({ optimize: false }),
-    runtimeErrorOverlay(),
+    // Overlay de erros do Replit: só no servidor de desenvolvimento.
+    ...(isBuild ? [] : [runtimeErrorOverlay()]),
     ...(demoPreview ? [await import('./dev/demo-api-plugin').then((m) => m.zero3DemoApi())] : []),
-    ...(process.env.NODE_ENV !== 'production' &&
+    ...(!isBuild &&
+    process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
       ? [
           await import('@replit/vite-plugin-cartographer').then((m) =>
@@ -88,4 +98,5 @@ export default defineConfig({
     host: '0.0.0.0',
     allowedHosts: true,
   },
+};
 });
