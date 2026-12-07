@@ -4,6 +4,9 @@
   "name": "gestorzero3prov1",
   "main": "./src/worker/index.ts",
   "compatibility_date": "2026-10-26",
+  // Mantém as variáveis cadastradas no painel (CLERK_*, ZERO3_ALLOWED_EMAILS) a cada deploy;
+  // nenhuma variável de ambiente fica neste arquivo nem no GitHub.
+  "keep_vars": true,
   "assets": {
     "directory": "./dist/public",
     "binding": "ASSETS",

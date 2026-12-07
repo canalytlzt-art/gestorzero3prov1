@@ -49,6 +49,8 @@ const doBinding = cfg.durable_objects?.bindings?.find((b) => b.name === "TIMER_R
 if (!doBinding) errors.push("Durable Object TIMER_ROOM → TimerRoom ausente.");
 if (!(cfg.migrations ?? []).some((m) => (m.new_sqlite_classes ?? []).includes("TimerRoom"))) errors.push("Migração do Durable Object (new_sqlite_classes: TimerRoom) ausente.");
 if (cfg.routes || cfg.route) errors.push("O ambiente de teste não pode ter rotas/domínio próprio (só workers.dev).");
+if (cfg.keep_vars !== true) errors.push("wrangler.test.jsonc precisa de \"keep_vars\": true (o deploy não pode apagar as variáveis do painel).");
+if (cfg.vars && Object.keys(cfg.vars).length) errors.push("Não declare \"vars\" em wrangler.test.jsonc: variáveis ficam só no painel da Cloudflare.");
 
 if (mode === "build") {
   const pk = process.env.VITE_CLERK_PUBLISHABLE_KEY ?? "";

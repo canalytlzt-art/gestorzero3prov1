@@ -95,7 +95,36 @@ Caminho no painel da Cloudflare: Workers → `gestorzero3prov1` → Settings →
 - `CLERK_AUTHORIZED_PARTIES` = `https://gestorzero3prov1.<subdominio>.workers.dev`;
 - `ZERO3_ALLOWED_EMAILS` = os e-mails liberados, separados por vírgula.
 
+`wrangler.test.jsonc` tem `"keep_vars": true`: o deploy **não apaga** as variáveis cadastradas no painel. Os secrets já são sempre preservados.
+
 **Banco:** as migrações rodam dentro do deploy command e só atingem o banco de teste (`df0caf69-…`). São aditivas, e as que já foram aplicadas são puladas.
+
+**Dados reais do Gestor no teste:** opcional, ver `COPIA_DADOS_TESTE.md`.
+
+## 4.1 Clerk Development reutilizável (todas as versões de teste)
+Crie **uma** aplicação no Clerk só para desenvolvimento, por exemplo "Zero3 PRO — Desenvolvimento", e use a instância *Development* dela em todas as versões de teste. Ela nunca é usada na produção.
+
+| Onde achar (painel Clerk → Development → API keys) | Vai para | Formato |
+|---|---|---|
+| Publishable key | `VITE_CLERK_PUBLISHABLE_KEY` (build) | `pk_test_…` |
+| Secret key | `CLERK_SECRET_KEY` (secret do Worker) | `sk_test_…` |
+| JWT public key (PEM) | `CLERK_JWT_KEY` (secret) | `-----BEGIN PUBLIC KEY-----…` |
+| Frontend API URL | `CLERK_ISSUER` | `https://<slug>.clerk.accounts.dev`, só a origem, sem caminho |
+
+- **Mesma instância em tudo:** as 4 chaves precisam vir da mesma instância Development. Misturar com a produção dá `clerk_instance_mismatch` ou `session_invalid`.
+- **Nova versão de teste** (outro Worker):
+  - reutilize as mesmas 4 chaves;
+  - troque só `VITE_CLERK_PROXY_URL` e `CLERK_AUTHORIZED_PARTIES` pela URL do novo Worker. `CLERK_AUTHORIZED_PARTIES` aceita várias origens separadas por vírgula.
+- **Usuários:**
+  - a instância Development tem usuários próprios; cada pessoa cria a conta nela (Google ou e-mail) na primeira entrada no teste;
+  - o acesso ao Gestor é pelo **e-mail principal verificado** estar em `ZERO3_ALLOWED_EMAILS`;
+  - os perfis do Timer (coach, head coach) são cadastrados por e-mail em Timer → Administração.
+- **Proxy:** o Clerk suporta proxy também em instâncias Development. O Worker atende em `/api/__clerk` e repassa para a Frontend API.
+  - Na primeira entrada, confirme que o login conclui.
+  - Se o Worker responder `session_invalid` por emissor, confira o `CLERK_ISSUER` com o `iss` do token de sessão. Este ponto só se confirma no login real.
+- **A trava de isolamento recusa o build se:**
+  - a chave não for `pk_test_`;
+  - o proxy não for `https://gestorzero3prov1.<subdominio>.workers.dev/api/__clerk`.
 
 ## 5. Depois do primeiro build verde
 Abra `https://gestorzero3prov1.<subdominio>.workers.dev` e faça o roteiro do coach (ver `V15_ENTREGA.md` §6):
