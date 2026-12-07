@@ -38,6 +38,12 @@ export interface WorkerEnv {
   CLERK_JWT_KEY?: string;
   CLERK_ISSUER?: string;
   ZERO3_ALLOWED_EMAILS?: string;
+  /**
+   * Somente ambiente de TESTE (gestorzero3prov1): lista de Clerk User IDs (user_…) autorizados.
+   * Quando definida, a autorização é pelo ID e o e-mail verificado deixa de ser obrigatório.
+   * A produção não define esta variável e mantém a regra por e-mail verificado.
+   */
+  ZERO3_ALLOWED_USER_IDS?: string;
   CLERK_AUTHORIZED_PARTIES?: string;
 }
 

@@ -115,10 +115,18 @@ Crie **uma** aplicação no Clerk só para desenvolvimento, por exemplo "Zero3 P
 - **Nova versão de teste** (outro Worker):
   - reutilize as mesmas 4 chaves;
   - troque só `VITE_CLERK_PROXY_URL` e `CLERK_AUTHORIZED_PARTIES` pela URL do novo Worker. `CLERK_AUTHORIZED_PARTIES` aceita várias origens separadas por vírgula.
-- **Usuários:**
-  - a instância Development tem usuários próprios; cada pessoa cria a conta nela (Google ou e-mail) na primeira entrada no teste;
-  - o acesso ao Gestor é pelo **e-mail principal verificado** estar em `ZERO3_ALLOWED_EMAILS`;
-  - os perfis do Timer (coach, head coach) são cadastrados por e-mail em Timer → Administração.
+- **Usuários (teste, decisão de 2026-12-07): autorização por Clerk User ID**
+  - Os usuários são cadastrados manualmente no painel do Clerk Development (Users → Create user), **sem verificação de e-mail**.
+  - Cada ID (`user_…`, em Users → usuário) entra em `ZERO3_ALLOWED_USER_IDS`, separados por vírgula.
+  - Com essa variável definida:
+    - o Worker autoriza pelo ID e não exige e-mail verificado;
+    - a sessão continua validada por assinatura, emissor, validade e origem;
+    - quem não está na lista recebe 403;
+    - um ID mal formado bloqueia todo mundo (`admin_user_ids_invalid`).
+  - E-mail não verificado nunca é usado como identidade.
+  - Usuários da lista entram como administradores, inclusive no Timer.
+  - O perfil de coach por e-mail (Timer → Administração) só vale para quem tem e-mail verificado.
+  - A produção não define `ZERO3_ALLOWED_USER_IDS` e mantém a regra antiga: e-mail verificado em `ZERO3_ALLOWED_EMAILS`.
 - **Proxy:** o Clerk suporta proxy também em instâncias Development. O Worker atende em `/api/__clerk` e repassa para a Frontend API.
   - Na primeira entrada, confirme que o login conclui.
   - Se o Worker responder `session_invalid` por emissor, confira o `CLERK_ISSUER` com o `iss` do token de sessão. Este ponto só se confirma no login real.

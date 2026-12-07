@@ -19,8 +19,17 @@ type AuthValidation =
   | AuthFailure;
 
 type EmailValidation =
-  | { ok: true; email: string }
+  | { ok: true; email: string | null }
   | AuthFailure;
+
+function csvSet(value: string | undefined, lowerCase: boolean): Set<string> {
+  return new Set(
+    (value ?? "")
+      .split(",")
+      .map((entry) => (lowerCase ? entry.trim().toLocaleLowerCase("en-US") : entry.trim()))
+      .filter(Boolean),
+  );
+}
 
 const authFailure = (
   status: number,
@@ -230,9 +239,16 @@ async function verifiedUserId(
   }
 }
 
+/**
+ * Consulta o usuário na API do Clerk (confirma a instância e a chave secreta).
+ * requireVerified=true (produção): exige e-mail principal verificado.
+ * requireVerified=false (teste com ZERO3_ALLOWED_USER_IDS): não exige; um e-mail não verificado
+ * é descartado (email=null) para nunca servir de identidade (ex.: vínculo de coach por e-mail).
+ */
 async function verifiedPrimaryEmail(
   userId: string,
   secretKey: string,
+  requireVerified = true,
 ): Promise<EmailValidation> {
   let response: Response;
   try {
@@ -307,6 +323,7 @@ async function verifiedPrimaryEmail(
     typeof primary?.email_address !== "string" ||
     primary.verification?.status !== "verified"
   ) {
+    if (!requireVerified) return { ok: true, email: null };
     return authFailure(
       403,
       "verified_email_required",
@@ -361,16 +378,22 @@ export async function getAuthContext(
   );
   if (typeof verifiedId !== "string") return verifiedId;
 
-  const emailResult = await verifiedPrimaryEmail(verifiedId, secretKey);
+  // Modo por ID (somente o ambiente de teste define ZERO3_ALLOWED_USER_IDS).
+  const allowedUserIds = csvSet(env.ZERO3_ALLOWED_USER_IDS, false);
+  if ([...allowedUserIds].some((id) => !/^user_[A-Za-z0-9]+$/.test(id))) {
+    return authFailure(
+      503,
+      "admin_user_ids_invalid",
+      "ZERO3_ALLOWED_USER_IDS deve conter apenas Clerk User IDs (user_…) separados por vírgula.",
+    );
+  }
+  const byUserId = allowedUserIds.size > 0;
+
+  const emailResult = await verifiedPrimaryEmail(verifiedId, secretKey, !byUserId);
   if (!emailResult.ok) return emailResult;
 
-  const allowedEmails = new Set(
-    (env.ZERO3_ALLOWED_EMAILS ?? "")
-      .split(",")
-      .map((value) => value.trim().toLocaleLowerCase("en-US"))
-      .filter(Boolean),
-  );
-  if (allowedEmails.size === 0) {
+  const allowedEmails = csvSet(env.ZERO3_ALLOWED_EMAILS, true);
+  if (!byUserId && allowedEmails.size === 0) {
     return authFailure(
       503,
       "admin_allowlist_missing",
@@ -378,12 +401,15 @@ export async function getAuthContext(
     );
   }
 
+  const email = emailResult.email;
   return {
     ok: true,
     context: {
       userId: verifiedId,
-      email: emailResult.email,
-      authorized: allowedEmails.has(emailResult.email),
+      email,
+      authorized:
+        (byUserId && allowedUserIds.has(verifiedId)) ||
+        (email !== null && allowedEmails.has(email)),
     },
   };
 }

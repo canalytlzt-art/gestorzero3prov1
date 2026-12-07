@@ -668,3 +668,106 @@ test("GET /api/access-status preserves ZERO3_ALLOWED_EMAILS and blocks non-admin
     mock.restore();
   }
 });
+
+// ---------------------------------------------------------------------------
+// Ambiente de teste: autorização por Clerk User ID (ZERO3_ALLOWED_USER_IDS).
+// ---------------------------------------------------------------------------
+
+function mockClerkUser(user: Record<string, unknown>): () => void {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json(user)) as typeof fetch;
+  return () => {
+    globalThis.fetch = originalFetch;
+  };
+}
+
+const unverifiedUser = {
+  primary_email_address_id: "email_test",
+  email_addresses: [{ id: "email_test", email_address: "admin@example.test", verification: { status: "unverified" } }],
+};
+
+test("user-ID mode authorizes a listed Clerk user without a verified e-mail", async () => {
+  const restore = mockClerkUser(unverifiedUser);
+  try {
+    const result = await getAuthContext(
+      requestWithSession(makeSessionToken()),
+      makeWorkerEnv({ ZERO3_ALLOWED_USER_IDS: "user_other, user_test", ZERO3_ALLOWED_EMAILS: undefined }),
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.context.userId, "user_test");
+    assert.equal(result.context.authorized, true);
+    // E-mail não verificado nunca vira identidade (vínculo de coach por e-mail).
+    assert.equal(result.context.email, null);
+  } finally {
+    restore();
+  }
+});
+
+test("user-ID mode blocks a signed-in user that is not listed, even with an allowlisted unverified e-mail", async () => {
+  const restore = mockClerkUser(unverifiedUser);
+  try {
+    const result = await getAuthContext(
+      requestWithSession(makeSessionToken({ sub: "user_intruder" })),
+      makeWorkerEnv({ ZERO3_ALLOWED_USER_IDS: "user_test", ZERO3_ALLOWED_EMAILS: "admin@example.test" }),
+    );
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+    assert.equal(result.context.authorized, false);
+
+    const response = await worker.fetch(
+      workerRequest("/api/sales", makeSessionToken({ sub: "user_intruder" })),
+      makeWorkerEnv({ ZERO3_ALLOWED_USER_IDS: "user_test" }),
+    );
+    assert.equal(response.status, 403);
+  } finally {
+    restore();
+  }
+});
+
+test("user-ID mode still verifies the session signature before any lookup", async () => {
+  let lookups = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    lookups++;
+    return Response.json(unverifiedUser);
+  }) as typeof fetch;
+  try {
+    const forged = `${makeSessionToken().split(".").slice(0, 2).join(".")}.assinatura-falsa`;
+    const result = await getAuthContext(
+      requestWithSession(forged),
+      makeWorkerEnv({ ZERO3_ALLOWED_USER_IDS: "user_test" }),
+    );
+    assert.equal(result.ok, false);
+    assert.equal(lookups, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("user-ID mode fails closed on malformed IDs", async () => {
+  const restore = mockClerkUser(unverifiedUser);
+  try {
+    const result = await getAuthContext(
+      requestWithSession(makeSessionToken()),
+      makeWorkerEnv({ ZERO3_ALLOWED_USER_IDS: "user_test,admin@example.test" }),
+    );
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.equal(result.code, "admin_user_ids_invalid");
+  } finally {
+    restore();
+  }
+});
+
+test("without ZERO3_ALLOWED_USER_IDS the production rule (verified e-mail) is unchanged", async () => {
+  const restore = mockClerkUser(unverifiedUser);
+  try {
+    const result = await getAuthContext(requestWithSession(makeSessionToken()), makeWorkerEnv());
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.equal(result.code, "verified_email_required");
+  } finally {
+    restore();
+  }
+});
