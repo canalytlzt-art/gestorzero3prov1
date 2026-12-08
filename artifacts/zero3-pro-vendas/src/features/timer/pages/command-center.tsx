@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearch } from 'wouter';
 import {
-  BellRing, Check, ChevronLeft, ChevronRight, Clock3, Flag, ListChecks, Megaphone, Minus, Monitor, NotebookPen, Pause, PenSquare, Play, Plus, RotateCcw, Square, Timer, Tv, Undo2, Volume2, VolumeX, X,
+  BellRing, Check, ChevronLeft, ChevronRight, Clock3, Flag, ListChecks, Megaphone, Minus, Monitor, NotebookPen, Pause, PenSquare, Play, Plus, RotateCcw, SkipForward, Square, Timer, Tv, Undo2, Volume2, VolumeX, X,
 } from 'lucide-react';
 import {
   TV_LAYOUTS,
@@ -17,6 +17,8 @@ import {
   position,
   transitionWarning,
   zonedParts,
+  type ClockPosition,
+  type Segment,
 } from '@workspace/timer-engine';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BrandLogo } from '@/components/brand-logo';
@@ -30,10 +32,23 @@ import { timerSummary } from '../components/block-view';
 import { StaffInfoView } from '../components/staff-info';
 import { EditStepsPanel } from '../components/edit-steps';
 import { QuickTimerPanel } from '../components/quick-timer-panel';
+import { TimeEditor } from '../components/time-editor';
 import { ProgramKindBadge } from './program-editor';
 import type { ClassItem } from '../backend/types';
 
 const BIG = 'z3-btn !min-h-[64px] !rounded-[20px] text-base';
+
+type PrimaryCmd = { type: 'clock'; action: 'start' | 'pause' | 'resume' };
+/** V1.6: o botão principal diz o RESULTADO (Iniciar preparação, Iniciar workout, Pausar, Retomar). */
+export function primaryAction(timeline: Segment[], pos: ClockPosition, actions: string[]): { cmd: PrimaryCmd; label: string; testId: string; dark?: boolean } | null {
+  const startLabel = (segment: Segment | null | undefined) => (!segment || segment.format === 'none' ? 'Iniciar aula' : segment.kind === 'prep' ? 'Iniciar preparação' : 'Iniciar workout');
+  if (actions.includes('start')) return { cmd: { type: 'clock', action: 'start' }, label: startLabel(timeline[0]), testId: 'button-start' };
+  if (actions.includes('pause')) return { cmd: { type: 'clock', action: 'pause' }, label: 'Pausar', testId: 'button-pause', dark: true };
+  if (actions.includes('resume')) return pos.armed
+    ? { cmd: { type: 'clock', action: 'resume' }, label: startLabel(pos.segment), testId: 'button-start-phase' }
+    : { cmd: { type: 'clock', action: 'resume' }, label: 'Retomar', testId: 'button-resume' };
+  return null;
+}
 const GENERAL_REF_MS = 60 * 60_000;
 type Tab = 'aulas' | 'rapido' | 'obs';
 const keyOf = (c: Pick<ClassItem, 'id' | 'slotId' | 'date'>) => c.id ?? `${c.slotId}:${c.date}`;
@@ -172,6 +187,11 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
   const generalMs = session.startedAt ? Math.max(0, now - session.startedAt) : 0;
   const isClass = session.kind === 'class';
   const finishedOrIdle = !isLiveStatus(session.clock.status);
+  const primary = primaryAction(session.timeline, pos, actions);
+  const inPrep = pos.segment?.kind === 'prep' && actions.includes('skipPrep');
+  const timedStep = !!pos.segment && pos.segment.format !== 'none';
+  const firstOfPhase = pos.segment ? (pos.segment.kind === 'prep' ? pos.segment.index : session.timeline.find((x) => x.blockIndex === pos.segment!.blockIndex && x.kind !== 'prep')?.index ?? pos.segment.index) : 0;
+  const phaseProgress = !pos.armed && (pos.elapsedMs > 0 || pos.segmentIndex > firstOfPhase);
 
   // Atalhos de teclado apenas para ações não destrutivas.
   useEffect(() => {
@@ -179,15 +199,13 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
       if ((e.target as HTMLElement)?.closest('input,textarea,select')) return;
       if (e.code === 'Space') {
         e.preventDefault();
-        if (actions.includes('start')) void send({ type: 'clock', action: 'start' }, { label: 'Iniciar' });
-        else if (actions.includes('pause')) void send({ type: 'clock', action: 'pause' }, { label: 'Pausar' });
-        else if (actions.includes('resume')) void send({ type: 'clock', action: 'resume' }, { label: 'Continuar' });
+        if (primary) void send(primary.cmd, { label: primary.label });
       }
       if (e.key === 'ArrowRight' && actions.includes('stepNext')) void send({ type: 'clock', action: 'stepNext', expectSegment: pos.segmentIndex }, { label: 'Avançar etapa' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [actions, pos.segmentIndex, send]);
+  }, [actions, pos.segmentIndex, send, primary]);
 
   return (
     <div className="space-y-3">
@@ -208,8 +226,9 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
           <p className="mt-0.5 text-xs text-white/60" data-testid="step-type">
             {currentBlock ? timerSummary(currentBlock) : ''}{pos.segment?.kind === 'prep' ? ' · largada' : pos.segment?.label && pos.segment.label !== currentBlock?.name ? ` · ${pos.segment.label}` : ''}{pos.segment?.round ? ` · ${pos.segment.round}/${pos.segment.totalRounds}` : ''}
           </p>
-          <p className="z3-digits mt-1 text-[clamp(4.8rem,26vw,9rem)] font-bold leading-[0.9]" style={{ color: pos.phase === 'paused' ? 'rgba(255,255,255,.55)' : '#fff' }} data-testid="command-clock" aria-live="off">{formatClock(displaySeconds(pos) * 1000)}</p>
+          <p className="z3-digits mt-1 text-[clamp(4.8rem,26vw,9rem)] font-bold leading-[0.9]" style={{ color: pos.phase === 'paused' && !pos.armed ? 'rgba(255,255,255,.55)' : '#fff' }} data-testid="command-clock" aria-live="off">{formatClock(displaySeconds(pos) * 1000)}</p>
           {pos.phase === 'transition' ? <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--z3-cyan)]">Tempo da etapa encerrado · quadro mantido na TV</p> : null}
+          {pos.armed ? <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--z3-cyan)]" data-testid="phase-armed">{pos.segment?.kind === 'prep' ? 'Preparação congelada' : 'Workout congelado'} · aguardando “Iniciar”</p> : null}
           <div className="mt-3 grid grid-cols-2 gap-2 text-left">
             <div className="rounded-lg bg-white/5 px-3 py-2" data-testid="general-clock">
               <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.1em] text-white/55"><Clock3 size={12} /> Relógio geral</p>
@@ -248,33 +267,47 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2" data-testid="step-controls">
-        {actions.includes('start') ? <button className={`${BIG} z3-btn-primary col-span-2`} onClick={() => void send({ type: 'clock', action: 'start' }, { label: 'Iniciar' })} data-testid="button-start"><Play size={22} /> Iniciar</button> : null}
-        {actions.includes('pause') ? <button className={`${BIG} z3-btn-dark col-span-2`} onClick={() => void send({ type: 'clock', action: 'pause' }, { label: 'Pausar' })} data-testid="button-pause"><Pause size={22} /> Pausar</button> : null}
-        {actions.includes('resume') ? <button className={`${BIG} z3-btn-primary col-span-2`} onClick={() => void send({ type: 'clock', action: 'resume' }, { label: 'Continuar' })} data-testid="button-resume"><Play size={22} /> Continuar</button> : null}
-        {actions.includes('stepPrev') ? (
-          <button className={`${BIG} z3-btn-ghost`} disabled={blockIndex === 0} onClick={() => void send({ type: 'clock', action: 'stepPrev', expectSegment: pos.segmentIndex }, { label: 'Voltar etapa' })} data-testid="button-prev"><ChevronLeft size={20} /> Voltar etapa</button>
+      {/* V1.6: ação principal com rótulo do resultado, fixa ao alcance do polegar no celular. */}
+      <div className="sticky bottom-0 z-20 -mx-1 space-y-2 rounded-t-2xl bg-background/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:static md:bg-transparent md:p-0 md:backdrop-blur-none" data-testid="step-controls">
+        {primary ? (
+          <button className={`${BIG} ${primary.dark ? 'z3-btn-dark' : 'z3-btn-primary'} w-full`} onClick={() => void send(primary.cmd, { label: primary.label })} data-testid={primary.testId}>
+            {primary.dark ? <Pause size={22} /> : <Play size={22} />} {primary.label}
+          </button>
         ) : null}
-        {actions.includes('stepNext') ? (
-          <button className={`${BIG} ${pos.phase === 'transition' ? 'z3-btn-primary' : 'z3-btn-ghost'}`} onClick={() => void send({ type: 'clock', action: 'stepNext', expectSegment: pos.segmentIndex }, { label: 'Avançar etapa' })} data-testid="button-next">Avançar etapa <ChevronRight size={20} /></button>
-        ) : null}
-        {actions.includes('adjust') && pos.durationMs !== null ? (
-          <button className="z3-btn z3-btn-ghost col-span-2 !min-h-[48px]" aria-pressed={showAdjust} onClick={() => setShowAdjust(!showAdjust)} data-testid="button-edit-time"><Timer size={16} /> Editar tempo</button>
-        ) : null}
-      </div>
-      {actions.includes('stepNext') ? <p className="text-[11px] text-[var(--z3-text-3)]">Ao sair de uma etapa, o ponto dela fica guardado: voltar retoma pausado de onde parou, sem nova largada.</p> : null}
-
-      {showAdjust && actions.includes('adjust') && pos.durationMs !== null ? (
-        <div className="space-y-1" aria-label="Ajuste de tempo">
-          <div className="grid grid-cols-4 gap-2">
-            {[[-60_000, '−1:00'], [-10_000, '−0:10'], [10_000, '+0:10'], [60_000, '+1:00']].map(([delta, label]) => (
-              <button key={label} className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock.adjust', deltaMs: delta as number }, { label: `Ajuste ${label}` })} data-testid={`button-adjust-${delta}`}>
-                {(delta as number) < 0 ? <Minus size={14} /> : <Plus size={14} />}{String(label).replace(/[−+]/, '')}
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-[var(--z3-text-3)]">Ajuste ao vivo: vale só para esta sessão; o treino salvo não muda.</p>
+        <div className="grid grid-cols-3 gap-2">
+          {inPrep ? (
+            <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock', action: 'skipPrep' }, { label: 'Pular preparação' })} data-testid="button-skip-prep"><SkipForward size={16} /> Pular preparação</button>
+          ) : null}
+          {actions.includes('setTime') && pos.durationMs !== null ? (
+            <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" aria-pressed={showAdjust} onClick={() => setShowAdjust(!showAdjust)} data-testid="button-edit-time"><Timer size={16} /> Editar tempo</button>
+          ) : null}
+          {actions.includes('resetPhase') && timedStep ? (
+            phaseProgress ? (
+              <ConfirmButton className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" confirmLabel={inPrep ? 'Reiniciar preparação' : 'Reiniciar workout'} onConfirm={() => void send({ type: 'clock', action: 'resetPhase' }, { label: 'Reiniciar' })} testId="button-reset-phase"><RotateCcw size={16} /> Reiniciar</ConfirmButton>
+            ) : (
+              <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock', action: 'resetPhase' }, { label: 'Reiniciar' })} data-testid="button-reset-phase"><RotateCcw size={16} /> Reiniciar</button>
+            )
+          ) : null}
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          {actions.includes('stepPrev') ? (
+            <button className={`${BIG} z3-btn-ghost`} disabled={blockIndex === 0} onClick={() => void send({ type: 'clock', action: 'stepPrev', expectSegment: pos.segmentIndex }, { label: 'Voltar etapa' })} data-testid="button-prev"><ChevronLeft size={20} /> Voltar etapa</button>
+          ) : null}
+          {actions.includes('stepNext') ? (
+            <button className={`${BIG} ${pos.phase === 'transition' ? 'z3-btn-primary' : 'z3-btn-ghost'}`} onClick={() => void send({ type: 'clock', action: 'stepNext', expectSegment: pos.segmentIndex }, { label: 'Avançar etapa' })} data-testid="button-next">Avançar etapa <ChevronRight size={20} /></button>
+          ) : null}
+        </div>
+      </div>
+      {actions.includes('stepNext') ? <p className="text-[11px] text-[var(--z3-text-3)]">Selecionar uma etapa deixa a preparação congelada; só “Iniciar” dispara o tempo. Voltar a uma etapa já feita retoma pausado de onde parou.</p> : null}
+
+      {showAdjust && actions.includes('setTime') && pos.durationMs !== null && pos.segment ? (
+        <TimeEditor
+          segments={session.timeline}
+          clock={session.clock}
+          pos={pos}
+          onCancel={() => setShowAdjust(false)}
+          onConfirm={(edit) => { void send({ type: 'clock.setTime', ...edit }, { label: 'Editar tempo' }); setShowAdjust(false); }}
+        />
       ) : null}
 
       {currentBlock && ['amrap', 'rounds_for_time', 'for_time'].includes(currentBlock.timer.format) ? (
@@ -346,7 +379,7 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
 
       <div className="z3-surface flex flex-wrap gap-2 p-3">
         {actions.includes('finish') ? <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Encerrar aula" onConfirm={() => void send({ type: 'clock', action: 'finish' }, { label: 'Encerrar aula' })} testId="button-finish"><Flag size={15} /> Encerrar aula</ConfirmButton> : null}
-        <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Reiniciar do zero" onConfirm={() => void send({ type: 'clock', action: 'reset' }, { label: 'Reiniciar' })} testId="button-reset"><RotateCcw size={15} /> Reiniciar</ConfirmButton>
+        <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Reiniciar a aula inteira do zero" onConfirm={() => void send({ type: 'clock', action: 'reset' }, { label: 'Reiniciar aula' })} testId="button-reset"><RotateCcw size={15} /> Reiniciar aula inteira</ConfirmButton>
         {actions.includes('cancel') ? <ConfirmButton className="z3-btn z3-btn-ghost" confirmLabel="Cancelar sessão" onConfirm={() => void send({ type: 'clock', action: 'cancel' }, { label: 'Cancelar' })}><Square size={15} /> Cancelar</ConfirmButton> : null}
         {finishedOrIdle ? <button className="z3-btn z3-btn-ghost" onClick={() => void send({ type: 'session.close' }, { label: 'Tela Livre' })} data-testid="button-close-session"><Monitor size={15} /> Tela Livre</button> : null}
         {!isMine ? <button className="z3-btn z3-btn-dark" onClick={() => void send({ type: 'session.takeover' }, { label: 'Assumir controle' })}>Assumir controle</button> : null}

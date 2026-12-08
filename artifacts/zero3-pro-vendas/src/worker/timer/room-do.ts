@@ -249,6 +249,9 @@ export class TimerRoom {
     } else if (cmd.type === "session.updateBlock") {
       const prevBlock = before.session?.content.blocks.find((b) => b.id === cmd.blockId);
       await audit(this.env, { ...base, action: "session.edit", summary: `Etapa “${prevBlock?.name || prevBlock?.category || cmd.blockId}” alterada ao vivo (${Object.keys(cmd.patch).join(", ")}) — só nesta sessão`, before: prevBlock ? Object.fromEntries(Object.keys(cmd.patch).map((k) => [k, (prevBlock as Record<string, unknown>)[k]])) : null, after: cmd.patch });
+    } else if (cmd.type === "clock.setTime") {
+      const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+      await audit(this.env, { ...base, action: "session.adjust", summary: `Tempo da etapa editado ao vivo para ${mmss(cmd.valueMs)}${cmd.futureMs ? ` (próximos intervalos: ${mmss(cmd.futureMs)})` : ""} — só nesta sessão`, after: { valueMs: cmd.valueMs, futureMs: cmd.futureMs ?? null } });
     } else if (cmd.type === "clock.adjust") {
       await audit(this.env, { ...base, action: "session.adjust", summary: `Tempo da etapa ajustado ao vivo em ${cmd.deltaMs > 0 ? "+" : "−"}${Math.round(Math.abs(cmd.deltaMs) / 1000)} s — só nesta sessão`, after: { deltaMs: cmd.deltaMs } });
     } else if (cmd.type === "session.loadQuick" && before.session && before.session.id !== session?.id && (before.session.clock.status === "running" || before.session.clock.status === "paused")) {

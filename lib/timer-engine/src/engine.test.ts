@@ -182,6 +182,8 @@ describe("timeline e formatos", () => {
     assert.equal(hold.segmentIndex, 0);
     assert.equal(hold.remainingMs, 0);
     clock = applyClock(segs, clock, { action: "next" }, T0 + 7 * MIN).state;
+    // V1.6: a nova etapa entra congelada; só "Iniciar preparação" (resume) dispara o tempo.
+    clock = applyClock(segs, clock, { action: "resume" }, T0 + 7 * MIN).state;
     const prep = position(segs, clock, T0 + 7 * MIN + 2 * S);
     assert.equal(prep.phase, "preparing");
     assert.equal(prep.segment?.blockIndex, 1);
@@ -237,7 +239,8 @@ describe("máquina de estados", () => {
     clock = applyClock(segs, clock, { action: "prev" }, T0 + 20 * S).state;
     p = position(segs, clock, T0 + 21 * S);
     assert.equal(p.segment?.kind, "prep");
-    assert.equal(p.displayMs, 9 * S);
+    // V1.6: pular a preparação congela o workout; voltar mantém congelado (preparação cheia).
+    assert.equal(p.displayMs, 10 * S);
   });
 
   it("avançar com etapa esperada desatualizada é recusado (não pula o WOD)", () => {
@@ -249,7 +252,7 @@ describe("máquina de estados", () => {
   });
 
   it("ajuste de duração: +/− tempo e redução abaixo do já transcorrido", () => {
-    let clock = run(segs, [[T0, { action: "start" }], [T0 + 5 * S, { action: "next" }]]);
+    let clock = run(segs, [[T0, { action: "start" }], [T0 + 5 * S, { action: "next" }], [T0 + 5 * S, { action: "resume" }]]);
     const plus = applyClock(segs, clock, { action: "adjust", deltaMs: 60 * S }, T0 + 20 * S);
     assert.equal(plus.ok, true);
     clock = plus.state;
@@ -612,6 +615,7 @@ describe("planejamento personalizável da aula (V1.2)", () => {
     p = position(segs, clock, T0 + 70 * S);
     assert.equal(p.phase, "transition");
     clock = applyClock(segs, clock, { action: "next", expectSegment: 0 }, T0 + 70 * S).state;
+    clock = applyClock(segs, clock, { action: "resume" }, T0 + 70 * S).state; // V1.6: entra congelado
     // Bloco 2 é automático: "Segurar" impede o avanço sozinho.
     assert.equal(transitionWarning(segs, position(segs, clock, T0 + 120 * S)).show, true);
     const held = applyClock(segs, clock, { action: "hold" }, T0 + 121 * S);
@@ -760,7 +764,10 @@ describe("operação de aula (V1.5)", () => {
     clock = r.state;
     let pos = position(tl, clock, at + 5 * S);
     assert.equal(pos.segment?.blockIndex, 1);
-    assert.equal(pos.phase, "preparing", "etapa nova começa com a sua largada");
+    // V1.6: etapa nova entra com a largada CONGELADA em 00:10 (não corre sozinha).
+    assert.equal(pos.segment?.kind, "prep");
+    assert.equal(pos.armed, true);
+    assert.equal(pos.displayMs, 10 * S);
     // Volta: briefing pausado com 2:15 restantes.
     r = applyClock(tl, clock, { action: "stepPrev" }, at + 20 * S);
     clock = r.state;

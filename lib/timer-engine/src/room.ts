@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ClockAction, type ClockState, CLOCK_ACTIONS, applyClock, initialClock, normalize } from "./clock";
+import { type ClockAction, type ClockCommand, type ClockState, CLOCK_ACTIONS, applyClock, initialClock, normalize } from "./clock";
 import { type ProgramContent, blockSchema, programContentSchema, publicProgramContent, withoutStaffImages } from "./model";
 import { can, type TimerRole } from "./permissions";
 import { compileTimeline, type Segment } from "./timeline";
@@ -100,6 +100,8 @@ const quickBlocksSchema = z.array(blockSchema).min(1).max(10);
 export const roomCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("clock"), action: z.enum(CLOCK_ACTIONS), expectSegment: z.number().int().min(0).optional() }),
   z.object({ type: z.literal("clock.adjust"), deltaMs: z.number().int().min(-3_600_000).max(3_600_000) }),
+  /** V1.6: editar tempo (mm:ss) num único instante; futureMs vale para os próximos intervalos do bloco. */
+  z.object({ type: z.literal("clock.setTime"), valueMs: z.number().int().min(0).max(14_400_000), futureMs: z.number().int().min(1000).max(3_600_000).optional() }),
   z.object({
     type: z.literal("session.loadQuick"),
     title: z.string().max(80).default("Cronômetro rápido"),
@@ -337,14 +339,17 @@ export function applyRoomCommand(
       break;
     }
     case "clock":
-    case "clock.adjust": {
+    case "clock.adjust":
+    case "clock.setTime": {
       const session = room.session;
       if (!session) return reject("no_session", "Nenhuma sessão carregada na sala.");
       if (!canControl(session, actor)) return reject("forbidden", "Somente o coach da sessão (ou um Head Coach) pode operar o cronômetro.");
-      const clockCommand =
+      const clockCommand: ClockCommand =
         cmd.type === "clock"
           ? { action: cmd.action as ClockAction, ...(cmd.expectSegment === undefined ? {} : { expectSegment: cmd.expectSegment }) }
-          : { action: "adjust" as const, deltaMs: cmd.deltaMs };
+          : cmd.type === "clock.setTime"
+            ? { action: "setTime", valueMs: cmd.valueMs, ...(cmd.futureMs === undefined ? {} : { futureMs: cmd.futureMs }) }
+            : { action: "adjust", deltaMs: cmd.deltaMs };
       const result = applyClock(session.timeline, session.clock, clockCommand, now);
       if (!result.ok) return reject(result.code ?? "invalid_transition", result.message);
       warning = result.warning;
@@ -354,7 +359,11 @@ export function applyRoomCommand(
           ...session,
           clock: result.state,
           startedAt: cmd.type === "clock" && cmd.action === "start" ? now : cmd.type === "clock" && cmd.action === "reset" ? null : session.startedAt,
-          roundCounts: cmd.type === "clock" && cmd.action === "reset" ? {} : session.roundCounts,
+          roundCounts: cmd.type === "clock" && cmd.action === "reset"
+            ? {}
+            : cmd.type === "clock" && cmd.action === "resetPhase"
+              ? Object.fromEntries(Object.entries(session.roundCounts).filter(([blockId]) => blockId !== session.timeline[result.state.segmentIndex]?.blockId))
+              : session.roundCounts,
         },
       };
       break;

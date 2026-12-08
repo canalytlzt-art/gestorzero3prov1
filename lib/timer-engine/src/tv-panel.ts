@@ -60,6 +60,11 @@ export function tvPanel(pos: ClockPosition | null, nowMs: number): TvPanel {
     base = { mode: "timer", heading: seg.format === "countdown" ? "Regressivo" : FORMAT_LABELS[seg.format], detail: round ? `Rodada ${round}` : null };
   }
 
+  if (pos.armed) {
+    // V1.6: fase congelada no valor inicial, aguardando "Iniciar" do coach.
+    const heading = seg.kind === "prep" ? "Preparação" : base.heading;
+    return { ...base, mode: seg.kind === "prep" ? "prep" : base.mode, heading, detail: "Aguardando o coach iniciar", value, pulse: false, direction: seg.direction };
+  }
   if (pos.phase === "paused") {
     return { ...base, mode: "paused", heading: "Pausado", detail: [base.heading, base.detail].filter(Boolean).join(" · "), value, pulse: false, direction: seg.direction };
   }

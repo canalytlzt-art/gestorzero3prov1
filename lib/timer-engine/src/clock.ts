@@ -39,9 +39,14 @@ export interface ClockState {
    * retorna PAUSADA no mesmo tempo (sem nova largada). Opcional p/ estados antigos.
    */
   stepMemory?: Record<number, { segmentIndex: number; elapsedMs: number }>;
+  /**
+   * V1.6: fase congelada no valor inicial aguardando um comando de iniciar (preparação ou workout
+   * recém-selecionados). Só "resume" (Iniciar preparação / Iniciar workout) dispara o tempo.
+   */
+  armed?: boolean;
 }
 
-export const CLOCK_ACTIONS = ["start", "pause", "resume", "next", "prev", "finish", "cancel", "reset", "hold", "stepNext", "stepPrev"] as const;
+export const CLOCK_ACTIONS = ["start", "pause", "resume", "next", "prev", "finish", "cancel", "reset", "hold", "stepNext", "stepPrev", "skipPrep", "resetPhase"] as const;
 export type ClockAction = (typeof CLOCK_ACTIONS)[number];
 
 export type ClockCommand =
@@ -51,7 +56,15 @@ export type ClockCommand =
    * uma etapa errada.
    */
   | { action: ClockAction; expectSegment?: number }
-  | { action: "adjust"; deltaMs: number };
+  | { action: "adjust"; deltaMs: number }
+  /**
+   * Editar tempo (V1.6), aplicado num único instante de referência e sem mudar o estado (rodando
+   * continua rodando; congelado continua congelado).
+   * - Contagem regressiva (preparação, AMRAP, intervalo): valueMs = tempo RESTANTE exibido.
+   * - Progressiva com limite (For Time): valueMs = novo limite total.
+   * futureMs: duração dos próximos intervalos do mesmo tipo neste bloco (EMOM/Tabata/intervalos).
+   */
+  | { action: "setTime"; valueMs: number; futureMs?: number };
 
 export interface ClockResult {
   ok: boolean;
@@ -80,6 +93,8 @@ export interface ClockPosition {
   awaitingNext: boolean;
   /** Todos os segmentos terminaram (ainda não normalizado para finished). */
   complete: boolean;
+  /** Fase congelada no valor inicial aguardando "Iniciar" (V1.6). */
+  armed: boolean;
 }
 
 export const MAX_ADJUST_MS = 60 * 60 * 1000;
@@ -183,6 +198,7 @@ export function position(segments: Segment[], clock: ClockState, now: number): C
     segmentProgress: durationMs ? Math.min(1, w.elapsedMs / durationMs) : null,
     awaitingNext: w.awaitingNext,
     complete: w.complete,
+    armed: clock.status === "paused" && !!clock.armed,
   };
 }
 
@@ -212,6 +228,15 @@ export function normalize(segments: Segment[], clock: ClockState, now: number): 
   return next;
 }
 
+/** Etapa cronometrada? Etapas livres (sem cronômetro) não congelam: seguem o relógio de Brasília. */
+const timed = (segment: Segment | undefined) => !!segment && segment.format !== "none";
+
+/** Entra numa fase congelada no valor inicial (V1.6): nada corre até um comando de iniciar. */
+function enterFrozen(segments: Segment[], clock: ClockState, index: number, t: number): ClockState {
+  if (!timed(segments[index])) return { ...clock, segmentIndex: index, segmentStartedAt: t, status: "running", pausedAt: null, armed: false };
+  return { ...clock, segmentIndex: index, segmentStartedAt: t, status: "paused", pausedAt: t, armed: true };
+}
+
 const fail = (state: ClockState, code: NonNullable<ClockResult["code"]>, message: string): ClockResult => ({ ok: false, state, code, message });
 
 /** Redutor determinístico: aplica um comando no instante `now` (ms do servidor). */
@@ -235,12 +260,12 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
     }
     case "pause": {
       if (clock.status !== "running") return fail(clock, "invalid_transition", "Só é possível pausar um cronômetro em execução.");
-      return { ok: true, state: { ...clock, status: "paused", pausedAt: now } };
+      return { ok: true, state: { ...clock, status: "paused", pausedAt: now, armed: false } };
     }
     case "resume": {
       if (clock.status !== "paused" || clock.pausedAt === null) return fail(clock, "invalid_transition", "O cronômetro não está pausado.");
       const shift = now - clock.pausedAt;
-      return { ok: true, state: { ...clock, status: "running", pausedAt: null, segmentStartedAt: (clock.segmentStartedAt ?? now) + shift } };
+      return { ok: true, state: { ...clock, status: "running", pausedAt: null, armed: false, segmentStartedAt: (clock.segmentStartedAt ?? now) + shift } };
     }
     case "next": {
       if (!live) return fail(clock, "invalid_transition", "Não há etapa em andamento para avançar.");
@@ -248,7 +273,13 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
       const elapsed = Math.max(0, t - (clock.segmentStartedAt ?? t));
       const completedMs = { ...clock.completedMs, [clock.segmentIndex]: elapsed };
       if (clock.segmentIndex >= segments.length - 1) {
-        return { ok: true, state: { ...clock, completedMs, status: "finished", endedAt: t, pausedAt: null } };
+        return { ok: true, state: { ...clock, completedMs, status: "finished", endedAt: t, pausedAt: null, armed: false } };
+      }
+      const from = segments[clock.segmentIndex];
+      const to = segments[clock.segmentIndex + 1];
+      // V1.6: pular a preparação ou entrar numa nova etapa deixa a fase congelada.
+      if (from?.kind === "prep" || to.blockIndex !== from?.blockIndex) {
+        return { ok: true, state: enterFrozen(segments, { ...clock, completedMs }, clock.segmentIndex + 1, t) };
       }
       return {
         ok: true,
@@ -314,8 +345,64 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
         // Etapa já visitada: volta pausada no mesmo ponto.
         return { ok: true, state: { ...clock, stepMemory: memory, completedMs, holds, segmentIndex: saved.segmentIndex, status: "paused", pausedAt: t, segmentStartedAt: t - saved.elapsedMs } };
       }
-      // Etapa nova: começa do início (com a sua largada) mantendo o estado (rodando ou pausado).
-      return { ok: true, state: { ...clock, stepMemory: memory, completedMs, holds, segmentIndex: firstOfTarget, segmentStartedAt: t, ...(clock.status === "paused" ? { pausedAt: t } : {}) } };
+      // V1.6: etapa nova entra CONGELADA no valor inicial (preparação em 00:10 ou o workout, se não
+      // houver preparação). Só "Iniciar" dispara o tempo — corrige o 10:00 exibido como 09:50.
+      return { ok: true, state: enterFrozen(segments, { ...clock, stepMemory: memory, completedMs, holds }, firstOfTarget, t) };
+    }
+    case "skipPrep": {
+      if (!live) return fail(clock, "invalid_transition", "Não há etapa em andamento.");
+      const current = segments[clock.segmentIndex];
+      if (current?.kind !== "prep") return fail(clock, "invalid_transition", "Não há preparação para pular.");
+      const t = clock.status === "paused" && clock.pausedAt !== null ? clock.pausedAt : now;
+      const elapsed = Math.max(0, t - (clock.segmentStartedAt ?? t));
+      const completedMs = { ...clock.completedMs, [clock.segmentIndex]: elapsed };
+      if (clock.segmentIndex >= segments.length - 1) return { ok: true, state: { ...clock, completedMs, status: "finished", endedAt: t, pausedAt: null, armed: false } };
+      return { ok: true, state: enterFrozen(segments, { ...clock, completedMs }, clock.segmentIndex + 1, t) };
+    }
+    case "resetPhase": {
+      // Reiniciar a FASE atual: volta ao valor inicial configurado e fica congelada.
+      // Preparação → a preparação deste bloco; workout → o primeiro segmento do workout do bloco.
+      if (!live && clock.status !== "finished") return fail(clock, "invalid_transition", "Não há etapa para reiniciar.");
+      const current = segments[clock.segmentIndex];
+      if (!current) return fail(clock, "invalid_transition", "Etapa inválida.");
+      const t = clock.status === "paused" && clock.pausedAt !== null ? clock.pausedAt : now;
+      const range = segments.filter((segment) => segment.blockIndex === current.blockIndex);
+      const target = current.kind === "prep" ? current.index : (range.find((segment) => segment.kind !== "prep") ?? current).index;
+      const adjustmentsMs: Record<number, number> = {};
+      for (const [key, value] of Object.entries(clock.adjustmentsMs)) if (Number(key) < target || segments[Number(key)]?.blockIndex !== current.blockIndex) adjustmentsMs[Number(key)] = value;
+      const completedMs: Record<number, number> = {};
+      for (const [key, value] of Object.entries(clock.completedMs)) if (Number(key) < target) completedMs[Number(key)] = value;
+      const holds: Record<number, boolean> = {};
+      for (const [key, value] of Object.entries(clock.holds ?? {})) if (segments[Number(key)]?.blockIndex !== current.blockIndex) holds[Number(key)] = value;
+      const stepMemory = { ...(clock.stepMemory ?? {}) };
+      delete stepMemory[current.blockIndex];
+      return { ok: true, state: enterFrozen(segments, { ...clock, adjustmentsMs, completedMs, holds, stepMemory, endedAt: null }, target, t) };
+    }
+    case "setTime": {
+      if (!live) return fail(clock, "invalid_transition", "Só é possível editar o tempo durante a sessão.");
+      const maxMs = 4 * 60 * 60 * 1000;
+      if (!Number.isFinite(command.valueMs) || command.valueMs < 0 || command.valueMs > maxMs) return fail(clock, "invalid_value", "Tempo inválido.");
+      if (command.futureMs !== undefined && (!Number.isFinite(command.futureMs) || command.futureMs < 1000 || command.futureMs > MAX_ADJUST_MS)) return fail(clock, "invalid_value", "Duração dos próximos intervalos inválida.");
+      const segment = segments[clock.segmentIndex];
+      const base = segment?.durationMs;
+      if (!segment || base === null || base === undefined) return fail(clock, "no_duration", "Esta etapa não tem duração definida.");
+      const t = clock.status === "paused" && clock.pausedAt !== null ? clock.pausedAt : now;
+      const elapsed = Math.max(0, t - (clock.segmentStartedAt ?? t));
+      // Regressivo: o valor é o restante exibido; progressivo com limite: o valor é o novo limite.
+      let target = segment.direction === "down" ? elapsed + command.valueMs : command.valueMs;
+      let warning: ClockResult["warning"];
+      if (target < elapsed) {
+        target = elapsed;
+        warning = "clamped_to_elapsed";
+      }
+      const adjustmentsMs = { ...clock.adjustmentsMs, [clock.segmentIndex]: target - base };
+      if (command.futureMs !== undefined) {
+        for (const later of segments) {
+          if (later.index <= clock.segmentIndex || later.blockIndex !== segment.blockIndex || later.kind !== segment.kind || later.durationMs === null) continue;
+          adjustmentsMs[later.index] = command.futureMs - later.durationMs;
+        }
+      }
+      return { ok: true, state: { ...clock, adjustmentsMs }, ...(warning ? { warning } : {}) };
     }
     case "hold": {
       // Adiar transição: a etapa atual não avança sozinha; aguarda "avançar".
@@ -351,15 +438,16 @@ export function applyClock(segments: Segment[], current: ClockState, command: Cl
 }
 
 /** Ações válidas no estado atual (usado para habilitar botões). */
-export function allowedActions(clock: ClockState): Array<ClockAction | "adjust"> {
+export function allowedActions(clock: ClockState): Array<ClockAction | "adjust" | "setTime"> {
   switch (clock.status) {
     case "waiting":
       return ["start", "cancel", "reset"];
     case "running":
-      return ["pause", "next", "prev", "stepNext", "stepPrev", "finish", "cancel", "reset", "adjust", "hold"];
+      return ["pause", "next", "prev", "stepNext", "stepPrev", "finish", "cancel", "reset", "adjust", "hold", "skipPrep", "resetPhase", "setTime"];
     case "paused":
-      return ["resume", "next", "prev", "stepNext", "stepPrev", "finish", "cancel", "reset", "adjust", "hold"];
+      return ["resume", "next", "prev", "stepNext", "stepPrev", "finish", "cancel", "reset", "adjust", "hold", "skipPrep", "resetPhase", "setTime"];
     case "finished":
+      return ["reset", "resetPhase"];
     case "cancelled":
       return ["reset"];
   }
