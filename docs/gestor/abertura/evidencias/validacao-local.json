@@ -1,0 +1,87 @@
+[
+ {
+  "item": "Animação na primeira visita da sessão",
+  "ok": true,
+  "detail": "{\"burn\":true,\"pe\":\"none\",\"ctaOnTop\":true,\"artPointTarget\":\"DIV\"}"
+ },
+ {
+  "item": "Camada da animação sem captura de clique",
+  "ok": true,
+  "detail": "pointer-events=none; botão recebe clique durante a animação=true"
+ },
+ {
+  "item": "Camada removida ao final",
+  "ok": true,
+  "detail": "removida ~959 ms depois de detectada"
+ },
+ {
+  "item": "Landing sem chamadas à API",
+  "ok": true,
+  "detail": "nenhuma requisição /api/"
+ },
+ {
+  "item": "Landing sem valores ou métricas",
+  "ok": true,
+  "detail": "texto visível: \"PRÉVIA LOCAL · DADOS FICTÍCIOS Entrar FERRAMENTA PRIVADA DA EQUIPE Gestor Zero3 PRO Vendas, metas e rotina da equipe em um só lugar Entrar no Gestor Acesso somente para convidados\""
+ },
+ {
+  "item": "Textos e CTA pedidos",
+  "ok": true,
+  "detail": "título, subtítulo, CTA e aviso de convite presentes"
+ },
+ {
+  "item": "Logo oficial",
+  "ok": true,
+  "detail": "{\"src\":\"/brand/zero3pro-logo-branco-azul.png\",\"ok\":true}"
+ },
+ {
+  "item": "Não repete ao recarregar na mesma sessão",
+  "ok": true,
+  "detail": "nenhuma camada em 2 s"
+ },
+ {
+  "item": "Ordem de foco pelo teclado",
+  "ok": true,
+  "detail": "link-brand-home[foco visível] → link-sign-in[foco visível] → link-enter-gestor[foco visível] → BODY[sem contorno]"
+ },
+ {
+  "item": "CTA leva ao fluxo de login (Enter)",
+  "ok": true,
+  "detail": "destino: /sign-in"
+ },
+ {
+  "item": "Voltar à landing depois da animação: sem repetir",
+  "ok": true,
+  "detail": "voltou para /"
+ },
+ {
+  "item": "Movimento reduzido: sem animação",
+  "ok": true,
+  "detail": "nenhuma camada em 2,5 s com prefers-reduced-motion"
+ },
+ {
+  "item": "Imagem falhou: texto e botão funcionam",
+  "ok": true,
+  "detail": "{\"art\":false,\"burn\":false,\"cta\":true,\"bg\":\"rgb(21, 23, 29)\"}"
+ },
+ {
+  "item": "Celular sem rolagem horizontal e CTA visível",
+  "ok": true,
+  "detail": "{\"sw\":390,\"w\":390,\"ctaVisible\":true}"
+ },
+ {
+  "item": "Home autenticada: resumo, meta e últimas vendas",
+  "ok": true,
+  "detail": "{\"net\":\"R$ 3.719,10\",\"goal\":\"16,9%\",\"recent\":5,\"burn\":false}"
+ },
+ {
+  "item": "Atalho Lançamentos rola até o formulário",
+  "ok": true,
+  "detail": "{\"hash\":\"#lancamentos\",\"top\":112}"
+ },
+ {
+  "item": "Atalho Scoreboard navega sem recarregar",
+  "ok": true,
+  "detail": "/scoreboard"
+ }
+]
