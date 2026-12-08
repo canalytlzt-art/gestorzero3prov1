@@ -11,13 +11,17 @@ import {
   classProgress,
   displaySeconds,
   formatClock,
+  paginateDescription,
+  stepTitle,
   transitionWarning,
+  tvPanel,
+  type TvPanel,
   zonedParts,
 } from '@workspace/timer-engine';
 import { Music2 } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { movementLine, timerSummary } from './block-view';
-import { CategoryTag, LiveBadge, ProgressTrack, StepTimeline, fmtMinSec, type TimelineStep } from './ds';
+import { CategoryTag, LiveBadge, ProgressTrack, fmtMinSec, type TimelineStep } from './ds';
 import type { Announcement } from '../backend/types';
 import type { MusicSnapshot } from '../music/music-provider';
 
@@ -57,93 +61,6 @@ export function resolveLayout(display: DisplaySettings, pos: ClockPosition | nul
 
 // ----------------------------------------------------------------------------- peças
 
-function Clock({ pos, scale }: { pos: ClockPosition; scale: 'hero' | 'xl' | 'md' }) {
-  const text = formatClock(displaySeconds(pos) * 1000);
-  const urgent = pos.segment?.direction === 'down' && pos.remainingMs !== null && pos.remainingMs <= 10_000 && pos.phase === 'running';
-  const size = { hero: 'text-[min(42vh,26vw)]', xl: 'text-[min(30vh,17vw)]', md: 'text-[min(16vh,9vw)]' }[scale];
-  return (
-    <div className={`z3-digits font-bold leading-[0.85] tracking-[-0.02em] ${size}`} style={{ color: urgent ? 'var(--z3-phase-paused)' : pos.phase === 'paused' ? 'rgba(255,255,255,0.55)' : '#fff' }} data-testid="tv-clock" aria-hidden>
-      {text}
-    </div>
-  );
-}
-
-function SegmentInfo({ pos }: { pos: ClockPosition }) {
-  if (!pos.segment) return null;
-  return (
-    <p className="text-[min(3vh,1.9vw)] font-bold uppercase tracking-[0.12em] text-white/75">
-      {pos.segment.kind === 'prep' ? 'Preparação' : pos.segment.label}
-      {pos.segment.round ? <span className="ml-[0.8vw] text-[var(--z3-cyan)]">{pos.segment.round}/{pos.segment.totalRounds}</span> : null}
-    </p>
-  );
-}
-
-function movementScale(block: Block): string {
-  const n = block.movements.length || block.description.split('\n').filter(Boolean).length;
-  if (n <= 3) return 'text-[min(5.6vh,3.4vw)]';
-  if (n <= 5) return 'text-[min(4.6vh,2.8vw)]';
-  if (n <= 8) return 'text-[min(3.6vh,2.2vw)]';
-  return 'text-[min(2.8vh,1.7vw)]';
-}
-
-/** Descrição COMPLETA: escala por linhas e caracteres; textos longos usam 2 colunas. Nunca invade a coluna do cronômetro. */
-function fullDescriptionScale(text: string): string {
-  const lines = text.split('\n').filter((l) => l.trim()).length;
-  const chars = text.length;
-  if (lines <= 6 && chars <= 240) return 'text-[min(4.2vh,2.6vw)]';
-  if (lines <= 10 && chars <= 420) return 'text-[min(3.3vh,2.05vw)]';
-  if (lines <= 16 && chars <= 700) return 'text-[min(2.7vh,1.65vw)]';
-  return 'text-[min(2.2vh,1.35vw)] columns-2 gap-[2vw]';
-}
-
-function hasDetail(block: Block | null): boolean {
-  return !!block && (block.movements.length > 0 || block.description.trim().length > 0);
-}
-
-/** Painel do WOD: categoria, formato, movimentos e versões RX/Scaled. */
-function WodPanel({ block, active, variants = true }: { block: Block; active: boolean; variants?: boolean }) {
-  return (
-    <section className="flex h-full min-h-0 flex-col gap-[1.8vh] overflow-hidden rounded-[1vw] border border-white/10 bg-white/[0.03] p-[3vh_2vw]">
-      <div className="flex flex-wrap items-center gap-[0.8vw]">
-        <CategoryTag block={block} active={active} dark size="lg" />
-        <span className="text-[min(2.4vh,1.5vw)] font-bold uppercase tracking-[0.1em] text-[var(--z3-cyan)]">{timerSummary(block)}</span>
-      </div>
-      {block.name ? <h2 className="font-[family-name:var(--z3-font-display)] text-[min(6.4vh,3.9vw)] font-extrabold leading-[1.02] tracking-[-0.03em]">{block.name}</h2> : null}
-      {block.descriptionMode === 'full' && block.description.trim() ? (
-        <div className="min-h-0 flex-1 overflow-hidden" data-testid="tv-description-full">
-          {block.movements.length ? (
-            <ul className="mb-[1.4vh] space-y-[0.6vh] text-[min(3vh,1.9vw)] font-semibold leading-tight">
-              {block.movements.map((m) => <li key={m.id}>{[m.calories ? `${m.calories} cal` : m.distance || m.reps, m.name, m.load].filter(Boolean).join(' ')}</li>)}
-            </ul>
-          ) : null}
-          <p className={`whitespace-pre-line font-semibold leading-snug ${fullDescriptionScale(block.description)}`}>{block.description}</p>
-        </div>
-      ) : block.movements.length ? (
-        <ul className={`space-y-[1vh] font-semibold leading-tight ${movementScale(block)}`}>
-          {block.movements.map((m) => {
-            const qty = m.calories ? `${m.calories} cal` : m.distance || m.reps;
-            return (
-              <li key={m.id} className="flex items-baseline gap-[1vw]">
-                {qty ? <span className="z3-digits min-w-[3ch] font-bold text-[var(--z3-cyan)]">{qty}</span> : null}
-                <span>{m.name}</span>
-                {m.load ? <span className="text-white/60">{m.load}</span> : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : block.description ? (
-        <p className={`whitespace-pre-line font-semibold leading-snug ${movementScale(block)}`}>{block.description}</p>
-      ) : null}
-      {variants && (block.variants.rx || block.variants.scaled) ? (
-        <div className="mt-auto grid grid-cols-2 gap-[1vw] text-[min(2.6vh,1.6vw)]">
-          {block.variants.rx ? <div className="rounded-[0.7vw] border border-white/10 p-[1.2vh_1vw]"><b className="mr-[0.5vw] text-[var(--z3-cyan)]">RX</b>{block.variants.rx}</div> : null}
-          {block.variants.scaled ? <div className="rounded-[0.7vw] border border-[var(--z3-purple)]/40 p-[1.2vh_1vw]"><b className="mr-[0.5vw] text-[#c4adf8]">SCALED</b>{block.variants.scaled}</div> : null}
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
 function InfoCards({ message, nextClass, announcements, music, showMusic }: { message: string | null; nextClass: string | null; announcements: Announcement[]; music: MusicSnapshot | null; showMusic: boolean }) {
   return (
     <div className="flex min-h-0 flex-col gap-[1.4vh] overflow-hidden">
@@ -177,6 +94,110 @@ function InfoCards({ message, nextClass, announcements, music, showMusic }: { me
         </div>
       ) : null}
     </div>
+  );
+}
+
+// ----------------------------------------------------------------------------- V1.5: duas colunas
+
+/** Texto completo da etapa para a TV: movimentos (quando houver) seguidos da descrição. */
+function stepText(block: Block): string {
+  const moves = block.movements.map((m) => [m.calories ? `${m.calories} cal` : m.distance || m.reps, m.name, m.load].filter(Boolean).join(' '));
+  return [moves.join('\n'), block.description.trim()].filter(Boolean).join('\n\n');
+}
+
+const DESC_LINES = 9;
+const DESC_CHARS = 46;
+const DESC_PAGE_MS = 8000;
+
+/** Coluna esquerda: série (etapa N/M), tipo, título completo e descrição (quebra linha; longa pagina a cada 8 s). */
+function StepInfo({ block, index, total, active, nowMs }: { block: Block; index: number; total: number; active: boolean; nowMs: number }) {
+  const pages = paginateDescription(stepText(block), DESC_LINES, DESC_CHARS);
+  const page = pages.length > 1 ? Math.floor(nowMs / DESC_PAGE_MS) % pages.length : 0;
+  return (
+    <section className="flex h-full min-h-0 min-w-0 flex-col gap-[1.6vh] overflow-hidden" data-testid="tv-step-info">
+      <div className="flex flex-wrap items-center gap-[0.8vw]">
+        <span className="z3-digits text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.12em] text-white/60" data-testid="tv-step-series">Etapa {index + 1}/{total}</span>
+        <CategoryTag block={block} active={active} dark size="lg" />
+        <span className="text-[min(2.4vh,1.5vw)] font-bold uppercase tracking-[0.1em] text-[var(--z3-cyan)]">{timerSummary(block)}</span>
+      </div>
+      <h2 className="break-words font-[family-name:var(--z3-font-display)] text-[min(6vh,3.6vw)] font-extrabold leading-[1.04] tracking-[-0.03em]" data-testid="tv-step-title">{block.name.trim() || categoryLabel(block)}</h2>
+      {pages.length ? (
+        <div className="min-h-0 flex-1 overflow-hidden" data-testid="tv-description">
+          <p className="whitespace-pre-line break-words text-[min(3.6vh,2.2vw)] font-semibold leading-snug">{pages[page]}</p>
+          {pages.length > 1 ? <p className="mt-[1vh] text-[min(1.8vh,1.1vw)] font-bold uppercase tracking-[0.14em] text-white/50" data-testid="tv-description-page">Parte {page + 1} de {pages.length}</p> : null}
+        </div>
+      ) : <div className="flex-1" />}
+      {block.variants.rx || block.variants.scaled ? (
+        <div className="grid shrink-0 grid-cols-2 gap-[1vw] text-[min(2.4vh,1.5vw)]">
+          {block.variants.rx ? <div className="rounded-[0.7vw] border border-white/10 p-[1vh_1vw]"><b className="mr-[0.5vw] text-[var(--z3-cyan)]">RX</b>{block.variants.rx}</div> : null}
+          {block.variants.scaled ? <div className="rounded-[0.7vw] border border-[var(--z3-purple)]/40 p-[1vh_1vw]"><b className="mr-[0.5vw] text-[#c4adf8]">SCALED</b>{block.variants.scaled}</div> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+const PANEL_TONE: Record<TvPanel['mode'], string> = {
+  clock: 'text-white',
+  prep: 'text-[var(--z3-phase-prep)]',
+  paused: 'text-[var(--z3-phase-paused)]',
+  transition: 'text-white/70',
+  emom: 'text-[var(--z3-cyan)]',
+  tabata: 'text-[var(--z3-cyan)]',
+  for_time: 'text-[var(--z3-cyan)]',
+  amrap: 'text-[var(--z3-cyan)]',
+  rest: 'text-[#c4adf8]',
+  timer: 'text-[var(--z3-cyan)]',
+};
+
+/** Coluna direita: painel de tempo de largura fixa (nunca empurrado pela descrição). */
+function TimePanel({ panel, pos, extra }: { panel: TvPanel; pos: ClockPosition | null; extra?: ReactNode }) {
+  const urgent = panel.direction === 'down' && pos?.phase === 'running' && pos.remainingMs !== null && pos.remainingMs <= 10_000;
+  const rest = panel.mode === 'tabata' && panel.heading === 'Descanso';
+  return (
+    <aside
+      className={`flex h-full min-h-0 w-full flex-col items-center justify-center gap-[1.4vh] rounded-[1.2vw] border-[0.3vw] p-[2.4vh_1.6vw] text-center ${panel.pulse ? 'z3-prep-pulse' : panel.mode === 'paused' ? 'border-[var(--z3-phase-paused)]' : 'border-white/10'} bg-white/[0.03]`}
+      data-testid="tv-time-panel"
+      data-mode={panel.mode}
+    >
+      <p className={`text-[min(3.4vh,2.1vw)] font-extrabold uppercase tracking-[0.16em] ${rest ? 'text-[#c4adf8]' : PANEL_TONE[panel.mode]}`} data-testid="tv-panel-heading">{panel.heading}</p>
+      <div
+        className={`z3-digits font-bold leading-[0.85] tracking-[-0.02em] ${panel.mode === 'clock' ? 'text-[min(13vh,8.4vw)]' : 'text-[min(22vh,13vw)]'}`}
+        style={{ color: urgent ? 'var(--z3-phase-paused)' : panel.mode === 'paused' ? 'rgba(255,255,255,0.55)' : '#fff' }}
+        data-testid="tv-clock"
+      >
+        {panel.value}
+      </div>
+      {panel.detail ? <p className="text-[min(3vh,1.9vw)] font-bold text-white/80" data-testid="tv-panel-detail">{panel.detail}</p> : null}
+      {pos && panel.mode !== 'clock' && pos.segmentProgress !== null ? (
+        <div className="w-full"><ProgressTrack value={pos.segmentProgress} dark tone={pos.phase === 'resting' || rest ? 'purple' : 'cyan'} /></div>
+      ) : null}
+      {extra}
+    </aside>
+  );
+}
+
+/** Sequência de etapas abaixo das colunas: atual em roxo, títulos completos (quebram linha). */
+function StepSequence({ blocks, currentIndex, finished, durations }: { blocks: Block[]; currentIndex: number; finished: boolean; durations: string[] }) {
+  if (!blocks.length) return null;
+  return (
+    <ol className="flex flex-wrap gap-[0.7vw]" data-testid="tv-sequence">
+      {blocks.map((b, i) => {
+        const state = finished || i < currentIndex ? 'done' : i === currentIndex ? 'current' : 'upcoming';
+        return (
+          <li
+            key={b.id}
+            className={`flex min-w-0 max-w-[30vw] items-start gap-[0.6vw] rounded-[0.7vw] border px-[0.9vw] py-[0.8vh] text-[min(2.1vh,1.3vw)] font-bold leading-tight ${state === 'current' ? 'border-[var(--z3-purple)] bg-[var(--z3-purple)] text-white' : state === 'done' ? 'border-white/10 text-white/40' : 'border-white/15 text-white/85'}`}
+            aria-current={state === 'current' ? 'step' : undefined}
+            data-state={state}
+          >
+            <span className="z3-digits shrink-0 opacity-70">{String(i + 1).padStart(2, '0')}</span>
+            <span className="min-w-0 break-words">{stepTitle(b)}</span>
+            {durations[i] ? <span className="z3-digits shrink-0 opacity-70">{durations[i]}</span> : null}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -267,14 +288,19 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     </header>
   );
 
-  const footer = session && pos ? (
-    <footer className="shrink-0 border-t border-white/10 px-[3vw] py-[2vh]">
-      <div className="flex items-end gap-[2.4vw]">
-        <div className="min-w-0 flex-1"><StepTimeline steps={steps} /></div>
-        <div className="w-[24vw] shrink-0">
+  const panel = tvPanel(session ? pos : null, nowMs);
+  const durations = steps.map((s) => s.durationLabel ?? '');
+  const finishedPhase = pos?.phase === 'finished';
+  const hero = quickSingle || forceLayout === 'timer_max' || (display?.rotation === 'manual' && display.layout === 'timer_max');
+
+  const footer = session && pos && !finishedPhase ? (
+    <footer className="shrink-0 border-t border-white/10 px-[3vw] py-[1.6vh]">
+      <div className="flex items-end gap-[2vw]">
+        <div className="min-w-0 flex-1"><StepSequence blocks={blocks} currentIndex={currentIndex} finished={false} durations={durations} /></div>
+        <div className="w-[22vw] shrink-0">
           <ProgressTrack value={progress} label="Progresso da aula" dark />
-          <p className="mt-[0.8vh] truncate text-[min(2.2vh,1.4vw)] font-semibold text-white/75" data-testid="tv-next-step">
-            {nextBlock ? <>Próxima etapa: <b className="text-white">{nextBlock.name || categoryLabel(nextBlock)}</b></> : 'Última etapa da aula'}
+          <p className="mt-[0.8vh] text-[min(2.1vh,1.3vw)] font-semibold leading-tight text-white/75" data-testid="tv-next-step">
+            {nextBlock ? <>Próxima: <b className="text-white">{stepTitle(nextBlock)}</b></> : 'Última etapa da aula'}
           </p>
         </div>
       </div>
@@ -283,116 +309,67 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
 
   let body: ReactNode;
   if (!session || !pos) {
-    // Tela de espera: logo, aula do horário/próxima, programação publicada e avisos.
+    // Espera: programação publicada da aula (ou o estado "sem programação") + relógio de Brasília com segundos.
     body = (
-      <div className="grid h-full grid-cols-[1.6fr_1fr] gap-[3vw] px-[3vw] py-[4vh]" data-testid="tv-idle">
-        <div className="flex min-h-0 flex-col justify-center gap-[2.4vh]">
-          <BrandLogo tone="dark" height="7vh" />
+      <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_34vw] gap-[2.4vw] px-[3vw] py-[3vh]" data-testid="tv-idle">
+        <div className="flex min-h-0 min-w-0 flex-col justify-center gap-[2vh] overflow-hidden">
           <p className="text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.18em] text-[var(--z3-cyan)]">{idle?.subtitle ?? 'Aguardando próxima aula'}</p>
-          <h1 className="font-[family-name:var(--z3-font-display)] text-[min(9vh,5.6vw)] font-extrabold leading-[0.95] tracking-[-0.04em]">{idle?.title ?? roomName}</h1>
+          <h1 className="break-words font-[family-name:var(--z3-font-display)] text-[min(8vh,5vw)] font-extrabold leading-[0.98] tracking-[-0.04em]">{idle?.title ?? roomName}</h1>
           {blocks.length ? (
-            <ol className="mt-[1vh] grid grid-cols-2 gap-[1vw]">
-              {blocks.slice(0, 6).map((b, i) => (
-                <li key={b.id} className="flex items-center gap-[1vw] rounded-[0.8vw] border border-white/10 p-[1.4vh_1vw]">
-                  <span className="z3-digits text-[min(3.6vh,2.2vw)] font-bold text-white/40">{String(i + 1).padStart(2, '0')}</span>
-                  <div className="min-w-0">
-                    <CategoryTag block={b} dark />
-                    <p className="mt-[0.4vh] truncate text-[min(2.6vh,1.6vw)] font-bold">{b.name || timerSummary(b)}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <StepSequence blocks={blocks} currentIndex={-1} finished={false} durations={durations} />
           ) : (
             <p className="text-[min(3vh,1.9vw)] text-white/65" data-testid="tv-empty">{institutional ?? 'Nenhuma programação publicada para este horário.'}</p>
           )}
         </div>
-        <InfoCards message={null} nextClass={nextClass} announcements={announcements} music={music} showMusic={!!display?.showMusic} />
+        <div className="flex min-h-0 flex-col gap-[1.6vh]">
+          <div className="h-[34vh] shrink-0"><TimePanel panel={panel} pos={null} /></div>
+          <InfoCards message={null} nextClass={nextClass} announcements={announcements} music={music} showMusic={!!display?.showMusic} />
+        </div>
       </div>
     );
-  } else if (pos.phase === 'preparing') {
-    // Tela de preparação.
-    body = (
-      <div className="flex h-full flex-col items-center justify-center gap-[2vh]" data-testid="tv-prepare">
-        <p className="text-[min(3.4vh,2.1vw)] font-extrabold uppercase tracking-[0.3em] text-[var(--z3-phase-prep)]">Preparar</p>
-        <Clock pos={pos} scale="hero" />
-        {currentBlock ? (
-          <div className="flex items-center gap-[1vw]">
-            <CategoryTag block={currentBlock} active dark size="lg" />
-            <p className="text-[min(4vh,2.5vw)] font-bold">{currentBlock.name || timerSummary(currentBlock)}</p>
-          </div>
-        ) : null}
-      </div>
-    );
-  } else if (pos.phase === 'finished') {
-    // Tela de finalização.
+  } else if (finishedPhase) {
     body = (
       <div className="flex h-full flex-col items-center justify-center gap-[2.4vh] text-center" data-testid="tv-finished">
         <BrandLogo tone="dark" height="7vh" />
         <h1 className="font-[family-name:var(--z3-font-display)] text-[min(10vh,6vw)] font-extrabold tracking-[-0.04em]">Treino concluído</h1>
         <p className="text-[min(3vh,1.9vw)] text-white/70">Tempo esportivo <span className="z3-digits ml-[0.6vw] text-[min(5vh,3vw)] font-bold text-[var(--z3-cyan)]">{formatClock(pos.sportElapsedMs)}</span></p>
+        <p className="text-[min(2.4vh,1.5vw)] text-white/55">Horário de Brasília <span className="z3-digits ml-[0.4vw] font-bold text-white">{panel.value}</span></p>
       </div>
     );
-  } else if (quickSingle || layout === 'timer_max' || layout === 'rest' || !hasDetail(shownBlock)) {
-    // Cronômetro em destaque central (cronômetro rápido, descanso, blocos sem descrição).
+  } else if (hero) {
+    // Cronômetro rápido de uma etapa ou layout "cronômetro máximo" escolhido manualmente.
     body = (
-      <div className="flex h-full flex-col items-center justify-center gap-[2vh] px-[4vw]" data-testid="tv-center">
-        <SegmentInfo pos={pos} />
-        <Clock pos={pos} scale="hero" />
-        <div className="w-[60vw]"><ProgressTrack value={pos.segmentProgress ?? 0} dark tone={pos.phase === 'resting' ? 'purple' : 'cyan'} thick /></div>
-        {session.message ? <p className="mt-[1vh] text-[min(3vh,1.9vw)] font-semibold text-white/85">{session.message}</p> : null}
-      </div>
-    );
-  } else if (layout === 'steps' || layout === 'announcements') {
-    body = (
-      <div className="grid h-full min-h-0 grid-cols-[1.3fr_1fr] gap-[2.4vw] px-[3vw] py-[3vh]">
-        <ol className="flex min-h-0 flex-col gap-[1vh] overflow-hidden">
-          {blocks.map((b, i) => {
-            const active = i === currentIndex;
-            return (
-              <li key={b.id} className={`flex items-center gap-[1.2vw] rounded-[0.8vw] border p-[1.2vh_1.2vw] ${active ? 'border-[var(--z3-cyan)] bg-[var(--z3-cyan)]/10' : i < currentIndex ? 'border-transparent opacity-40' : 'border-white/10'}`}>
-                <span className="z3-digits text-[min(3.6vh,2.2vw)] font-bold text-white/45">{String(i + 1).padStart(2, '0')}</span>
-                <CategoryTag block={b} active={active} dark />
-                <p className="min-w-0 flex-1 truncate text-[min(2.8vh,1.8vw)] font-bold">{b.name || timerSummary(b)}</p>
-                <span className="z3-digits text-[min(2.8vh,1.8vw)] font-bold text-white/60">{steps[i]?.durationLabel}</span>
-              </li>
-            );
-          })}
-        </ol>
-        <div className="flex min-h-0 flex-col gap-[2vh]">
-          <div className="rounded-[1vw] border border-white/10 p-[2vh_1.6vw] text-center">
-            <SegmentInfo pos={pos} />
-            <Clock pos={pos} scale="md" />
-            {pos.phase === 'transition' ? <p className="mt-[1vh] text-[min(2.4vh,1.5vw)] text-white/70">Aguardando o coach iniciar a próxima etapa</p> : null}
-          </div>
-          <InfoCards message={session.message} nextClass={nextClass} announcements={announcements} music={music} showMusic={!!display?.showMusic} />
-        </div>
+      <div className="flex h-full items-center justify-center px-[6vw] py-[4vh]" data-testid="tv-center">
+        <div className="h-full w-full"><TimePanel panel={panel} pos={pos} extra={session.message ? <p className="mt-[1vh] text-[min(3vh,1.9vw)] font-semibold text-white/85">{session.message}</p> : null} /></div>
       </div>
     );
   } else {
-    // WOD + cronômetro (padrão), WOD completo e RX × Scaled.
-    const wide = layout === 'wod_full' || layout === 'rx_scaled';
+    // Padrão V1.5: esquerda série/tipo/título/descrição; direita painel de tempo fixo.
+    const rounds = shownBlock ? session.roundCounts[shownBlock.id] : 0;
     body = (
-      <div className={`grid h-full min-h-0 gap-[2.4vw] px-[3vw] py-[3vh] ${wide ? 'grid-cols-[1.9fr_1fr]' : 'grid-cols-[1.15fr_1fr]'}`}>
+      <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_34vw] gap-[2.4vw] px-[3vw] py-[3vh]" data-testid="tv-two-columns">
         {layout === 'rx_scaled' && shownBlock ? (
-          <div className="grid min-h-0 grid-cols-2 gap-[1.4vw]">
+          <div className="grid min-h-0 min-w-0 grid-cols-2 gap-[1.4vw]">
             {(['rx', 'scaled'] as const).map((v) => (
               <section key={v} className={`min-h-0 overflow-hidden rounded-[1vw] border p-[2.4vh_1.6vw] ${v === 'rx' ? 'border-[var(--z3-cyan)]/50' : 'border-[var(--z3-purple)]/50'}`}>
                 <p className={`text-[min(3.4vh,2.1vw)] font-extrabold tracking-[0.12em] ${v === 'rx' ? 'text-[var(--z3-cyan)]' : 'text-[#c4adf8]'}`}>{v === 'rx' ? 'RX' : 'SCALED'}</p>
-                <p className="mt-[1.2vh] whitespace-pre-line text-[min(3.6vh,2.3vw)] font-semibold leading-snug">{shownBlock.variants[v] || shownBlock.description}</p>
+                <p className="mt-[1.2vh] whitespace-pre-line break-words text-[min(3.4vh,2.1vw)] font-semibold leading-snug">{shownBlock.variants[v] || shownBlock.description}</p>
               </section>
             ))}
           </div>
         ) : shownBlock ? (
-          <WodPanel block={shownBlock} active={shownBlock.id === currentBlock?.id} variants />
-        ) : null}
-        <div className="flex min-h-0 flex-col items-center justify-center gap-[1.6vh] text-center">
-          <SegmentInfo pos={pos} />
-          <Clock pos={pos} scale={wide ? 'md' : 'xl'} />
-          <div className="w-full"><ProgressTrack value={pos.segmentProgress ?? 0} dark tone={pos.phase === 'resting' ? 'purple' : 'cyan'} /></div>
-          {pos.segment?.capMs ? <p className="text-[min(2.4vh,1.5vw)] text-white/65">Time cap {formatClock(pos.segment.capMs)}</p> : null}
-          {shownBlock && session.roundCounts[shownBlock.id] ? <p className="text-[min(3vh,1.9vw)] font-bold">Rounds <span className="z3-digits text-[var(--z3-cyan)]">{session.roundCounts[shownBlock.id]}</span></p> : null}
-          {session.message ? <p className="mt-[0.6vh] w-full rounded-[0.8vw] border-l-[0.35vw] border-[var(--z3-cyan)] bg-white/5 px-[1.2vw] py-[1vh] text-left text-[min(2.8vh,1.8vw)] font-semibold">{session.message}</p> : null}
-        </div>
+          <StepInfo block={shownBlock} index={blocks.indexOf(shownBlock)} total={blocks.length} active={shownBlock.id === currentBlock?.id} nowMs={nowMs} />
+        ) : <div />}
+        <TimePanel
+          panel={panel}
+          pos={pos}
+          extra={
+            <>
+              {rounds ? <p className="text-[min(3vh,1.9vw)] font-bold">Rounds <span className="z3-digits text-[var(--z3-cyan)]">{rounds}</span></p> : null}
+              {session.message ? <p className="mt-[0.4vh] w-full rounded-[0.8vw] border-l-[0.35vw] border-[var(--z3-cyan)] bg-white/5 px-[1.2vw] py-[1vh] text-left text-[min(2.6vh,1.6vw)] font-semibold">{session.message}</p> : null}
+            </>
+          }
+        />
       </div>
     );
   }

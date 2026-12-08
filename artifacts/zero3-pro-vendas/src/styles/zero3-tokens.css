@@ -314,3 +314,13 @@ input[type='checkbox'].z3-toggle,
 @media (prefers-reduced-motion: reduce) {
   .z3-notice-fade, .z3-notice-rise, .z3-notice-slide, .z3-notice-institutional { animation: z3-notice-fade 0.2s linear both; }
 }
+
+/* TV V1.5: preparação — borda pulsando 1×/s; estática com movimento reduzido. */
+@keyframes z3-prep-pulse {
+  0%, 100% { border-color: var(--z3-phase-prep); box-shadow: 0 0 0 0 rgba(245, 179, 1, 0.45); }
+  50% { border-color: rgba(245, 179, 1, 0.35); box-shadow: 0 0 0 0.6vw rgba(245, 179, 1, 0); }
+}
+.z3-prep-pulse { border-color: var(--z3-phase-prep); animation: z3-prep-pulse 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .z3-prep-pulse { animation: none; border-color: var(--z3-phase-prep); }
+}

@@ -11,3 +11,4 @@ export * from "./parser";
 export * from "./plan";
 export * from "./notices";
 export * from "./grade";
+export * from "./tv-panel";
