@@ -48,6 +48,7 @@ import {
   type SettingsKey,
   activateProgram,
   addClassNote,
+  setAttendance,
   applyClassOverride,
   audit,
   describeContentChange,
@@ -701,9 +702,29 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     if (!cls) return apiError(404, "Aula não encontrada.", "class_not_found");
     if (method === "GET") return json(await listClassNotes(env, cls.id!));
     if (method === "POST") {
-      const input = await body(request, z.object({ text: z.string().trim().min(1).max(2000) }));
-      return json(await addClassNote(env, cls.id!, input.text, { id: actor.userId, name: actor.name }), 201);
+      const input = await body(request, z.object({ text: z.string().trim().min(1).max(2000), kind: z.enum(["tecnica", "operacional"]).default("operacional") }));
+      return json(await addClassNote(env, cls.id!, input.text, { id: actor.userId, name: actor.name }, input.kind), 201);
     }
+  }
+  if (seg[1] === "classes" && seg[2] && seg[3] === "attendance" && method === "PUT") {
+    // V1.6: presentes confirmados da ocorrência — coach da aula ou gestão da grade.
+    const cls = await getClass(env, seg[2]);
+    if (!cls) return apiError(404, "Aula não encontrada.", "class_not_found");
+    const isOwn = actor.memberId !== null && cls.coachId === actor.memberId;
+    if (!isOwn && !can(actor.role, "class.assign")) return apiError(403, "Somente o coach da aula ou a gestão pode informar presentes.", "timer_forbidden");
+    if (cls.status === "cancelled") return apiError(409, "Aula cancelada não recebe presença.", "class_cancelled");
+    const input = await body(request, z.object({ presentCount: z.number().int().min(0).max(5000).nullable(), expectedRev: z.number().int().min(0) }));
+    const out = await setAttendance(env, cls.id!, input.expectedRev, input.presentCount, { id: actor.userId, name: actor.name });
+    if (!out.ok) {
+      return json({ error: "Outra pessoa registrou a presença desta aula antes. Confira o valor atual antes de salvar.", code: "attendance_conflict", current: out.current }, 409);
+    }
+    await audit(env, {
+      actorId: actor.userId, actorName: actor.name, roomId: cls.roomId, classDate: cls.date, classIds: [cls.id!],
+      action: "class.attendance",
+      summary: `${cls.startTime}: presentes ${cls.presentCount ?? "não informado"} → ${input.presentCount ?? "não informado"}`,
+      before: { presentCount: cls.presentCount ?? null }, after: { presentCount: input.presentCount },
+    });
+    return json(out.class);
   }
   if (path === "/timer/audit" && method === "GET") {
     const classId = url.searchParams.get("classId");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyClock, compileTimeline, estimateBlockSec, expandSequence, initialClock, position, programContentSchema, tvPanel } from "./index";
+import { applyClock, attendanceSummary, consolidatedOccupancy, compileTimeline, estimateBlockSec, expandSequence, initialClock, position, programContentSchema, tvPanel } from "./index";
 
 const S = 1000;
 const T0 = Date.UTC(2026, 11, 9, 12, 0, 0);
@@ -86,5 +86,26 @@ describe("V1.6 — For Time e AMRAP", () => {
     const clock = applyClock(segs, initialClock(), { action: "start" }, T0).state;
     assert.equal(tvPanel(position(segs, clock, T0), T0).value, "10:00");
     assert.equal(tvPanel(position(segs, clock, T0 + 900 * S), T0 + 900 * S).value, "0:00");
+  });
+});
+
+describe("V1.6 — presença e ocupação", () => {
+  it("15 presentes · 18 vagas · 83,3%; zero ≠ não informado; sem capacidade não tem %; acima sinalizado", () => {
+    assert.equal(attendanceSummary(15, 18).text, "15 presentes · 18 vagas · 83,3% de ocupação");
+    assert.equal(attendanceSummary(0, 18).pct, 0);
+    assert.equal(attendanceSummary(null, 18).state, "not_informed");
+    assert.equal(attendanceSummary(12, null).pct, null);
+    assert.equal(attendanceSummary(20, 18).over, true);
+  });
+  it("consolidada = Σ presentes / Σ capacidade das elegíveis, com contagem", () => {
+    const r = consolidatedOccupancy([
+      { present: 15, capacity: 18, status: "done" },
+      { present: 0, capacity: 18, status: "done" },
+      { present: null, capacity: 18, status: "done" },
+      { present: 10, capacity: null, status: "done" },
+      { present: 9, capacity: 12, status: "cancelled" },
+    ]);
+    assert.deepEqual([r.present, r.capacity, r.pct, r.included, r.total], [15, 36, 41.7, 2, 5]);
+    assert.deepEqual(r.excluded, { cancelled: 1, notInformed: 1, noCapacity: 1 });
   });
 });

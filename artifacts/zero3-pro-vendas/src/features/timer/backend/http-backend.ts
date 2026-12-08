@@ -19,7 +19,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (!response.ok) {
     const payload = (data ?? {}) as { error?: string; code?: string };
-    throw new TimerApiError(payload.error ?? `Falha na solicitação (${response.status}).`, response.status, payload.code);
+    throw new TimerApiError(payload.error ?? `Falha na solicitação (${response.status}).`, response.status, payload.code, data);
   }
   return data as T;
 }
@@ -137,7 +137,8 @@ export function createHttpTimerBackend(): TimerBackend {
     cancelClass: (classId, mode) => request('POST', `/timer/classes/${classId}/${mode}`),
     applyClassOverride: (input) => request('POST', '/timer/classes/apply-override', input),
     listClassNotes: (classId) => request('GET', `/timer/classes/${classId}/notes`),
-    addClassNote: (classId, text) => request('POST', `/timer/classes/${classId}/notes`, { text }),
+    addClassNote: (classId, text, kind) => request('POST', `/timer/classes/${classId}/notes`, { text, kind: kind ?? 'operacional' }),
+    setAttendance: (classId, input) => request('PUT', `/timer/classes/${classId}/attendance`, input),
     listAudit: ({ date, classId }) => request('GET', `/timer/audit${q({ date, classId })}`),
     overview: (date) => request('GET', `/timer/overview${q({ date })}`),
     listAbsences: () => request('GET', '/timer/absences'),

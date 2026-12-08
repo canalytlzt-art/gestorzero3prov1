@@ -320,6 +320,11 @@ export interface ClassRecord {
   needsSubstitute?: boolean;
   /** Aula remarcada: ID da ocorrência original (que fica oculta e cancelada). */
   movedFromId?: string | null;
+  /** V1.6: presentes confirmados (null = não informado; 0 = zero). */
+  presentCount?: number | null;
+  presentByName?: string | null;
+  presentAt?: string | null;
+  attendanceRev?: number;
 }
 
 type ClassRow = {
@@ -328,6 +333,7 @@ type ClassRow = {
   capacity?: number | null; enrolled_count?: number | null; hidden?: number;
   override_by?: string | null; override_by_name?: string | null; override_at?: string | null;
   moved_from_id?: string | null;
+  present_count?: number | null; present_by_name?: string | null; present_at?: string | null; attendance_rev?: number | null;
 };
 const mapClass = (r: ClassRow): ClassRecord => ({
   id: r.id,
@@ -347,6 +353,10 @@ const mapClass = (r: ClassRow): ClassRecord => ({
   overrideByName: r.override_json !== null ? (r.override_by_name ?? null) : null,
   overrideAt: r.override_json !== null ? (r.override_at ?? null) : null,
   movedFromId: r.moved_from_id ?? null,
+  presentCount: r.present_count ?? null,
+  presentByName: r.present_by_name ?? null,
+  presentAt: r.present_at ?? null,
+  attendanceRev: r.attendance_rev ?? 0,
 });
 
 /**
@@ -802,9 +812,11 @@ export async function dayOverview(env: WorkerEnv, date: string, nowMs = Date.now
       roomName: rooms.find((r) => r.id === c.roomId)?.name ?? null,
       capacity,
       enrolledCount: c.enrolledCount ?? null,
-      presentCount: checkin?.presences ?? null,
-      // Vagas: capacidade menos inscritos; sem inscritos informados, menos presentes registrados.
-      remaining: capacity !== null && (c.enrolledCount ?? checkin?.presences) != null ? Math.max(0, capacity - (c.enrolledCount ?? checkin!.presences)) : null,
+      // V1.6: presentes confirmados pelo coach (por ocorrência) e check-in do Gestor (occupancy_records) ficam separados.
+      presentCount: c.presentCount ?? null,
+      checkinCount: checkin?.presences ?? null,
+      // Vagas: capacidade menos inscritos; sem inscritos informados, menos presentes confirmados.
+      remaining: capacity !== null && (c.enrolledCount ?? c.presentCount) != null ? Math.max(0, capacity - (c.enrolledCount ?? c.presentCount!)) : null,
     };
   });
   const count = (s: ClassRecord["status"]) => items.filter((c) => c.status === s).length;
@@ -877,18 +889,19 @@ export async function listAudit(env: WorkerEnv, filter: { date?: string; classId
   return results.map(mapAudit);
 }
 
-export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string }
-type NoteRow = { id: string; class_id: string; author_id: string; author_name: string | null; text: string; created_at: string };
-const mapNote = (r: NoteRow): ClassNote => ({ id: r.id, classId: r.class_id, authorId: r.author_id, authorName: r.author_name, text: r.text, createdAt: r.created_at });
+export type NoteKind = "tecnica" | "operacional";
+export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string; kind: NoteKind }
+type NoteRow = { id: string; class_id: string; author_id: string; author_name: string | null; text: string; created_at: string; kind?: NoteKind | null };
+const mapNote = (r: NoteRow): ClassNote => ({ id: r.id, classId: r.class_id, authorId: r.author_id, authorName: r.author_name, text: r.text, createdAt: r.created_at, kind: r.kind ?? "operacional" });
 
 export async function listClassNotes(env: WorkerEnv, classId: string): Promise<ClassNote[]> {
   const { results = [] } = await env.DB.prepare("SELECT * FROM timer_class_notes WHERE class_id = ? ORDER BY created_at ASC").bind(classId).all<NoteRow>();
   return results.map(mapNote);
 }
 
-export async function addClassNote(env: WorkerEnv, classId: string, text: string, author: { id: string; name: string | null }): Promise<ClassNote> {
+export async function addClassNote(env: WorkerEnv, classId: string, text: string, author: { id: string; name: string | null }, kind: NoteKind = "operacional"): Promise<ClassNote> {
   const id = newId();
-  await env.DB.prepare("INSERT INTO timer_class_notes (id, class_id, author_id, author_name, text, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, classId, author.id, author.name, text, nowIso()).run();
+  await env.DB.prepare("INSERT INTO timer_class_notes (id, class_id, author_id, author_name, text, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, classId, author.id, author.name, text, nowIso(), kind).run();
   const row = await env.DB.prepare("SELECT * FROM timer_class_notes WHERE id = ?").bind(id).first<NoteRow>();
   return mapNote(row!);
 }
@@ -979,4 +992,26 @@ export async function applyClassOverride(
     });
   }
   return outcomes;
+}
+
+// ---------------------------------------------------------------- V1.6: presença confirmada por ocorrência
+
+export type AttendanceOutcome =
+  | { ok: true; class: ClassRecord }
+  | { ok: false; current: { presentCount: number | null; presentByName: string | null; presentAt: string | null; attendanceRev: number } };
+
+/**
+ * Grava os presentes de UMA ocorrência com controle otimista pela revisão da ficha: se outra pessoa
+ * salvou antes, devolve o valor atual (sem sobrescrever em silêncio).
+ */
+export async function setAttendance(env: WorkerEnv, classId: string, expectedRev: number, presentCount: number | null, author: { id: string; name: string | null }): Promise<AttendanceOutcome> {
+  const res = await env.DB.prepare(
+    "UPDATE timer_class_instances SET present_count = ?, present_by = ?, present_by_name = ?, present_at = ?, attendance_rev = attendance_rev + 1, updated_at = ? WHERE id = ? AND attendance_rev = ?",
+  ).bind(presentCount, author.id, author.name, nowIso(), nowIso(), classId, expectedRev).run();
+  const cls = await getClass(env, classId);
+  if (!cls) throw new Error("class vanished");
+  if (!res.meta?.changes) {
+    return { ok: false, current: { presentCount: cls.presentCount ?? null, presentByName: cls.presentByName ?? null, presentAt: cls.presentAt ?? null, attendanceRev: cls.attendanceRev ?? 0 } };
+  }
+  return { ok: true, class: cls };
 }

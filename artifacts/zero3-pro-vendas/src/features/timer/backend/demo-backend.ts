@@ -557,14 +557,31 @@ export function createDemoTimerBackend(): TimerBackend {
       if (!can(role(), 'session.control') && !can(role(), 'class.edit_own')) fail(403, 'Sem permissão para observações de aula.', 'timer_forbidden');
       return delay((load().notes ?? []).filter((n) => n.classId === classId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
     },
-    addClassNote: async (classId, text) => {
+    setAttendance: async (classId, input) => {
+      const db = load();
+      const cls = db.classes.find((c) => c.id === classId) ?? fail(404, 'Aula não encontrada.', 'class_not_found');
+      const own = cls.coachId !== null && cls.coachId === memberIdForRole[role()];
+      if (!own && !can(role(), 'class.assign')) fail(403, 'Somente o coach da aula ou a gestão pode informar presentes.', 'timer_forbidden');
+      if (cls.status === 'cancelled') fail(409, 'Aula cancelada não recebe presença.', 'class_cancelled');
+      if (input.presentCount !== null && (!Number.isInteger(input.presentCount) || input.presentCount < 0 || input.presentCount > 5000)) fail(400, 'Presentes inválido.', 'invalid_value');
+      const rev = cls.attendanceRev ?? 0;
+      if (rev !== input.expectedRev) {
+        throw new TimerApiError('Outra pessoa registrou a presença desta aula antes. Confira o valor atual antes de salvar.', 409, 'attendance_conflict', { current: { presentCount: cls.presentCount ?? null, presentByName: cls.presentByName ?? null, presentAt: cls.presentAt ?? null, attendanceRev: rev } });
+      }
+      const who = actor();
+      const next: DemoClass = { ...cls, presentCount: input.presentCount, presentByName: who.name, presentAt: new Date().toISOString(), attendanceRev: rev + 1 };
+      save({ ...db, classes: db.classes.map((c) => (c.id === classId ? next : c)) });
+      audit({ roomId: cls.roomId, classDate: cls.date, classIds: [cls.id], action: 'class.attendance', summary: `${cls.startTime}: presentes ${cls.presentCount ?? 'não informado'} → ${input.presentCount ?? 'não informado'}`, before: { presentCount: cls.presentCount ?? null }, after: { presentCount: input.presentCount } });
+      return delay(next);
+    },
+    addClassNote: async (classId, text, kind) => {
       if (!can(role(), 'session.control') && !can(role(), 'class.edit_own')) fail(403, 'Sem permissão para observações de aula.', 'timer_forbidden');
       const clean = text.trim();
       if (!clean || clean.length > 2000) fail(400, 'Escreva a observação (até 2000 caracteres).', 'invalid_value');
       const db = load();
       if (!db.classes.some((c) => c.id === classId)) fail(404, 'Aula não encontrada.', 'class_not_found');
       const who = actor();
-      const note: ClassNote = { id: uid('note'), classId, authorId: who.userId, authorName: who.name, text: clean, createdAt: new Date().toISOString() };
+      const note: ClassNote = { id: uid('note'), classId, authorId: who.userId, authorName: who.name, text: clean, createdAt: new Date().toISOString(), kind: kind ?? 'operacional' };
       save({ ...db, notes: [...(db.notes ?? []), note] });
       return delay(note);
     },
@@ -597,7 +614,7 @@ export function createDemoTimerBackend(): TimerBackend {
       const items = classes.map((c) => {
         const checkin = presences.get(c.startTime) ?? null;
         const capacity = c.capacity ?? checkin?.capacity ?? null;
-        return { ...c, coachName: db.members.find((m) => m.id === c.coachId)?.displayName ?? null, roomName: DEMO_ROOMS.find((r) => r.id === c.roomId)?.name ?? null, capacity, enrolledCount: c.enrolledCount ?? null, presentCount: checkin?.presences ?? null, remaining: capacity !== null && (c.enrolledCount ?? checkin?.presences) != null ? Math.max(0, capacity - (c.enrolledCount ?? checkin!.presences)) : null };
+        return { ...c, coachName: db.members.find((m) => m.id === c.coachId)?.displayName ?? null, roomName: DEMO_ROOMS.find((r) => r.id === c.roomId)?.name ?? null, capacity, enrolledCount: c.enrolledCount ?? null, presentCount: c.presentCount ?? null, checkinCount: checkin?.presences ?? null, remaining: capacity !== null && (c.enrolledCount ?? c.presentCount) != null ? Math.max(0, capacity - (c.enrolledCount ?? c.presentCount!)) : null };
       });
       const count = (s: ClassItem['status']) => items.filter((c) => c.status === s).length;
       return delay({ date, serverNow: Date.now(), mainProgram: main ? { id: main.id, title: main.title, status: main.status, published: isProgramVisible(main, Date.now()), blocks: main.content.blocks.length } : null, programs: programs.map((p) => ({ id: p.id, title: p.title, status: p.status, kind: p.kind })), totals: { scheduled: items.length, live: count('live'), done: count('done'), cancelled: count('cancelled') }, classes: items });

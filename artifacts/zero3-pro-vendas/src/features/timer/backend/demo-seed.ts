@@ -32,6 +32,8 @@ export function demoSlots(): Slot[] {
     durationMin: 60,
     title: weekday === 6 ? 'Open Box' : 'CrossFit',
     defaultCoachId: coach,
+    // Capacidade fictícia; 19:00 fica sem capacidade para exibir "não informada".
+    capacity: startTime === '19:00' ? null : 18,
     active: true,
   }));
   return [...main, ...demoSlotsRoom2()];
@@ -42,7 +44,7 @@ export function demoSlotsRoom2(): Slot[] {
   const out: Slot[] = [];
   for (let wd = 1; wd <= 5; wd += 1) {
     for (const [startTime, coach] of [['07:00', 'mem-diego'], ['18:00', 'mem-bruno']] as const) {
-      out.push({ id: `slot2-${wd}-${startTime.replace(':', '')}`, roomId: DEMO_ROOM_2.id, weekday: wd, startTime, durationMin: 60, title: 'LPO', defaultCoachId: coach, active: true });
+      out.push({ id: `slot2-${wd}-${startTime.replace(':', '')}`, roomId: DEMO_ROOM_2.id, weekday: wd, startTime, durationMin: 60, title: 'LPO', defaultCoachId: coach, active: true, capacity: 12 });
     }
   }
   return out;

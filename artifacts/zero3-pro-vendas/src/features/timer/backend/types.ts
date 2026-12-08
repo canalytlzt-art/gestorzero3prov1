@@ -112,6 +112,11 @@ export interface ClassItem {
   needsSubstitute?: boolean;
   /** Remarcada a partir desta ocorrência (a original não conta mais). */
   movedFromId?: string | null;
+  /** V1.6: presentes confirmados (null = não informado; 0 = zero presentes). */
+  presentCount?: number | null;
+  presentByName?: string | null;
+  presentAt?: string | null;
+  attendanceRev?: number;
 }
 
 /** "Salvar para quais horários?": alvo e resultado por aula. */
@@ -119,7 +124,9 @@ export interface OverrideTarget { classId?: string | null; slotId?: string | nul
 export interface OverrideOutcome { classId: string | null; slotId: string | null; startTime: string | null; roomId: string | null; ok: boolean; reason?: string }
 
 /** Observação de aula (privada da equipe; nunca vai para a TV). */
-export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string }
+export type NoteKind = 'tecnica' | 'operacional';
+export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string; kind?: NoteKind }
+export interface AttendanceCurrent { presentCount: number | null; presentByName: string | null; presentAt: string | null; attendanceRev: number }
 
 /** Registro de auditoria gravado pelo sistema. */
 export interface AuditEntry {
@@ -168,7 +175,7 @@ export interface DayOverview {
   mainProgram: { id: string; title: string; status: Program['status']; published: boolean; blocks: number } | null;
   programs: Array<{ id: string; title: string; status: Program['status']; kind: Program['kind'] }>;
   totals: { scheduled: number; live: number; done: number; cancelled: number };
-  classes: Array<ClassItem & { coachName: string | null; roomName: string | null; presentCount: number | null; remaining: number | null }>;
+  classes: Array<ClassItem & { coachName: string | null; roomName: string | null; presentCount: number | null; checkinCount?: number | null; remaining: number | null }>;
 }
 
 export interface ClassDetail {
@@ -283,7 +290,9 @@ export interface TimerBackend {
   cancelClass(classId: string, mode: 'cancel' | 'remove' | 'restore'): Promise<ClassItem>;
   applyClassOverride(input: { date: string; targets: OverrideTarget[]; content: ProgramContent }): Promise<OverrideOutcome[]>;
   listClassNotes(classId: string): Promise<ClassNote[]>;
-  addClassNote(classId: string, text: string): Promise<ClassNote>;
+  addClassNote(classId: string, text: string, kind?: NoteKind): Promise<ClassNote>;
+  /** V1.6: presentes da ocorrência; 409 `attendance_conflict` traz `details.current`. */
+  setAttendance(classId: string, input: { presentCount: number | null; expectedRev: number }): Promise<ClassItem>;
   listAudit(filter: { date?: string; classId?: string }): Promise<AuditEntry[]>;
   overview(date: string): Promise<DayOverview>;
   listAbsences(): Promise<Absence[]>;
@@ -313,6 +322,7 @@ export class TimerApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'TimerApiError';

@@ -33,8 +33,9 @@ import { StaffInfoView } from '../components/staff-info';
 import { EditStepsPanel } from '../components/edit-steps';
 import { QuickTimerPanel } from '../components/quick-timer-panel';
 import { TimeEditor } from '../components/time-editor';
+import { AttendanceCard } from '../components/attendance-card';
 import { ProgramKindBadge } from './program-editor';
-import type { ClassItem } from '../backend/types';
+import type { ClassItem, NoteKind } from '../backend/types';
 
 const BIG = 'z3-btn !min-h-[64px] !rounded-[20px] text-base';
 
@@ -115,7 +116,7 @@ export function CommandCenterPage() {
       ) : null}
 
       <div className="mb-3">
-        <SegmentedControl value={tab} onChange={(v) => setTab(v as Tab)} label="Painel do coach" options={[{ value: 'aulas', label: 'Aulas do dia' }, { value: 'rapido', label: 'Cronômetro Rápido' }, { value: 'obs', label: 'Observações de aula' }]} />
+        <SegmentedControl value={tab} onChange={(v) => setTab(v as Tab)} label="Painel do coach" options={[{ value: 'aulas', label: 'Aulas do dia' }, { value: 'rapido', label: 'Cronômetro Rápido' }, { value: 'obs', label: 'Observações e check-in' }]} />
       </div>
 
       {tab === 'aulas' ? (
@@ -584,7 +585,13 @@ function NotesPanel({ roomClasses, selected, onSelect }: { roomClasses: ClassIte
   const qc = useQueryClient();
   const canAssign = useCan('class.assign');
   const canControl = useCan('session.control');
-  const [text, setText] = useState('');
+  const [kind, setKind] = useState<NoteKind>('tecnica');
+  const [filter, setFilter] = useState<'all' | NoteKind>('all');
+  const draftKey = (k: NoteKind) => `z3.v16.note.${selected?.id ?? 'none'}.${k}`;
+  const [text, setTextRaw] = useState('');
+  // Rascunho por aula e tipo (recuperado se a página recarregar antes de registrar).
+  useEffect(() => { setTextRaw(localStorage.getItem(draftKey(kind)) ?? ''); }, [selected?.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setText = (v: string) => { setTextRaw(v); if (v) localStorage.setItem(draftKey(kind), v); else localStorage.removeItem(draftKey(kind)); };
   const ensure = useMutation({ mutationFn: (c: ClassItem) => (c.id ? Promise.resolve(c) : backend.ensureClass(c.slotId!, c.date)), onSuccess: (c) => { onSelect(c); void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) }); } });
   const classId = selected?.id ?? null;
   const notes = useQuery({ queryKey: ['timer', backend.kind, 'notes', classId], queryFn: () => backend.listClassNotes(classId!), enabled: !!classId });
@@ -592,7 +599,7 @@ function NotesPanel({ roomClasses, selected, onSelect }: { roomClasses: ClassIte
   const add = useMutation({
     mutationFn: async () => {
       const real = selected!.id ? selected! : await backend.ensureClass(selected!.slotId!, selected!.date);
-      return backend.addClassNote(real.id!, text.trim());
+      return backend.addClassNote(real.id!, text.trim(), kind);
     },
     onSuccess: () => {
       setText('');
@@ -613,22 +620,32 @@ function NotesPanel({ roomClasses, selected, onSelect }: { roomClasses: ClassIte
       {selected ? (
         <div className="z3-surface space-y-3 p-4">
           <p className="flex items-center gap-2 font-bold"><NotebookPen size={16} /> Observações · {selected.startTime}</p>
-          <p className="text-xs text-[var(--z3-text-3)]">Registro da equipe, com autor e horário. Nunca aparece na TV. Outros professores podem complementar.</p>
-          {!classId ? <button className="z3-btn z3-btn-ghost" onClick={() => ensure.mutate(selected)}>Abrir observações deste horário</button> : null}
+          <p className="text-xs text-[var(--z3-text-3)]">Registro da equipe, com autor e horário. Nunca aparece na TV. Cada horário tem a sua ficha (06h e 07h são independentes).</p>
+          {!classId ? <button className="z3-btn z3-btn-ghost" onClick={() => ensure.mutate(selected)} data-testid="button-open-class-sheet">Abrir ficha deste horário</button> : null}
+          {classId ? (
+            <div className="z3-segmented" role="radiogroup" aria-label="Filtrar observações">
+              {(['all', 'tecnica', 'operacional'] as const).map((f) => <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? 'Todas' : f === 'tecnica' ? 'Técnicas' : 'Operacionais'}</button>)}
+            </div>
+          ) : null}
           <ul className="space-y-2">
-            {(notes.data ?? []).map((n) => (
+            {(notes.data ?? []).filter((n) => filter === 'all' || (n.kind ?? 'operacional') === filter).map((n) => (
               <li key={n.id} className="rounded-xl border border-[var(--z3-border)] p-2.5" data-testid="class-note">
-                <p className="text-xs font-bold text-[var(--z3-text-3)]">{n.authorName ?? 'Profissional'} · {fmt(n.createdAt)}</p>
+                <p className="text-xs font-bold text-[var(--z3-text-3)]"><span className={`mr-1 rounded px-1.5 py-0.5 ${(n.kind ?? 'operacional') === 'tecnica' ? 'bg-[var(--z3-select-soft)] text-[var(--z3-select-ink)]' : 'bg-[var(--z3-surface-2)]'}`}>{(n.kind ?? 'operacional') === 'tecnica' ? 'Técnica' : 'Operacional'}</span>{n.authorName ?? 'Profissional'} · {fmt(n.createdAt)}</p>
                 <p className="mt-0.5 whitespace-pre-wrap text-sm">{n.text}</p>
               </li>
             ))}
             {classId && notes.data?.length === 0 ? <li className="text-sm text-[var(--z3-text-3)]">Nenhuma observação ainda.</li> : null}
           </ul>
+          <div className="z3-segmented" role="radiogroup" aria-label="Tipo da observação">
+            <button role="radio" aria-checked={kind === 'tecnica'} onClick={() => setKind('tecnica')} data-testid="note-kind-tecnica">Técnica</button>
+            <button role="radio" aria-checked={kind === 'operacional'} onClick={() => setKind('operacional')} data-testid="note-kind-operacional">Operacional</button>
+          </div>
           <textarea className="z3-input min-h-[80px]" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ex.: aluno novo com restrição no ombro; adaptar para ring row." data-testid="input-class-note" />
           <button className="z3-btn z3-btn-primary" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()} data-testid="button-add-note"><Plus size={15} /> Registrar observação</button>
           <ErrorNote error={notes.error ?? add.error ?? ensure.error} />
         </div>
       ) : null}
+      {selected && classId ? <AttendanceCard key={classId} cls={selected} /> : null}
       {classId && (canControl || canAssign) ? (
         <div className="z3-surface p-4" data-testid="audit-panel">
           <p className="flex items-center gap-2 font-bold"><ListChecks size={16} /> Registro de auditoria</p>

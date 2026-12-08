@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
 import { CalendarDays, Gamepad2, Monitor, PenSquare, Timer, Users } from 'lucide-react';
-import { position, zonedParts } from '@workspace/timer-engine';
+import { attendanceSummary, position, zonedParts } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { Card, ConnectionPill, EmptyState, ErrorNote, PhaseBadge, StatusChip } from '../components/ui';
@@ -137,7 +137,7 @@ export function OverviewPage() {
 
 function ClassRow({ c, nowMin, onOpen }: { c: OverviewClass; nowMin: number | null; onOpen: () => void }) {
   const soon = nowMin === null ? null : toMin(c.startTime) - nowMin;
-  const cell = (label: string, value: number | null | undefined) => (
+  const cell = (label: string, value: number | string | null | undefined) => (
     <span className="flex flex-col"><span className="text-[10px] font-bold uppercase tracking-wide text-[var(--z3-text-3)]">{label}</span><span className={`text-sm font-bold ${value == null ? 'text-[var(--z3-text-3)]' : ''}`}>{value == null ? 'Não informado' : value}</span></span>
   );
   return (
@@ -154,8 +154,9 @@ function ClassRow({ c, nowMin, onOpen }: { c: OverviewClass; nowMin: number | nu
         {cell('Capacidade', c.capacity)}
         {cell('Inscritos', c.enrolledCount)}
         {cell('Presentes', c.presentCount)}
-        {cell('Vagas', c.remaining)}
+        {cell('Ocupação', attendanceSummary(c.presentCount, c.capacity).pct === null ? null : `${attendanceSummary(c.presentCount, c.capacity).pct!.toFixed(1).replace('.', ',')}%`)}
       </span>
+      {c.checkinCount !== null && c.checkinCount !== undefined ? <span className="mt-1 block text-xs text-[var(--z3-text-3)]">Check-in registrado no Gestor: {c.checkinCount}</span> : null}
     </button>
   );
 }

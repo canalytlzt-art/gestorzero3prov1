@@ -150,7 +150,9 @@ describe("V1.4 — visão geral e avisos", () => {
     expect((await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: cls.revision, enrolledCount: 14 })).status).toBe(200);
     const after = (await call(asBruno, "GET", `/timer/overview?date=${date}`)).data;
     const item = after.classes.find((c: { slotId: string }) => c.slotId === slot.id);
-    expect(item.presentCount).toBe(12);
+    // V1.6: check-in do Gestor separado dos presentes confirmados pelo coach (não informados aqui).
+    expect(item.checkinCount).toBe(12);
+    expect(item.presentCount).toBeNull();
     expect(item.enrolledCount).toBe(14);
     expect(item.capacity).toBe(16);
     expect(item.remaining).toBe(2);
