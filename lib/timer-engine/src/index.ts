@@ -14,3 +14,4 @@ export * from "./grade";
 export * from "./tv-panel";
 export * from "./sequence";
 export * from "./attendance";
+export * from "./campaigns";

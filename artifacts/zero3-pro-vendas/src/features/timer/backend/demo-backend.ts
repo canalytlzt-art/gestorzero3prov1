@@ -24,6 +24,9 @@ import {
   settleRoom,
   weekdayOf,
   zonedParts,
+  type Campaign,
+  campaignInputSchema,
+  playKey,
 } from '@workspace/timer-engine';
 import { DEMO_MEMBERS, DEMO_ROOM, DEMO_ROOMS, demoPrograms, demoSlots, demoSlotsRoom2, demoTemplates } from './demo-seed';
 import {
@@ -34,6 +37,7 @@ import {
   type AuditEntry,
   type ClassItem,
   type ClassNote,
+  type CampaignLogEntry,
   type OverrideOutcome,
   type GradeConfig,
   type Member,
@@ -63,6 +67,8 @@ interface DemoClass extends ClassItem {
 }
 
 interface DemoDb {
+  campaigns?: Campaign[];
+  campaignLog?: Array<CampaignLogEntry & { campaignId: string; playKey: string }>;
   absences?: Absence[];
   notes?: ClassNote[];
   audit?: AuditEntry[];
@@ -722,6 +728,61 @@ export function createDemoTimerBackend(): TimerBackend {
     claimPairing: async () => fail(400, 'Pareamento real exige o Worker; na demonstração abra a TV em outra aba.', 'demo_pairing'),
     startPairing: async () => delay({ code: 'DEMO42', expiresAt: new Date(Date.now() + 600_000).toISOString() }),
     pairingStatus: async () => delay({ paired: true, roomId: DEMO_ROOM.id }),
+    displayCampaigns: async (roomId) => {
+      const db = load();
+      const room = (DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM).id;
+      const today = zonedParts(Date.now()).date;
+      const campaigns = (db.campaigns ?? []).filter((c) => c.date === today && !c.cancelledAt && (!c.rooms.length || c.rooms.includes(room)));
+      const played = [...new Set((db.campaignLog ?? []).filter((l) => l.roomId === room && l.event === 'start').map((l) => l.playKey))];
+      return delay({ serverNow: Date.now(), roomId: room, campaigns, played });
+    },
+    logCampaign: async (roomId, entry) => {
+      const db = load();
+      const room = (DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM).id;
+      save({ ...db, campaignLog: [...(db.campaignLog ?? []), { campaignId: entry.campaignId, roomId: room, deviceId: 'demo-tv', event: entry.event, detail: entry.detail ?? null, createdAt: new Date().toISOString(), playKey: playKey(entry.campaignId, room) }].slice(-500) });
+    },
+    listCampaigns: async () => {
+      require('settings.manage');
+      return delay((load().campaigns ?? []).map((c) => ({ ...c, imageDataUrl: null })).sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`)));
+    },
+    getCampaign: async (id) => {
+      require('settings.manage');
+      return delay((load().campaigns ?? []).find((c) => c.id === id) ?? fail(404, 'Campanha não encontrada.', 'campaign_not_found'));
+    },
+    createCampaign: async (input) => {
+      require('settings.manage');
+      const parsed = campaignInputSchema.safeParse(input);
+      if (!parsed.success) fail(400, parsed.error.issues[0]?.message ?? 'Dados inválidos.', 'invalid_body');
+      const ts = new Date().toISOString();
+      const c: Campaign = { ...parsed.data!, id: uid('cmp'), cancelledAt: null, createdByName: actor().name, createdAt: ts, updatedAt: ts, revision: 1 };
+      const db = load();
+      save({ ...db, campaigns: [...(db.campaigns ?? []), c] });
+      return delay(c);
+    },
+    updateCampaign: async (id, expectedRevision, input) => {
+      require('settings.manage');
+      const parsed = campaignInputSchema.safeParse(input);
+      if (!parsed.success) fail(400, parsed.error.issues[0]?.message ?? 'Dados inválidos.', 'invalid_body');
+      const db = load();
+      const cur = (db.campaigns ?? []).find((c) => c.id === id) ?? fail(404, 'Campanha não encontrada.', 'campaign_not_found');
+      if (cur.cancelledAt) fail(409, 'Campanha cancelada não pode ser editada.', 'campaign_cancelled');
+      if (cur.revision !== expectedRevision) fail(409, 'A campanha foi alterada por outra pessoa. Recarregue antes de salvar.', 'campaign_revision_conflict');
+      const next: Campaign = { ...cur, ...parsed.data!, updatedAt: new Date().toISOString(), revision: cur.revision + 1 };
+      save({ ...db, campaigns: (db.campaigns ?? []).map((c) => (c.id === id ? next : c)) });
+      return delay(next);
+    },
+    cancelCampaign: async (id) => {
+      require('settings.manage');
+      const db = load();
+      const cur = (db.campaigns ?? []).find((c) => c.id === id) ?? fail(404, 'Campanha não encontrada.', 'campaign_not_found');
+      const next: Campaign = { ...cur, cancelledAt: cur.cancelledAt ?? new Date().toISOString(), revision: cur.revision + 1 };
+      save({ ...db, campaigns: (db.campaigns ?? []).map((c) => (c.id === id ? next : c)) });
+      return delay(next);
+    },
+    campaignLog: async (id) => {
+      require('settings.manage');
+      return delay((load().campaignLog ?? []).filter((l) => l.campaignId === id).reverse().map(({ roomId, deviceId, event, detail, createdAt }) => ({ roomId, deviceId, event, detail, createdAt })));
+    },
     displayToday: async (roomId) => {
       const now = Date.now();
       const today = zonedParts(now).date;

@@ -20,6 +20,7 @@ import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { useRoom } from '../live/use-room';
 import { TvStage } from '../components/tv-stage';
 import { NoticeOverlay } from '../components/notice-overlay';
+import { CampaignsPanel } from '../components/campaigns-panel';
 import { SegmentedControl } from '../components/ds';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '../components/ui';
 
@@ -186,6 +187,7 @@ export function NoticesPage() {
           );
         })}
       </div>
+      <CampaignsPanel rooms={me.data?.rooms ?? []} />
       <Card className="mt-4 space-y-2">
         <p className="font-bold">Mensagem institucional (tela de espera)</p>
         <input className="z3-input" maxLength={160} value={institutional ?? settings.data?.institutional?.message ?? ''} onChange={(e) => setInstitutional(e.target.value)} />

@@ -124,6 +124,8 @@ export interface OverrideTarget { classId?: string | null; slotId?: string | nul
 export interface OverrideOutcome { classId: string | null; slotId: string | null; startTime: string | null; roomId: string | null; ok: boolean; reason?: string }
 
 /** Observação de aula (privada da equipe; nunca vai para a TV). */
+export interface DisplayCampaigns { serverNow: number; roomId: string; campaigns: import('@workspace/timer-engine').Campaign[]; played: string[] }
+export interface CampaignLogEntry { roomId: string; deviceId: string | null; event: string; detail: string | null; createdAt: string }
 export type NoteKind = 'tecnica' | 'operacional';
 export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string; kind?: NoteKind }
 export interface AttendanceCurrent { presentCount: number | null; presentByName: string | null; presentAt: string | null; attendanceRev: number }
@@ -315,6 +317,15 @@ export interface TimerBackend {
   startPairing(): Promise<{ code: string; expiresAt: string }>;
   pairingStatus(): Promise<{ paired: boolean; roomId?: string | null; code?: string; expiresAt?: string }>;
   displayToday(roomId?: string): Promise<DisplayToday>;
+  /** V1.6: campanhas de imagem/vídeo do dia para a sala + exibições já iniciadas. */
+  displayCampaigns(roomId?: string): Promise<DisplayCampaigns>;
+  logCampaign(roomId: string | undefined, entry: { campaignId: string; event: import('@workspace/timer-engine').CampaignLogEvent; detail?: string | null }): Promise<void>;
+  listCampaigns(from?: string, to?: string): Promise<import('@workspace/timer-engine').Campaign[]>;
+  getCampaign(id: string): Promise<import('@workspace/timer-engine').Campaign>;
+  createCampaign(input: import('@workspace/timer-engine').CampaignInput): Promise<import('@workspace/timer-engine').Campaign>;
+  updateCampaign(id: string, expectedRevision: number, input: import('@workspace/timer-engine').CampaignInput): Promise<import('@workspace/timer-engine').Campaign>;
+  cancelCampaign(id: string): Promise<import('@workspace/timer-engine').Campaign>;
+  campaignLog(id: string): Promise<CampaignLogEntry[]>;
   connectRoom(target: { roomId: string; asDisplay: boolean }, listener: RoomListener): RoomConnection;
   sendCommand(roomId: string, envelope: CommandEnvelope): Promise<CommandResponse>;
 }

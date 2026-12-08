@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from 'wouter';
 import { Maximize2, Volume2, WifiOff } from 'lucide-react';
-import { normalizeNotices, position, transitionWarning, zonedParts } from '@workspace/timer-engine';
+import { normalizeNotices, position, transitionWarning, tvPanel, zonedParts } from '@workspace/timer-engine';
+import { useCampaigns } from '../live/use-campaigns';
 import { NoticeOverlay, useNoticeDisplay } from '../components/notice-overlay';
 import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
@@ -11,6 +12,52 @@ import { TvStage } from '../components/tv-stage';
 import { BrandLogo } from '@/components/brand-logo';
 import { demoMusicProvider, noMusicProvider, useMusic } from '../music/music-provider';
 import { TimerApiError } from '../backend/types';
+
+// V1.6: player de campanhas (imagem/YouTube) carregado só quando há campanha na janela.
+const CampaignOverlay = lazy(() => import('../components/campaign-overlay'));
+
+/** Teste de vídeo e som (pareamento e TV pareada): carrega o player sob demanda. */
+function VideoSoundTest({ videoId, unlockSound, onResult }: { videoId: string | null; unlockSound: () => Promise<boolean>; onResult?: (text: string) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex flex-col items-center gap-2" data-testid="video-sound-test">
+      <button
+        className="rounded-lg border border-white/30 px-[1.4vw] py-[1vh] text-[min(2vh,1.3vw)] font-bold text-white hover:bg-white/10"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setResult('Testando…');
+          const soundOk = await unlockSound().catch(() => false);
+          const { testVideoAndSound } = await import('../components/campaign-overlay');
+          const text = await testVideoAndSound(host.current!, videoId, soundOk);
+          setResult(text);
+          onResult?.(text);
+          setBusy(false);
+        }}
+        data-testid="button-test-video"
+      >
+        Testar vídeo e som
+      </button>
+      {result ? <p className="max-w-[60vw] text-center text-[min(1.8vh,1.2vw)] text-white/80" data-testid="video-test-result">{result}</p> : null}
+      <div ref={host} className="pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[320px]" aria-hidden />
+    </div>
+  );
+}
+
+async function beepUnlock(): Promise<boolean> {
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return false;
+  const ctx = new Ctx();
+  await ctx.resume().catch(() => undefined);
+  const osc = ctx.createOscillator();
+  osc.frequency.value = 880;
+  osc.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.25);
+  return ctx.state === 'running';
+}
 
 function requestFullscreen() {
   const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
@@ -58,6 +105,7 @@ function Pairing({ onPaired }: { onPaired: () => void }) {
         <p className="mt-3 text-[min(2.6vh,1.8vw)] text-white/70">No Gestor, abra <b>Timer → Salas e dispositivos</b> e informe o código abaixo. O código expira em 10 minutos e não dá acesso administrativo.</p>
         <p className="z3-digits mt-8 text-[min(18vh,13vw)] font-extrabold tracking-[0.12em] text-[var(--z3-cyan)]" data-testid="pairing-code">{code?.code ?? '······'}</p>
         {error ? <p className="mt-4 text-red-300">{error}</p> : null}
+        <div className="mt-8"><VideoSoundTest videoId={null} unlockSound={beepUnlock} /></div>
       </div>
     </div>
   );
@@ -113,6 +161,8 @@ export function TvPage() {
   const notices = normalizeNotices(today.data?.announcements);
   const warningShown = session && pos ? transitionWarning(session.timeline, pos).show : false;
   const activeNotice = useNoticeDisplay(notices, roomId, pos, warningShown, room?.oneShot ?? null, now);
+  const campaigns = useCampaigns(roomParam, roomId, pos, now);
+  const campaignTimer = session && pos && pos.phase !== 'waiting' && pos.phase !== 'finished' ? tvPanel(pos, now) : null;
   if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
   return (
@@ -131,7 +181,22 @@ export function TvPage() {
           flash={cues.flash}
           overlay={
             <>
-              <NoticeOverlay active={activeNotice} />
+              {campaigns.active ? null : <NoticeOverlay active={activeNotice} />}
+              {campaigns.active ? (
+                <Suspense fallback={null}>
+                  <CampaignOverlay
+                    active={campaigns.active}
+                    onEvent={(e, d) => campaigns.log(campaigns.active!.campaign.id, e, d)}
+                    onDone={(e, d) => campaigns.finish(e, d)}
+                    timerStrip={campaignTimer ? (
+                      <div className="flex items-center justify-between bg-[var(--z3-graphite)] px-[3vw] py-[1vh] text-white" data-testid="campaign-timer-strip">
+                        <span className="text-[min(2.4vh,1.6vw)] font-bold uppercase tracking-[0.12em] text-[var(--z3-cyan)]">{campaignTimer.heading}{campaignTimer.detail ? ` · ${campaignTimer.detail}` : ''}</span>
+                        <span className="z3-digits text-[min(7vh,4.6vw)] font-extrabold tabular-nums">{campaignTimer.value}</span>
+                      </div>
+                    ) : null}
+                  />
+                </Suspense>
+              ) : null}
               {!unlocked ? (
                 <button
                   className="absolute right-[3vw] top-[13vh] flex w-fit items-center gap-3 rounded-lg bg-[var(--z3-cyan)] px-[1.6vw] py-[1.2vh] text-[min(2.2vh,1.4vw)] font-extrabold text-[var(--z3-graphite)]"
@@ -141,6 +206,15 @@ export function TvPage() {
                 >
                   <Volume2 size={22} /> Ativar som e tela cheia
                 </button>
+              ) : null}
+              {!unlocked ? (
+                <div className="absolute right-[3vw] top-[21vh]">
+                  <VideoSoundTest
+                    videoId={campaigns.videoId}
+                    unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
+                    onResult={(text) => campaigns.log('__test__', 'test', text)}
+                  />
+                </div>
               ) : null}
               {status !== 'online' ? (
                 <div className="absolute left-1/2 top-[12.5vh] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">

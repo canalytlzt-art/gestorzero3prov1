@@ -13,6 +13,8 @@ import {
   type ProgramContent,
   zonedParts,
   addDays,
+  CAMPAIGN_LOG_EVENTS,
+  campaignInputSchema,
 } from "@workspace/timer-engine";
 import { z } from "zod";
 import { apiError, json, readJson } from "../http";
@@ -34,6 +36,7 @@ import {
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
 import { buildBriefingPdf } from "./briefing";
+import { campaignLog, cancelCampaign, createCampaign, getCampaign, imageMagicOk, listCampaigns, logCampaign, playedKeys, updateCampaign } from "./campaigns-store";
 import {
   approveAccessRequest,
   dismissAccessRequest,
@@ -245,6 +248,24 @@ async function handleDisplay(request: Request, env: WorkerEnv, path: string, act
       announcements: settings.announcements ?? null,
       institutional: settings.institutional ?? null,
     });
+  }
+  // V1.6: campanhas de imagem/vídeo do dia para esta sala + exibições já iniciadas (sem repetir).
+  if (path === "/timer/display/campaigns" && request.method === "GET") {
+    const now = Date.now();
+    const today = zonedParts(now).date;
+    const list = (await listCampaigns(env, today, today, true)).filter((c) => !c.cancelledAt && (!c.rooms.length || c.rooms.includes(roomId)));
+    return json({ serverNow: now, roomId, campaigns: list, played: await playedKeys(env, roomId, list.map((c) => c.id)) });
+  }
+  if (path === "/timer/display/campaign-log" && request.method === "POST") {
+    const input = await body(request, z.object({ campaignId: z.string().min(1).max(64), event: z.enum(CAMPAIGN_LOG_EVENTS), detail: z.string().max(300).nullable().optional() }));
+    if (input.event === "test") {
+      await logCampaign(env, { campaignId: "__test__", roomId, deviceId: actor.deviceId, event: "test", detail: input.detail ?? null });
+      return json({ ok: true });
+    }
+    const c = await getCampaign(env, input.campaignId);
+    if (!c || (c.rooms.length && !c.rooms.includes(roomId))) return apiError(404, "Campanha não encontrada para esta sala.", "campaign_not_found");
+    await logCampaign(env, { campaignId: c.id, roomId, deviceId: actor.deviceId, event: input.event, detail: input.detail ?? null });
+    return json({ ok: true });
   }
   return apiError(404, "Rota não encontrada.", "route_not_found");
 }
@@ -741,6 +762,48 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   }
 
   // ---- V1.4: visão geral, professores e grade
+  // ---- V1.6: campanhas na TV (Administrativo → TV → Avisos)
+  if (path === "/timer/campaigns" || (seg[1] === "campaigns" && seg[2])) {
+    const denied = deny("settings.manage");
+    if (denied) return denied;
+    const checkImage = (input: { kind: string; imageDataUrl: string | null }) =>
+      input.kind === "image" && input.imageDataUrl && !imageMagicOk(input.imageDataUrl) ? apiError(400, "O arquivo não é uma imagem JPG, PNG ou WebP válida.", "invalid_image") : null;
+    if (path === "/timer/campaigns" && method === "GET") {
+      const from = url.searchParams.get("from") ?? zonedParts(Date.now()).date;
+      const to = url.searchParams.get("to") ?? addDays(from, 30);
+      if (!isValidDate(from) || !isValidDate(to)) return apiError(400, "Data inválida.", "invalid_date");
+      return json(await listCampaigns(env, from, to));
+    }
+    if (path === "/timer/campaigns" && method === "POST") {
+      const input = await body(request, campaignInputSchema);
+      const bad = checkImage(input);
+      if (bad) return bad;
+      const created = await createCampaign(env, input, { id: actor.userId, name: actor.name });
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: null, classDate: input.date, classIds: [], action: "campaign.create", summary: `Campanha "${input.title}" (${input.kind === "image" ? "imagem" : "YouTube"}) agendada para ${input.date} ${input.startTime}–${input.endTime}` });
+      return json(created, 201);
+    }
+    const c = seg[2] ? await getCampaign(env, seg[2]) : null;
+    if (!c) return apiError(404, "Campanha não encontrada.", "campaign_not_found");
+    if (seg.length === 3 && method === "GET") return json(c);
+    if (seg.length === 3 && method === "PATCH") {
+      const raw = (await body(request, z.object({ expectedRevision: z.number().int().min(1) }).passthrough())) as Record<string, unknown> & { expectedRevision: number };
+      const parsed = campaignInputSchema.safeParse(raw);
+      if (!parsed.success) return apiError(400, parsed.error.issues[0]?.message ?? "Dados inválidos.", "invalid_body");
+      const bad = checkImage(parsed.data);
+      if (bad) return bad;
+      if (c.cancelledAt) return apiError(409, "Campanha cancelada não pode ser editada.", "campaign_cancelled");
+      const updated = await updateCampaign(env, c.id, raw.expectedRevision, parsed.data);
+      if (!updated) return apiError(409, "A campanha foi alterada por outra pessoa. Recarregue antes de salvar.", "campaign_revision_conflict");
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: null, classDate: parsed.data.date, classIds: [], action: "campaign.edit", summary: `Campanha "${parsed.data.title}" editada` });
+      return json(updated);
+    }
+    if (seg[3] === "cancel" && method === "POST") {
+      const cancelled = await cancelCampaign(env, c.id);
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: null, classDate: c.date, classIds: [], action: "campaign.cancel", summary: `Campanha "${c.title}" cancelada` });
+      return json(cancelled);
+    }
+    if (seg[3] === "log" && method === "GET") return json(await campaignLog(env, c.id));
+  }
   if (path === "/timer/briefing.pdf" && method === "GET") {
     // V1.6: somente Gestor (admin). Validado aqui — esconder o botão não basta.
     const denied = deny("briefing.download");

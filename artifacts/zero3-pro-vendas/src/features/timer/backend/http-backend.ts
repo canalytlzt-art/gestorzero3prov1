@@ -183,6 +183,16 @@ export function createHttpTimerBackend(): TimerBackend {
     startPairing: () => request('POST', '/timer/pairing/start'),
     pairingStatus: () => request('GET', '/timer/pairing/status'),
     displayToday: (roomId) => request('GET', `/timer/display/today${q({ room: roomId })}`),
+    displayCampaigns: (roomId) => request('GET', `/timer/display/campaigns${q({ room: roomId })}`),
+    logCampaign: async (roomId, entry) => {
+      await request('POST', `/timer/display/campaign-log${q({ room: roomId })}`, entry);
+    },
+    listCampaigns: (from, to) => request('GET', `/timer/campaigns${q({ from, to })}`),
+    getCampaign: (id) => request('GET', `/timer/campaigns/${id}`),
+    createCampaign: (input) => request('POST', '/timer/campaigns', input),
+    updateCampaign: (id, expectedRevision, input) => request('PATCH', `/timer/campaigns/${id}`, { ...input, expectedRevision }),
+    cancelCampaign: (id) => request('POST', `/timer/campaigns/${id}/cancel`),
+    campaignLog: (id) => request('GET', `/timer/campaigns/${id}/log`),
     connectRoom: ({ roomId, asDisplay }, listener) => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const path = asDisplay ? `/api/timer/display/ws${q({ room: roomId })}` : `/api/timer/rooms/${roomId}/ws`;

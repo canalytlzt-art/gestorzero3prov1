@@ -149,3 +149,40 @@ describe("V1.6 — briefing diário em PDF", () => {
     expect(audit.some((a: { action: string }) => a.action === "briefing.download")).toBe(true);
   });
 });
+
+describe("V1.6 — campanhas na TV", () => {
+  it("só gestão cria; imagem validada; fila por sala; exibição registrada não repete; cancelar remove; edição sem sobrescrita", async () => {
+    const { room, asBruno } = await setup("camp");
+    const room2 = (await call(admin, "POST", "/timer/rooms", { name: "Bela Vista camp" })).data;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const base = { date: today, startTime: "00:00", endTime: "23:59" };
+    expect((await call(asBruno, "POST", "/timer/campaigns", { ...base, title: "x", kind: "youtube", youtubeId: "dQw4w9WgXcQ" })).status).toBe(403);
+    // Tipo declarado PNG mas conteúdo não é PNG: recusado.
+    expect((await call(admin, "POST", "/timer/campaigns", { ...base, title: "falsa", kind: "image", imageDataUrl: "data:image/png;base64,SGVsbG8gd29ybGQh", durationSec: 15 })).status).toBe(400);
+    const img = await call(admin, "POST", "/timer/campaigns", { ...base, title: "Aula aberta sábado", kind: "image", imageDataUrl: PNG, imageWidth: 1, imageHeight: 1, durationSec: 15, rooms: [room2.id] });
+    expect(img.status).toBe(201);
+    const vid = (await call(admin, "POST", "/timer/campaigns", { ...base, title: "Trailer", kind: "youtube", youtubeId: "dQw4w9WgXcQ", rooms: [room.id] })).data;
+
+    // TV da Bela Vista vê só a imagem; TV da outra sala só o vídeo.
+    const tv2 = (await call(admin, "GET", `/timer/display/campaigns?room=${room2.id}`)).data;
+    expect(tv2.campaigns.map((c: { title: string }) => c.title)).toEqual(["Aula aberta sábado"]);
+    expect(tv2.campaigns[0].imageDataUrl).toBe(PNG);
+    const tv1 = (await call(admin, "GET", `/timer/display/campaigns?room=${room.id}`)).data;
+    expect(tv1.campaigns.map((c: { title: string }) => c.title)).toEqual(["Trailer"]);
+
+    // Início registrado: após reconexão a exibição consta como já iniciada.
+    expect((await call(admin, "POST", `/timer/display/campaign-log?room=${room2.id}`, { campaignId: img.data.id, event: "start" })).status).toBe(200);
+    expect((await call(admin, "GET", `/timer/display/campaigns?room=${room2.id}`)).data.played).toEqual([`${img.data.id}@${room2.id}`]);
+    // Sala errada não registra campanha de outra sala.
+    expect((await call(admin, "POST", `/timer/display/campaign-log?room=${room.id}`, { campaignId: img.data.id, event: "start" })).status).toBe(404);
+
+    // Edição com revisão antiga: 409; cancelar remove da TV.
+    expect((await call(admin, "PATCH", `/timer/campaigns/${vid.id}`, { ...base, title: "Trailer 2", kind: "youtube", youtubeId: "dQw4w9WgXcQ", rooms: [room.id], expectedRevision: 1 })).status).toBe(200);
+    expect((await call(admin, "PATCH", `/timer/campaigns/${vid.id}`, { ...base, title: "Trailer 3", kind: "youtube", youtubeId: "dQw4w9WgXcQ", rooms: [room.id], expectedRevision: 1 })).status).toBe(409);
+    expect((await call(admin, "POST", `/timer/campaigns/${vid.id}/cancel`)).data.cancelledAt).toBeTruthy();
+    expect((await call(admin, "GET", `/timer/display/campaigns?room=${room.id}`)).data.campaigns).toHaveLength(0);
+    const log = (await call(admin, "GET", `/timer/campaigns/${img.data.id}/log`)).data;
+    expect(log[0].event).toBe("start");
+  });
+});
