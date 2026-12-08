@@ -67,7 +67,7 @@ export const TIMER_FORMATS = [
 export type TimerFormat = (typeof TIMER_FORMATS)[number];
 
 export const FORMAT_LABELS: Record<TimerFormat, string> = {
-  none: "Sem cronômetro",
+  none: "Livre (sem cronômetro)",
   amrap: "AMRAP",
   for_time: "For Time",
   rounds_for_time: "Rounds For Time",
@@ -294,6 +294,42 @@ export function categoryLabel(block: Pick<Block, "category" | "customCategory">)
     return block.customCategory.trim();
   }
   return CATEGORY_LABELS[block.category];
+}
+
+const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+
+/**
+ * Título exibido da etapa: "Tipo – Título" (ex.: "Técnica – Power Snatch"), sem repetir o tipo
+ * quando o título já começa com ele ("Técnica: Power Snatch" fica como está). Sem título, só o tipo.
+ */
+export function stepTitle(block: Pick<Block, "category" | "customCategory" | "name">): string {
+  const type = categoryLabel(block);
+  const name = block.name.trim();
+  if (!name) return type;
+  const folded = fold(name);
+  const prefix = fold(type);
+  if (folded === prefix || (folded.startsWith(prefix) && /^[\s:\-–—·|/]/.test(folded.slice(prefix.length)))) return name;
+  return `${type} – ${name}`;
+}
+
+export interface StepIssue {
+  blockId: string;
+  index: number;
+  level: "error" | "warning";
+  message: string;
+}
+
+/** Validação da montagem por etapa (indica a aba com problema). Treinos antigos continuam válidos. */
+export function contentIssues(content: Pick<ProgramContent, "blocks">): StepIssue[] {
+  const issues: StepIssue[] = [];
+  content.blocks.forEach((block, index) => {
+    const add = (level: StepIssue["level"], message: string) => issues.push({ blockId: block.id, index, level, message });
+    if (block.category === "personalizada" && !block.customCategory.trim()) add("error", "Informe o nome do tipo personalizado.");
+    if (!timerConfigSchema.safeParse(block.timer).success) add("error", "Formato ou tempo inválido.");
+    if (block.description.length > LIMITS.maxText) add("error", `Descrição acima de ${LIMITS.maxText} caracteres.`);
+    if (block.name.length > 60 || block.name.includes("\n")) add("warning", "Título longo: deixe o treino na Descrição para a TV.");
+  });
+  return issues;
 }
 
 /** Duração estimada de um bloco em segundos (null quando depende do coach). */

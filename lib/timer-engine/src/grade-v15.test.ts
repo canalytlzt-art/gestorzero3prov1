@@ -44,3 +44,23 @@ describe("grade V1.5", () => {
     assert.deepEqual(t.remaining.map((c) => c.key), ["4"]);
   });
 });
+
+describe("montagem do treino V1.5", () => {
+  it("título sem prefixo duplicado", async () => {
+    const { stepTitle } = await import("./index");
+    assert.equal(stepTitle({ category: "tecnica", customCategory: "", name: "Power Snatch" }), "Técnica – Power Snatch");
+    assert.equal(stepTitle({ category: "tecnica", customCategory: "", name: "Técnica: Power Snatch" }), "Técnica: Power Snatch");
+    assert.equal(stepTitle({ category: "tecnica", customCategory: "", name: "tecnica - power snatch" }), "tecnica - power snatch");
+    assert.equal(stepTitle({ category: "wod", customCategory: "", name: "WODs da semana" }), "WOD – WODs da semana");
+    assert.equal(stepTitle({ category: "aquecimento", customCategory: "", name: "" }), "Aquecimento");
+  });
+
+  it("validação indica a etapa com problema; treino antigo sem título continua válido", async () => {
+    const { contentIssues, blockSchema } = await import("./index");
+    const ok = blockSchema.parse({ id: "a", category: "wod", timer: { format: "amrap", durationSec: 600 } });
+    const custom = blockSchema.parse({ id: "b", category: "personalizada", timer: { format: "none" } });
+    const long = blockSchema.parse({ id: "c", category: "wod", name: "AMRAP 12\n10 thrusters", timer: { format: "none" } });
+    const issues = contentIssues({ blocks: [ok, custom, long] });
+    assert.deepEqual(issues.map((i) => `${i.index}:${i.level}`), ["1:error", "2:warning"]);
+  });
+});

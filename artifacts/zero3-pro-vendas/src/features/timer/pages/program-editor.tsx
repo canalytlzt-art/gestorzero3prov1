@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { Archive, BookmarkPlus, BookOpen, Eye, EyeOff, Link2, Monitor, Save, Send, Star } from 'lucide-react';
-import { type ProgramContent, publicProgramContent } from '@workspace/timer-engine';
+import { type ProgramContent, contentIssues, publicProgramContent } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer } from '../context';
 import { ClassPlanner } from '../components/class-planner';
 import { useCustomCategories } from '../live/use-categories';
@@ -87,7 +87,7 @@ export function ProgramEditorPage({ id }: { id: string }) {
             <ProgramKindBadge kind={program.kind} />
             <StatusChip status={program.status} />
             <button className="z3-btn z3-btn-ghost" onClick={() => setPreview(preview === 'tv' ? null : 'tv')} data-testid="button-preview-tv"><Monitor size={15} /> Prévia na TV</button>
-            {canEdit ? <button className="z3-btn z3-btn-dark" disabled={!dirty || busy} onClick={() => save.mutate()} data-testid="button-save-program"><Save size={15} /> {dirty ? 'Salvar rascunho' : 'Salvo'}</button> : null}
+            {canEdit ? <button className="z3-btn z3-btn-dark" disabled={!dirty || busy || contentIssues(draft.content).some((i) => i.level === 'error')} title={contentIssues(draft.content).some((i) => i.level === 'error') ? 'Corrija as etapas marcadas antes de salvar.' : undefined} onClick={() => save.mutate()} data-testid="button-save-program"><Save size={15} /> {dirty ? 'Salvar rascunho' : 'Salvo'}</button> : null}
           </>
         }
       >

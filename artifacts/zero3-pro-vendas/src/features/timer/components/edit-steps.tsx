@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Save, XCircle } from 'lucide-react';
-import type { ProgramContent } from '@workspace/timer-engine';
+import { BookOpen, CheckCircle2, Save, XCircle } from 'lucide-react';
+import { contentIssues, type ProgramContent } from '@workspace/timer-engine';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import type { ClassItem, OverrideOutcome } from '../backend/types';
@@ -110,18 +110,54 @@ export function EditStepsPanel({ cls, content, onDone }: { cls: ClassItem; conte
   const [draft, setDraft] = useState<ProgramContent>(() => structuredClone(content));
   const [asking, setAsking] = useState(false);
   const [done, setDone] = useState<OverrideOutcome[] | null>(null);
+  const blocking = contentIssues(draft).some((i) => i.level === 'error');
   return (
     <div className="space-y-3" data-testid="edit-steps-panel">
+      <LibraryLink onPick={(next) => setDraft(next)} />
       <div className="rounded-2xl border border-[var(--z3-select)]/50 bg-[var(--z3-select-soft)] p-3 text-sm">
         Editando as etapas a partir da aula das <b>{cls.startTime}</b>. Ao salvar você escolhe em quais horários de {cls.date.split('-').reverse().join('/')} aplicar.
       </div>
       <ClassPlanner value={draft} onChange={setDraft} startTime={cls.startTime} customCategories={cats.categories} onSaveCategory={cats.save} />
       {done ? <p className="rounded-xl bg-[var(--z3-cyan-soft)] px-3 py-2 text-sm" data-testid="edit-steps-saved">Salvo em {done.filter((o) => o.ok).length} horário(s){done.some((o) => !o.ok) ? `; ${done.filter((o) => !o.ok).length} não alterado(s)` : ''}.</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button className="z3-btn z3-btn-primary" onClick={() => setAsking(true)} data-testid="button-save-steps"><Save size={15} /> Salvar etapas…</button>
+        <button className="z3-btn z3-btn-primary" disabled={blocking} onClick={() => setAsking(true)} data-testid="button-save-steps"><Save size={15} /> Salvar etapas…</button>
+        {blocking ? <span className="self-center text-xs text-red-700">Corrija as etapas marcadas antes de salvar.</span> : null}
         <button className="z3-btn z3-btn-ghost" onClick={onDone}>{done ? 'Fechar' : 'Cancelar'}</button>
       </div>
       <SaveScopeDialog open={asking} date={cls.date} current={cls} content={draft} onClose={() => setAsking(false)} onSaved={(o) => { setDone(o); setAsking(false); if (o.every((x) => x.ok)) onDone(); }} />
+    </div>
+  );
+}
+
+/**
+ * «Vincular treino da Biblioteca»: copia o modelo para ESTA aula (novos IDs de etapa).
+ * O modelo da Biblioteca não muda e outras aulas não são afetadas; a origem fica registrada.
+ */
+function LibraryLink({ onPick }: { onPick: (content: ProgramContent) => void }) {
+  const { backend } = useTimer();
+  const canLibrary = useCan('library.use');
+  const templates = useQuery({ queryKey: timerKeys.templates(backend.kind), queryFn: () => backend.listTemplates(), enabled: canLibrary });
+  const [choice, setChoice] = useState('');
+  if (!canLibrary) return null;
+  const apply = () => {
+    const t = (templates.data ?? []).find((x) => x.id === choice);
+    if (!t) return;
+    const copy = structuredClone(t.content);
+    copy.blocks = copy.blocks.map((b) => ({ ...b, id: crypto.randomUUID(), movements: b.movements.map((m) => ({ ...m, id: crypto.randomUUID() })) }));
+    copy.sources = [...(copy.sources ?? []).filter((x) => x.templateId !== t.id), { templateId: t.id, name: t.name.slice(0, 80), importedAt: new Date().toISOString() }].slice(-20);
+    onPick(copy);
+    setChoice('');
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-[var(--z3-border)] p-3" data-testid="library-link">
+      <label className="flex flex-col gap-1 text-xs font-semibold">Vincular treino da Biblioteca
+        <select className="z3-input !min-h-9 w-72" value={choice} onChange={(e) => setChoice(e.target.value)} data-testid="select-library-template">
+          <option value="">{templates.isLoading ? 'Carregando…' : 'Escolha um modelo'}</option>
+          {(templates.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      <button type="button" className="z3-btn z3-btn-dark !min-h-9" disabled={!choice} onClick={apply} data-testid="button-link-library"><BookOpen size={15} /> Usar nesta aula (cópia)</button>
+      <span className="text-[11px] text-[var(--z3-text-3)]">Substitui as etapas deste rascunho; o modelo original não muda.</span>
     </div>
   );
 }

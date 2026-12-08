@@ -7,12 +7,14 @@ import {
   type BlockCategory,
   type ProgramContent,
   categoryLabel,
+  contentIssues,
   insertBlock,
+  stepTitle,
   moveBlock,
   planSchedule,
   setBlockDurationSec,
 } from '@workspace/timer-engine';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, GripVertical, Moon, Plus, Trash2, Wand2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, GripVertical, Moon, Plus, Trash2, Wand2 } from 'lucide-react';
 import { BlockDetails, WodImport, newBlock } from './block-editor';
 import { timerSummary } from './block-view';
 import { CategoryTag, StatTile, TimeField, fmtMinSec } from './ds';
@@ -76,6 +78,12 @@ export function ClassPlanner({
     else update(b.id, { ...b, category: raw as BlockCategory, customCategory: raw === 'personalizada' ? b.customCategory : '' });
   };
   const exceeded = plan.exceededSec > 0;
+  const issues = useMemo(() => contentIssues(value), [value]);
+  const openStep = (id: string) => {
+    setSelected(id);
+    setExpanded(id);
+    requestAnimationFrame(() => document.querySelector(`[data-block-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  };
 
   return (
     <div className="space-y-3" data-testid="class-planner">
@@ -103,6 +111,31 @@ export function ClassPlanner({
         </div>
       </div>
 
+      {value.blocks.length ? (
+        <nav className="flex gap-1.5 overflow-x-auto rounded-2xl border border-[var(--z3-border)] bg-[var(--z3-surface)] p-1.5" aria-label="Sequência de etapas" data-testid="step-tabs">
+          {value.blocks.map((block, index) => {
+            const own = issues.filter((i) => i.blockId === block.id);
+            const level = own.some((i) => i.level === 'error') ? 'error' : own.length ? 'warning' : null;
+            const active = expanded === block.id || (expanded === null && selected === block.id);
+            return (
+              <button key={block.id} type="button" className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-semibold transition ${active ? 'border-[var(--z3-select)] bg-[var(--z3-select-soft,#efe9fd)] text-[var(--z3-select-ink)]' : 'border-transparent hover:bg-[var(--z3-surface-2)]'}`} aria-current={active ? 'step' : undefined} onClick={() => openStep(block.id)} data-testid="step-tab" data-issue={level ?? undefined}>
+                <span className="z3-digits text-sm font-extrabold">{index + 1}</span>
+                <span className="max-w-[180px] truncate">{stepTitle(block)}</span>
+                <span className="text-[10px] font-normal text-[var(--z3-text-3)]">{plan.rows[index]?.durationSec ? fmtMinSec(plan.rows[index].durationSec!) : 'livre'}</span>
+                {level ? <AlertTriangle size={13} className={level === 'error' ? 'text-red-600' : 'text-amber-600'} aria-label={level === 'error' ? 'Etapa com erro' : 'Etapa com aviso'} /> : null}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+      {issues.length ? (
+        <ul className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" data-testid="step-issues">
+          {issues.map((i) => (
+            <li key={`${i.blockId}-${i.message}`}><button type="button" className="text-left hover:underline" onClick={() => openStep(i.blockId)}><b>Etapa {i.index + 1}{i.level === 'error' ? ' (corrigir)' : ''}:</b> {i.message}</button></li>
+          ))}
+        </ul>
+      ) : null}
+
       <InsertBar label="no início" testId="insert-start" onInsert={(k) => insertAt(0, k)} />
       {value.blocks.map((block, index) => {
         const row = plan.rows[index];
@@ -126,6 +159,7 @@ export function ClassPlanner({
               }}
               data-testid="planner-row"
               data-index={index}
+              data-block-id={block.id}
             >
               <div className="grid grid-cols-[auto_auto_1fr] items-center gap-2 p-2 sm:p-3 lg:grid-cols-[auto_auto_minmax(160px,1.6fr)_minmax(140px,1fr)_auto_auto_minmax(120px,0.7fr)_auto]">
                 <span
@@ -147,8 +181,8 @@ export function ClassPlanner({
                   <GripVertical size={16} />
                 </span>
                 <span className="z3-digits w-7 text-xl font-extrabold text-[var(--z3-cyan-ink)]">{String(index + 1).padStart(2, '0')}</span>
-                <input className="z3-input !min-h-9 font-bold" value={block.name} placeholder={categoryLabel(block)} maxLength={80} aria-label="Nome da etapa" onChange={(e) => update(block.id, { ...block, name: e.target.value })} data-testid="planner-name" />
-                <select className="z3-input !min-h-9 col-span-2 lg:col-span-1" value={categoryValue(block)} aria-label="Categoria" onChange={(e) => setCategory(block, e.target.value)} data-testid="planner-category">
+                <input className="z3-input !min-h-9 font-bold" value={block.name} placeholder={categoryLabel(block)} maxLength={80} aria-label="Título da etapa" onChange={(e) => update(block.id, { ...block, name: e.target.value })} data-testid="planner-name" />
+                <select className="z3-input !min-h-9 col-span-2 lg:col-span-1" value={categoryValue(block)} aria-label="Tipo da etapa" onChange={(e) => setCategory(block, e.target.value)} data-testid="planner-category">
                   {BLOCK_CATEGORIES.filter((c) => c !== 'personalizada').map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
                   {customCategories.map((c) => <option key={c} value={`${CUSTOM_PREFIX}${c}`}>{c}</option>)}
                   <option value="personalizada">Personalizada…</option>
@@ -197,8 +231,8 @@ export function ClassPlanner({
         <button type="button" className="z3-btn z3-btn-ghost" onClick={() => setShowImport((v) => !v)} aria-pressed={showImport} data-testid="button-toggle-import"><Wand2 size={15} /> Colar WOD em texto</button>
         {onSaveCategory ? (
           <span className="flex items-center gap-2">
-            <input className="z3-input !min-h-9 w-48" placeholder="Nova categoria" maxLength={40} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} data-testid="input-new-category" />
-            <button type="button" className="z3-btn z3-btn-ghost" disabled={!newCategory.trim() || customCategories.includes(newCategory.trim())} onClick={() => { onSaveCategory(newCategory.trim()); setNewCategory(''); }} data-testid="button-save-category"><Plus size={15} /> Categoria</button>
+            <input className="z3-input !min-h-9 w-48" placeholder="Novo tipo de etapa" maxLength={40} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} data-testid="input-new-category" />
+            <button type="button" className="z3-btn z3-btn-ghost" disabled={!newCategory.trim() || customCategories.includes(newCategory.trim())} onClick={() => { onSaveCategory(newCategory.trim()); setNewCategory(''); }} data-testid="button-save-category"><Plus size={15} /> Tipo</button>
           </span>
         ) : null}
       </div>

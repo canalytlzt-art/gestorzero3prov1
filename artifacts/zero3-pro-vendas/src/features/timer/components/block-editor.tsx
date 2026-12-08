@@ -13,6 +13,7 @@ import {
   blockSchema,
   categoryLabel,
   estimateProgramSec,
+  stepTitle,
   findMovement,
   parseWodText,
 } from '@workspace/timer-engine';
@@ -89,7 +90,7 @@ export function TimerConfigEditor({ timer, onChange }: { timer: TimerConfig; onC
   const set = (patch: Partial<TimerConfig>) => onChange({ ...timer, ...patch } as TimerConfig);
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <Field label="Tipo de cronômetro">
+      <Field label="Formato">
         <select className="z3-input" value={timer.format} onChange={(e) => onChange(defaultTimer(e.target.value as TimerFormat))} data-testid="select-timer-format">
           {TIMER_FORMATS.map((f) => <option key={f} value={f}>{FORMAT_LABELS[f]}</option>)}
         </select>
@@ -204,79 +205,91 @@ function BlockEditorCard({ block, index, total, expanded, onToggle, onChange, on
   );
 }
 
-/** Detalhes completos de uma etapa (reutilizado pelo planejador da aula). */
+/**
+ * Detalhes completos de uma etapa (reutilizado pelo planejador da aula), na ordem da montagem:
+ * Tipo e Título → Descrição para a TV → Observações do Coach (internas) → Formato e tempo → extras.
+ */
 export function BlockDetails({ block, onChange, listId, lockTiming, customCategories = [] }: { block: Block; onChange: (b: Block) => void; listId: string; lockTiming?: boolean; customCategories?: string[] }) {
   return (
-      <div className="space-y-4 border-t border-[var(--z3-border)] p-4">
+      <div className="space-y-4 border-t border-[var(--z3-border)] p-4" data-testid="block-details">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Categoria">
+          <Field label="Tipo" hint="Aquecimento, Técnica, WOD… (o formato do cronômetro é escolhido abaixo).">
             <select className="z3-input" value={block.category} onChange={(e) => onChange({ ...block, category: e.target.value as BlockCategory })} data-testid="select-category">
               {BLOCK_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
             </select>
           </Field>
           {block.category === 'personalizada' ? (
-            <Field label="Nome da categoria" hint="Categorias salvas aparecem como sugestão.">
+            <Field label="Nome do tipo" hint="Tipos salvos aparecem como sugestão.">
               <input className="z3-input" list={`${listId}-cats`} value={block.customCategory} maxLength={40} onChange={(e) => onChange({ ...block, customCategory: e.target.value })} data-testid="input-custom-category" />
               <datalist id={`${listId}-cats`}>{customCategories.map((c) => <option key={c} value={c} />)}</datalist>
             </Field>
           ) : null}
-          <Field label="Nome do bloco"><input className="z3-input" value={block.name} maxLength={80} onChange={(e) => onChange({ ...block, name: e.target.value })} data-testid="input-block-name" /></Field>
-        </div>
-        {lockTiming ? (
-          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Este bloco já começou: o tempo não pode ser reconfigurado. Use os botões de +/− tempo na Central de Comando.</p>
-        ) : (
-          <TimerConfigEditor timer={block.timer} onChange={(timer) => onChange({ ...block, timer })} />
-        )}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Largada (s)" hint={block.category === 'descanso' ? 'Descanso não tem largada automática; preencha só se quiser.' : 'Contagem antes de iniciar a etapa. Vazio = padrão da aula.'}>
-            <input type="number" min={0} max={120} className="z3-input" value={block.prepSec ?? ''} placeholder={block.category === 'descanso' ? 'sem largada' : 'padrão'} onChange={(e) => onChange({ ...block, prepSec: e.target.value === '' ? null : Math.min(120, Math.max(0, Number(e.target.value))) })} data-testid="input-prep-sec" />
-          </Field>
-          <Field label="Ao terminar o bloco">
-            <select className="z3-input" value={block.transition} onChange={(e) => onChange({ ...block, transition: e.target.value as Block['transition'] })}>
-              <option value="confirm">Avisar e aguardar confirmação</option>
-              <option value="manual">Aguardar o coach (sem aviso)</option>
-              <option value="auto">Seguir automaticamente</option>
-            </select>
-          </Field>
-          <Field label="Aviso antecipado (s)" hint="Contagem antes da troca de etapa (0 = sem aviso).">
-            <input type="number" min={0} max={120} className="z3-input" value={block.warnBeforeSec} onChange={(e) => onChange({ ...block, warnBeforeSec: Math.min(120, Math.max(0, Number(e.target.value) || 0)) })} data-testid="input-warn-before" />
-          </Field>
-          <fieldset className="flex flex-wrap gap-3 text-xs font-semibold text-[var(--z3-text-2)]">
-            <legend className="mb-1 text-sm">Alertas</legend>
-            {(['countdown', 'halfway', 'lastMinute', 'last10'] as const).map((key) => (
-              <label key={key} className="flex items-center gap-1">
-                <input type="checkbox" checked={block.alerts[key]} onChange={(e) => onChange({ ...block, alerts: { ...block.alerts, [key]: e.target.checked } })} />
-                {{ countdown: '3-2-1', halfway: 'Metade', lastMinute: 'Último minuto', last10: 'Últimos 10 s' }[key]}
-              </label>
-            ))}
-          </fieldset>
+          <Field label="Título" hint={`Na TV: ${stepTitle(block)}`}><input className="z3-input" value={block.name} maxLength={80} placeholder="Ex.: Power Snatch" onChange={(e) => onChange({ ...block, name: e.target.value })} data-testid="input-block-name" /></Field>
         </div>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[var(--z3-text-2)]">Descrição da etapa (TV)</span>
+            <span className="text-sm font-semibold text-[var(--z3-text-2)]">Descrição para a TV</span>
             <div className="z3-segmented" role="radiogroup" aria-label="Tipo de descrição">
               <button type="button" role="radio" aria-checked={block.descriptionMode !== 'full'} onClick={() => onChange({ ...block, descriptionMode: 'short' })} data-testid="description-short">Curta</button>
               <button type="button" role="radio" aria-checked={block.descriptionMode === 'full'} onClick={() => onChange({ ...block, descriptionMode: 'full' })} data-testid="description-full">Completa</button>
             </div>
           </div>
-          <textarea className={`z3-input ${block.descriptionMode === 'full' ? 'min-h-[180px]' : 'min-h-[96px]'}`} value={block.description} maxLength={4000} onChange={(e) => onChange({ ...block, description: e.target.value })} data-testid="input-block-description" />
-          <p className="text-xs text-[var(--z3-text-3)]">{block.descriptionMode === 'full' ? 'Completa: texto longo em várias linhas. O coach vê tudo; na TV o texto é ajustado sem cobrir o cronômetro.' : 'Curta: destaque grande na TV.'} A descrição não altera a contagem.</p>
+          <textarea className={`z3-input ${block.descriptionMode === 'full' ? 'min-h-[180px]' : 'min-h-[96px]'}`} value={block.description} maxLength={4000} placeholder={'Ex.: 5 x 2 Power Snatch @ 70%\nFoco na extensão completa do quadril'} onChange={(e) => onChange({ ...block, description: e.target.value })} data-testid="input-block-description" />
+          <p className="text-xs text-[var(--z3-text-3)]">{block.descriptionMode === 'full' ? 'Completa: texto longo em várias linhas; na TV quebra linha ou pagina sem cobrir o relógio.' : 'Curta: destaque grande na TV.'} A descrição não altera a contagem.</p>
         </div>
-        <div>
-          <p className="mb-2 text-sm font-semibold text-[var(--z3-text-2)]">Movimentos estruturados</p>
-          <MovementsEditor block={block} onChange={onChange} listId={listId} />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(['rx', 'scaled', 'beginner'] as const).map((v) => (
-            <Field key={v} label={{ rx: 'Versão RX', scaled: 'Versão Scaled', beginner: 'Versão iniciante' }[v]}>
-              <textarea className="z3-input min-h-[64px]" value={block.variants[v]} onChange={(e) => onChange({ ...block, variants: { ...block.variants, [v]: e.target.value } })} />
-            </Field>
-          ))}
-        </div>
-        <Field label="Notas privadas dos professores" hint="Nunca aparecem na TV.">
-          <textarea className="z3-input min-h-[64px] border-dashed" value={block.coachNotes} onChange={(e) => onChange({ ...block, coachNotes: e.target.value })} data-testid="input-coach-notes" />
+        <Field label="Observações do Coach (internas)" hint="Só a equipe vê; nunca aparecem na TV.">
+          <textarea className="z3-input min-h-[64px] border-dashed" value={block.coachNotes} placeholder="Ex.: corrigir pegada e posição de recepção" onChange={(e) => onChange({ ...block, coachNotes: e.target.value })} data-testid="input-coach-notes" />
         </Field>
-        <StaffInfoEditor value={block.staffInfo} onChange={(staffInfo) => onChange({ ...block, staffInfo })} title="Informações ao profissional desta etapa" />
+        <div className="space-y-3 rounded-2xl border border-[var(--z3-border)] p-3">
+          <p className="text-sm font-semibold text-[var(--z3-text-2)]">Formato e tempo</p>
+          {lockTiming ? (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Esta etapa já começou: o tempo não pode ser reconfigurado. Use os botões de +/− tempo na Central de Comando.</p>
+          ) : (
+            <TimerConfigEditor timer={block.timer} onChange={(timer) => onChange({ ...block, timer })} />
+          )}
+          {block.timer.format === 'none' ? <p className="text-xs text-[var(--z3-text-3)]">Etapa livre: sem cronômetro; a TV mostra o relógio de Brasília.</p> : null}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Preparação (s)" hint={block.category === 'descanso' ? 'Descanso não tem preparação automática; preencha só se quiser.' : 'Contagem "Começa em" antes da etapa. Vazio = padrão da aula (10 s).'}>
+              <input type="number" min={0} max={120} className="z3-input" value={block.prepSec ?? ''} placeholder={block.category === 'descanso' ? 'sem preparação' : 'padrão'} onChange={(e) => onChange({ ...block, prepSec: e.target.value === '' ? null : Math.min(120, Math.max(0, Number(e.target.value))) })} data-testid="input-prep-sec" />
+            </Field>
+            <Field label="Ao terminar a etapa">
+              <select className="z3-input" value={block.transition} onChange={(e) => onChange({ ...block, transition: e.target.value as Block['transition'] })}>
+                <option value="confirm">Avisar e aguardar confirmação</option>
+                <option value="manual">Aguardar o coach (sem aviso)</option>
+                <option value="auto">Seguir automaticamente</option>
+              </select>
+            </Field>
+            <Field label="Aviso antecipado (s)" hint="Contagem antes da troca de etapa (0 = sem aviso).">
+              <input type="number" min={0} max={120} className="z3-input" value={block.warnBeforeSec} onChange={(e) => onChange({ ...block, warnBeforeSec: Math.min(120, Math.max(0, Number(e.target.value) || 0)) })} data-testid="input-warn-before" />
+            </Field>
+            <fieldset className="flex flex-wrap gap-3 text-xs font-semibold text-[var(--z3-text-2)]">
+              <legend className="mb-1 text-sm">Alertas</legend>
+              {(['countdown', 'halfway', 'lastMinute', 'last10'] as const).map((key) => (
+                <label key={key} className="flex items-center gap-1">
+                  <input type="checkbox" checked={block.alerts[key]} onChange={(e) => onChange({ ...block, alerts: { ...block.alerts, [key]: e.target.checked } })} />
+                  {{ countdown: '3-2-1', halfway: 'Metade', lastMinute: 'Último minuto', last10: 'Últimos 10 s' }[key]}
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        </div>
+        <details className="rounded-2xl border border-[var(--z3-border)] p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-[var(--z3-text-2)]">Mais opções: movimentos, versões e informações ao profissional</summary>
+          <div className="mt-3 space-y-4">
+            <div>
+              <p className="mb-2 text-sm font-semibold text-[var(--z3-text-2)]">Movimentos estruturados</p>
+              <MovementsEditor block={block} onChange={onChange} listId={listId} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {(['rx', 'scaled', 'beginner'] as const).map((v) => (
+                <Field key={v} label={{ rx: 'Versão RX', scaled: 'Versão Scaled', beginner: 'Versão iniciante' }[v]}>
+                  <textarea className="z3-input min-h-[64px]" value={block.variants[v]} onChange={(e) => onChange({ ...block, variants: { ...block.variants, [v]: e.target.value } })} />
+                </Field>
+              ))}
+            </div>
+            <StaffInfoEditor value={block.staffInfo} onChange={(staffInfo) => onChange({ ...block, staffInfo })} title="Informações ao profissional desta etapa" />
+          </div>
+        </details>
       </div>
   );
 }
