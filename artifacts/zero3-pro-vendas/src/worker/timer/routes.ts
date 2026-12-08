@@ -33,6 +33,7 @@ import {
   sha256Hex,
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
+import { buildBriefingPdf } from "./briefing";
 import {
   approveAccessRequest,
   dismissAccessRequest,
@@ -740,6 +741,24 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   }
 
   // ---- V1.4: visão geral, professores e grade
+  if (path === "/timer/briefing.pdf" && method === "GET") {
+    // V1.6: somente Gestor (admin). Validado aqui — esconder o botão não basta.
+    const denied = deny("briefing.download");
+    if (denied) return denied;
+    const date = url.searchParams.get("date") ?? zonedParts(Date.now()).date;
+    if (!isValidDate(date)) return apiError(400, "Data inválida.", "invalid_date");
+    const out = await buildBriefingPdf(env, date, actor.name ?? actor.email ?? "Gestor");
+    await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: null, classDate: date, classIds: [], action: "briefing.download", summary: `Briefing do dia ${date} baixado (${out.classes} aulas, ${out.sheets} ficha(s))` });
+    return new Response(out.bytes as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        "content-type": "application/pdf",
+        "content-disposition": `attachment; filename="briefing-zero3-${date}.pdf"`,
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
   if (path === "/timer/overview" && method === "GET") {
     const date = url.searchParams.get("date") ?? zonedParts(Date.now()).date;
     if (!isValidDate(date)) return apiError(400, "Data inválida.", "invalid_date");

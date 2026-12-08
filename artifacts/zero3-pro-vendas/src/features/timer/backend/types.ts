@@ -293,6 +293,8 @@ export interface TimerBackend {
   addClassNote(classId: string, text: string, kind?: NoteKind): Promise<ClassNote>;
   /** V1.6: presentes da ocorrência; 409 `attendance_conflict` traz `details.current`. */
   setAttendance(classId: string, input: { presentCount: number | null; expectedRev: number }): Promise<ClassItem>;
+  /** V1.6: briefing diário em PDF (somente Gestor; validado no servidor). */
+  downloadBriefing(date: string): Promise<Blob>;
   listAudit(filter: { date?: string; classId?: string }): Promise<AuditEntry[]>;
   overview(date: string): Promise<DayOverview>;
   listAbsences(): Promise<Absence[]>;

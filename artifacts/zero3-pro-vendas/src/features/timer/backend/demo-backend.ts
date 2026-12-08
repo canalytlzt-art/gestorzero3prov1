@@ -574,6 +574,26 @@ export function createDemoTimerBackend(): TimerBackend {
       audit({ roomId: cls.roomId, classDate: cls.date, classIds: [cls.id], action: 'class.attendance', summary: `${cls.startTime}: presentes ${cls.presentCount ?? 'não informado'} → ${input.presentCount ?? 'não informado'}`, before: { presentCount: cls.presentCount ?? null }, after: { presentCount: input.presentCount } });
       return delay(next);
     },
+    downloadBriefing: async (date) => {
+      require('briefing.download');
+      const db = load();
+      const { buildBriefingData, renderBriefingPdf } = await import('@workspace/timer-engine/briefing');
+      // Mesmo cálculo da visão geral (nomes de coach/sala e presença por ocorrência).
+      const ovClasses = listClasses(date, date).map((c) => ({ ...c, coachName: db.members.find((m) => m.id === c.coachId)?.displayName ?? null, roomName: DEMO_ROOMS.find((r) => r.id === c.roomId)?.name ?? null, checkinCount: null }));
+      const classes = ovClasses.map((c) => {
+        const stored = c.id ? db.classes.find((x) => x.id === c.id) : null;
+        const eff = effective(stored ?? ({ ...c, id: c.id ?? 'virtual', override: null } as DemoClass), false);
+        return {
+          ...c, id: c.id ?? null, capacity: c.capacity ?? null, enrolledCount: c.enrolledCount ?? null, presentCount: c.presentCount ?? null,
+          programId: eff.program?.id ?? null, programTitle: eff.program?.title ?? null, programKind: eff.program?.kind ?? null, programStatus: eff.program?.status ?? null,
+          explicitLink: !!c.programId, override: eff.source === 'override' ? eff.content : null, content: eff.content,
+          notes: (db.notes ?? []).filter((n) => n.classId === c.id).map((n) => ({ kind: n.kind ?? 'operacional', authorName: n.authorName, createdAt: n.createdAt, text: n.text })),
+        };
+      });
+      const data = buildBriefingData({ date, generatedAtMs: Date.now(), generatedBy: actor().name ?? "Gestor", alternatives: db.programs.filter((p) => p.date === date && p.kind === 'alternative' && p.status !== 'archived').length, classes });
+      const bytes = renderBriefingPdf(data);
+      return delay(new Blob([bytes as unknown as BlobPart], { type: 'application/pdf' }));
+    },
     addClassNote: async (classId, text, kind) => {
       if (!can(role(), 'session.control') && !can(role(), 'class.edit_own')) fail(403, 'Sem permissão para observações de aula.', 'timer_forbidden');
       const clean = text.trim();

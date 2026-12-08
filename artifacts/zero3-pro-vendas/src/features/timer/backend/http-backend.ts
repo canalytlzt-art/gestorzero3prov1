@@ -139,6 +139,14 @@ export function createHttpTimerBackend(): TimerBackend {
     listClassNotes: (classId) => request('GET', `/timer/classes/${classId}/notes`),
     addClassNote: (classId, text, kind) => request('POST', `/timer/classes/${classId}/notes`, { text, kind: kind ?? 'operacional' }),
     setAttendance: (classId, input) => request('PUT', `/timer/classes/${classId}/attendance`, input),
+    downloadBriefing: async (date) => {
+      const response = await fetch(`${basePath}/api/timer/briefing.pdf?date=${encodeURIComponent(date)}`, { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+        throw new TimerApiError(payload.error ?? `Falha ao gerar o briefing (${response.status}).`, response.status, payload.code);
+      }
+      return response.blob();
+    },
     listAudit: ({ date, classId }) => request('GET', `/timer/audit${q({ date, classId })}`),
     overview: (date) => request('GET', `/timer/overview${q({ date })}`),
     listAbsences: () => request('GET', '/timer/absences'),

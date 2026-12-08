@@ -87,3 +87,65 @@ describe("V1.6 — presença por ocorrência", () => {
     expect(log.some((a: { action: string }) => a.action === "class.attendance")).toBe(true);
   });
 });
+
+async function raw(actor: TimerActor, path: string): Promise<Response> {
+  const request = new Request(`${ORIGIN}/api${path}`, { method: "GET", headers: { origin: ORIGIN } });
+  try {
+    return await routeTimer(request, env, actor, new URL(request.url).pathname.slice(4));
+  } catch (error) {
+    return routeError(error, request);
+  }
+}
+const latin1 = (bytes: Uint8Array) => Array.from(bytes, (b) => String.fromCharCode(b)).join("");
+
+describe("V1.6 — briefing diário em PDF", () => {
+  it("somente Gestor; PDF real com fichas por treino distinto, presença e consolidado", async () => {
+    const date = "2027-04-12"; // segunda
+    const { room, bruno, carla, asBruno, asCarla } = await setup("brief");
+    const room2 = (await call(admin, "POST", "/timer/rooms", { name: "Bela Vista brief" })).data;
+    const main = (await call(admin, "POST", "/timer/programs", { date, title: "Treino Força e Ação", content: { blocks: [{ id: "w", category: "wod", name: "Fran", description: "21-15-9 Thruster e Pull-up", timer: { format: "for_time", capSec: 600 } }] } })).data;
+    await call(admin, "POST", `/timer/programs/${main.id}/publish`, { expectedRevision: 1 });
+    const lpo = (await call(admin, "POST", "/timer/programs", { date, title: "LPO Técnica", content: { blocks: [{ id: "t", category: "tecnica", name: "Snatch", description: "5x2 @ 70%", timer: { format: "emom", intervalSec: 60, intervals: 10 } }] } })).data;
+    await call(admin, "POST", `/timer/programs/${lpo.id}/publish`, { expectedRevision: 1 });
+    const mk = async (r: string, t: string, coach: string, cap: number) => (await call(admin, "POST", "/timer/slots", { roomId: r, weekday: 1, startTime: t, durationMin: 60, title: "CrossFit", defaultCoachId: coach, capacity: cap })).data;
+    const s6 = await mk(room.id, "06:00", bruno.id, 18);
+    const s7 = await mk(room.id, "07:00", carla.id, 18);
+    const s8 = await mk(room2.id, "08:00", bruno.id, 12);
+    const c6 = (await call(admin, "POST", "/timer/classes/ensure", { slotId: s6.id, date })).data;
+    const c7 = (await call(admin, "POST", "/timer/classes/ensure", { slotId: s7.id, date })).data;
+    const c8 = (await call(admin, "POST", "/timer/classes/ensure", { slotId: s8.id, date })).data;
+    await call(admin, "PATCH", `/timer/classes/${c6.id}`, { expectedRevision: c6.revision, programId: main.id });
+    await call(admin, "PATCH", `/timer/classes/${c8.id}`, { expectedRevision: c8.revision, programId: lpo.id });
+    await call(asBruno, "PUT", `/timer/classes/${c6.id}/attendance`, { presentCount: 15, expectedRev: 0 });
+    await call(asCarla, "PUT", `/timer/classes/${c7.id}/attendance`, { presentCount: 0, expectedRev: 0 });
+    // c8 fica sem presença informada.
+    await call(asBruno, "POST", `/timer/classes/${c6.id}/notes`, { text: "Ombro do aluno novo: adaptar para ring row", kind: "tecnica" });
+
+    // Coach chamando a rota diretamente: recusado no servidor.
+    const denied = await raw(asBruno, `/timer/briefing.pdf?date=${date}`);
+    expect(denied.status).toBe(403);
+
+    const res = await raw(admin, `/timer/briefing.pdf?date=${date}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("content-disposition")).toContain(`briefing-zero3-${date}.pdf`);
+    const text = latin1(new Uint8Array(await res.arrayBuffer()));
+    expect(text.startsWith("%PDF-1.4")).toBe(true);
+    expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
+    expect(text).toContain("/Encoding /WinAnsiEncoding");
+    // Acentos em WinAnsi (é = 0xE9, ç = 0xE7) e texto selecionável (operadores Tj).
+    expect(text).toContain("LPO T\xe9cnica");
+    expect(text).toContain("Ficha 1 \xb7 Treino For\xe7a e A\xe7\xe3o");
+    expect(text).toContain("Ficha 2 \xb7 LPO T\xe9cnica");
+    expect(text).toContain("Sem v\xednculo expl\xedcito"); // 07:00 sem vínculo explícito sinalizado
+    expect(text).toContain("Ombro do aluno novo");
+    // Consolidado: (15 + 0) / (18 + 18) = 41,7% — 08:00 sem presença fica fora; 2 de 3 incluídas.
+    expect(text).toContain("15 presentes \xb7 36 vagas \xb7 41,7%");
+    // 2 incluídas (06:00 e 07:00); o total inclui aulas de outras grades de segunda do banco de teste.
+    expect(text).toMatch(/ 2 de \d+ aula\\\(s\\\)/); // parênteses escapados no fluxo PDF
+    expect(text).toContain("n/i");
+    const audit = (await call(admin, "GET", `/timer/audit?date=${date}`)).data;
+    expect(audit.some((a: { action: string }) => a.action === "briefing.download")).toBe(true);
+  });
+});

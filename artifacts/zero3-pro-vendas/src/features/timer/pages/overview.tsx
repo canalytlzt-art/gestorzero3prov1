@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
-import { CalendarDays, Gamepad2, Monitor, PenSquare, Timer, Users } from 'lucide-react';
+import { CalendarDays, FileDown, Gamepad2, Monitor, PenSquare, Timer, Users } from 'lucide-react';
 import { attendanceSummary, position, zonedParts } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
@@ -22,6 +22,19 @@ export function OverviewPage() {
   const me = useTimerMe();
   const canEdit = useCan('program.edit');
   const canControl = useCan('session.control');
+  // V1.6: briefing em PDF só para o Gestor (o servidor recusa os demais perfis).
+  const canBriefing = useCan('briefing.download');
+  const briefing = useMutation({
+    mutationFn: () => backend.downloadBriefing(date),
+    onSuccess: (blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `briefing-zero3-${date}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    },
+  });
   const today = zonedParts(Date.now()).date;
   const [date, setDate] = useState(today);
   const roomId = me.data?.rooms[0]?.id ?? null;
@@ -62,12 +75,13 @@ export function OverviewPage() {
             <span className="text-sm font-semibold text-[var(--z3-text-2)]">{fmtDate(date)}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canBriefing ? <button className="z3-btn z3-btn-dark" disabled={briefing.isPending} onClick={() => briefing.mutate()} data-testid="button-briefing"><FileDown size={15} /> {briefing.isPending ? 'Gerando…' : 'Baixar briefing do dia'}</button> : null}
           <input type="date" className="z3-input w-44" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Data" data-testid="overview-date" />
           {!isToday ? <button className="z3-btn z3-btn-ghost" onClick={() => setDate(today)}>Hoje</button> : null}
         </div>
       </div>
-      <ErrorNote error={ov.error ?? open.error} />
+      <ErrorNote error={ov.error ?? open.error ?? briefing.error} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="overview-totals">
         <StatTile label="Aulas previstas" value={data ? String(data.totals.scheduled) : '—'} testId="kpi-scheduled" />

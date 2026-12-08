@@ -30,6 +30,7 @@ export const TIMER_PERMISSIONS = [
   "members.manage", // cadastro de profissionais e perfis
   "settings.manage", // configurações administrativas, visuais e de áudio padrão
   "display.read", // leitura pela TV
+  "briefing.download", // V1.6: briefing diário em PDF (somente Gestor/admin)
 ] as const;
 export type TimerPermission = (typeof TIMER_PERMISSIONS)[number];
 
