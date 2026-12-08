@@ -24,8 +24,18 @@ type AuthValidation =
   | AuthFailure;
 
 type EmailValidation =
-  | { ok: true; email: string | null }
+  | { ok: true; email: string | null; profile?: ClerkProfile }
   | AuthFailure;
+
+/** Perfil mínimo lido do Clerk (cadastro pendente no Timer). Nunca concede acesso por si só. */
+export interface ClerkProfile {
+  email: string | null;
+  emailVerified: boolean;
+  username: string | null;
+  fullName: string | null;
+  createdAt: number | null;
+  updatedAt: number | null;
+}
 
 function csvSet(value: string | undefined, lowerCase: boolean): Set<string> {
   return new Set(
@@ -396,6 +406,11 @@ async function verifiedPrimaryEmail(
   }
 
   let user: {
+    username?: unknown;
+    first_name?: unknown;
+    last_name?: unknown;
+    created_at?: unknown;
+    updated_at?: unknown;
     primary_email_address_id?: unknown;
     email_addresses?: Array<{
       id?: unknown;
@@ -417,11 +432,21 @@ async function verifiedPrimaryEmail(
   const primary = user.email_addresses?.find(
     (email) => email.id === user.primary_email_address_id,
   );
+  const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+  const fullName = [text(user.first_name), text(user.last_name)].filter(Boolean).join(" ") || null;
+  const profile: ClerkProfile = {
+    email: typeof primary?.email_address === "string" ? primary.email_address.trim().toLocaleLowerCase("en-US") : null,
+    emailVerified: primary?.verification?.status === "verified",
+    username: text(user.username),
+    fullName,
+    createdAt: typeof user.created_at === "number" ? user.created_at : null,
+    updatedAt: typeof user.updated_at === "number" ? user.updated_at : null,
+  };
   if (
     typeof primary?.email_address !== "string" ||
     primary.verification?.status !== "verified"
   ) {
-    if (!requireVerified) return { ok: true, email: null };
+    if (!requireVerified) return { ok: true, email: null, profile };
     return authFailure(
       403,
       "verified_email_required",
@@ -431,6 +456,7 @@ async function verifiedPrimaryEmail(
   return {
     ok: true,
     email: primary.email_address.trim().toLocaleLowerCase("en-US"),
+    profile,
   };
 }
 
@@ -505,6 +531,7 @@ export async function getAuthContext(
     context: {
       userId: verifiedId,
       email,
+      profile: emailResult.profile,
       authorized: byUserId
         ? allowedUserIds.has(verifiedId)
         : email !== null && allowedEmails.has(email),

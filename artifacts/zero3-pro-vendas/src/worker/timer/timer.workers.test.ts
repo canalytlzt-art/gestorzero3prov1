@@ -134,7 +134,8 @@ describe("Timer — programação, aulas e permissões (D1 local)", () => {
     const slot6 = (await call(admin, "POST", "/timer/slots", { roomId: room.id, weekday: 1, startTime: "06:00", durationMin: 60, title: "CrossFit", defaultCoachId: members.coachA.id })).data;
     const slot7 = (await call(admin, "POST", "/timer/slots", { roomId: room.id, weekday: 1, startTime: "07:00", durationMin: 60, title: "CrossFit", defaultCoachId: members.coachB.id })).data;
     const listed = (await call(coachA, "GET", `/timer/classes?from=${date}&to=${date}`)).data;
-    expect(listed.filter((c: { slotId: string }) => [slot6.id, slot7.id].includes(c.slotId))).toHaveLength(2);
+    // V1.5: o Coach vê só a própria programação (a aula das 07:00 é do coachB).
+    expect(listed.filter((c: { slotId: string }) => [slot6.id, slot7.id].includes(c.slotId)).map((c: { slotId: string }) => c.slotId)).toEqual([slot6.id]);
     const c6 = (await call(coachA, "POST", "/timer/classes/ensure", { slotId: slot6.id, date })).data;
     const c7 = (await call(coachB, "POST", "/timer/classes/ensure", { slotId: slot7.id, date })).data;
     // V1.4: sem vínculo fixo — a aula segue o treino PRINCIPAL publicado do dia.

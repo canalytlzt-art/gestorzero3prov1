@@ -10,6 +10,7 @@ import {
   applyRoomCommand,
   can,
   coachOnDate,
+  findClassConflicts,
   normalizeNotices,
   planGrade,
   slotActiveOn,
@@ -28,6 +29,8 @@ import { DEMO_MEMBERS, DEMO_ROOM, DEMO_ROOMS, demoPrograms, demoSlots, demoSlots
 import {
   TimerApiError,
   type Absence,
+  type AccessRequest,
+  type FutureClasses,
   type AuditEntry,
   type ClassItem,
   type ClassNote,
@@ -338,6 +341,39 @@ export function createDemoTimerBackend(): TimerBackend {
       save({ ...db, members: input.id ? db.members.map((m) => (m.id === input.id ? member : m)) : [...db.members, member] });
       return delay(member);
     },
+    listAccessRequests: async () => {
+      require('members.manage');
+      return delay([] as AccessRequest[]);
+    },
+    approveAccessRequest: async () => fail(400, 'A demonstração não recebe cadastros do Clerk.', 'demo_no_clerk'),
+    dismissAccessRequest: async () => fail(400, 'A demonstração não recebe cadastros do Clerk.', 'demo_no_clerk'),
+    setMemberAccess: async (memberId, status, confirm) => {
+      require('members.manage');
+      if (status === 'deleted' && confirm !== 'EXCLUIR') fail(400, 'Confirme a exclusão digitando EXCLUIR.', 'confirmation_required');
+      const db = load();
+      const member = db.members.find((m) => m.id === memberId) ?? fail(404, 'Profissional não encontrado.', 'member_not_found');
+      if (member.accessStatus === 'deleted' && status !== 'deleted') fail(409, 'Profissional excluído não pode ser reativado.', 'member_deleted');
+      save({ ...db, members: db.members.map((m) => (m.id === memberId ? { ...m, accessStatus: status, active: status === 'active' } : m)) });
+      const today = zonedParts(Date.now()).date;
+      const future: FutureClasses | null = status === 'active' ? null : {
+        instances: db.classes.filter((c) => c.coachId === memberId && c.date >= today && c.status === 'scheduled' && !c.hidden).map((c) => ({ id: c.id!, date: c.date, startTime: c.startTime, title: c.title })),
+        slots: db.slots.filter((x) => x.defaultCoachId === memberId && x.active && (!x.endDate || x.endDate >= today)).map((x) => ({ id: x.id, weekday: x.weekday, startTime: x.startTime, title: x.title })),
+      };
+      return delay({ memberId, status, future });
+    },
+    moveClass: async (input) => {
+      require('class.assign');
+      const base = input.classId ? load().classes.find((c) => c.id === input.classId) : input.slotId ? ensureClass(input.slotId, input.date) : undefined;
+      if (!base) fail(404, 'Aula não encontrada.', 'class_not_found');
+      if (base!.status !== 'scheduled') fail(409, 'Só aulas agendadas podem ser remarcadas.', 'class_locked');
+      const db = load();
+      const to: DemoClass = { ...base!, id: uid('cls'), slotId: null, date: input.toDate, startTime: input.toStartTime ?? base!.startTime, roomId: input.toRoomId ?? base!.roomId, durationMin: input.toDurationMin ?? base!.durationMin, revision: 1, movedFromId: base!.id };
+      const from: DemoClass = { ...base!, status: 'cancelled', hidden: true, revision: base!.revision + 1 };
+      save({ ...db, classes: [...db.classes.map((c) => (c.id === from.id ? from : c)), to] });
+      const strip = ({ override, hidden: _h, ...c }: DemoClass): ClassItem => ({ ...c, hasOverride: override !== null });
+      return delay({ from: strip(from), to: strip(to) });
+    },
+    listConflicts: async (from, to) => delay(findClassConflicts(listClasses(from, to).map((c) => ({ ...c, key: c.id ?? `${c.slotId}:${c.date}` })))),
     listRooms: () => delay(DEMO_ROOMS),
     saveRoom: async () => fail(400, 'A demonstração possui salas fixas.', 'demo_fixed_room'),
     listSlots: () => delay(load().slots),
@@ -601,11 +637,14 @@ export function createDemoTimerBackend(): TimerBackend {
         return delay({ scope });
       }
       const from = scope === 'following' ? date : slot.startDate && slot.startDate > today ? slot.startDate : today;
+      // No horário recorrente o professor é defaultCoachId (na aula é coachId).
+      const { coachId, ...restChange } = change;
+      const slotChange: Partial<Slot> = { ...restChange, ...(coachId !== undefined ? { defaultCoachId: coachId } : {}) };
       if (!slot.startDate || slot.startDate < from) {
-        const next: Slot = { ...slot, ...change, id: uid('slot'), startDate: from, seriesId: slot.seriesId ?? slot.id };
+        const next: Slot = { ...slot, ...slotChange, id: uid('slot'), startDate: from, seriesId: slot.seriesId ?? slot.id };
         save({ ...db, slots: [...db.slots.map((s) => (s.id === slotId ? { ...s, endDate: addDays(from, -1) } : s)), next] });
       } else {
-        save({ ...db, slots: db.slots.map((s) => (s.id === slotId ? { ...s, ...change } : s)) });
+        save({ ...db, slots: db.slots.map((s) => (s.id === slotId ? { ...s, ...slotChange } : s)) });
       }
       return delay({ scope });
     },

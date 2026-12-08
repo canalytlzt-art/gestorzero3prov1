@@ -16,6 +16,8 @@ export interface TimerMe {
   email: string | null;
   permissions: TimerPermission[];
   rooms: Room[];
+  /** Salas cuja TV o perfil pode controlar (coach: só a da aula dele hoje). */
+  controlRooms?: Room[];
 }
 
 export interface Room {
@@ -32,7 +34,31 @@ export interface Member {
   active: boolean;
   modality?: string | null;
   notes?: string | null;
+  /** active | blocked | deleted (V1.5). */
+  accessStatus?: 'active' | 'blocked' | 'deleted';
+  clerkUserId?: string | null;
 }
+
+/** Cadastro recebido do Clerk aguardando o administrador (V1.5). */
+export interface AccessRequest {
+  clerkUserId: string;
+  email: string | null;
+  username: string | null;
+  fullName: string | null;
+  signedUpAt: string | null;
+  status: 'pending' | 'approved' | 'dismissed';
+  memberId: string | null;
+  source: 'webhook' | 'session';
+  clerkDeleted: boolean;
+  createdAt: string;
+}
+
+export interface FutureClasses {
+  instances: Array<{ id: string; date: string; startTime: string; title: string }>;
+  slots: Array<{ id: string; weekday: number; startTime: string; title: string }>;
+}
+
+export interface ClassConflict { date: string; reason: 'sala' | 'professor'; keys: [string, string] }
 
 export interface Slot {
   id: string;
@@ -82,6 +108,10 @@ export interface ClassItem {
   /** Última adaptação de etapas: profissional autenticado e quando. */
   overrideByName?: string | null;
   overrideAt?: string | null;
+  /** Professor bloqueado/excluído: precisa de substituto. */
+  needsSubstitute?: boolean;
+  /** Remarcada a partir desta ocorrência (a original não conta mais). */
+  movedFromId?: string | null;
 }
 
 /** "Salvar para quais horários?": alvo e resultado por aula. */
@@ -121,7 +151,8 @@ export interface GradeConfig {
   title: string;
   roomId: string;
   startDate: string;
-  endDate: string;
+  /** null = repete sem data final. */
+  endDate: string | null;
   weekdays: number[];
   times: string[];
   durationMin: number;
@@ -223,6 +254,12 @@ export interface TimerBackend {
   me(): Promise<TimerMe>;
   listMembers(): Promise<Member[]>;
   saveMember(input: Omit<Member, 'id'> & { id?: string }): Promise<Member>;
+  listAccessRequests(status?: 'pending' | 'all'): Promise<AccessRequest[]>;
+  approveAccessRequest(clerkUserId: string, input: { role: Member['role']; displayName?: string | null }): Promise<{ memberId: string; displayName: string; role: Member['role'] }>;
+  dismissAccessRequest(clerkUserId: string): Promise<void>;
+  setMemberAccess(memberId: string, status: 'active' | 'blocked' | 'deleted', confirm?: string): Promise<{ memberId: string; status: string; future: FutureClasses | null }>;
+  moveClass(input: { classId?: string | null; slotId?: string | null; date: string; toDate: string; toStartTime?: string; toRoomId?: string; toDurationMin?: number }): Promise<{ from: ClassItem; to: ClassItem }>;
+  listConflicts(from: string, to: string): Promise<ClassConflict[]>;
   listRooms(): Promise<Room[]>;
   saveRoom(input: { id?: string; name: string; active: boolean }): Promise<Room>;
   listSlots(): Promise<Slot[]>;

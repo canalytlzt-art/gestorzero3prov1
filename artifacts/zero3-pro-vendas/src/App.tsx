@@ -809,17 +809,21 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
   const tabs = timerOnly ? allTabs.filter((item) => item.id === 'timer') : allTabs;
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
   // Menu principal em grupos expansíveis (V1.4). Rotas inalteradas.
-  const timerItems: NavItem[] = [
-    { label: 'Visão geral', path: '/timer', testId: 'nav-timer-overview', match: (l) => l === '/timer' },
+  // Perfil do Timer (coach/head coach) já carregado pelo TimerOnlyGate: o menu segue as permissões.
+  const queryClient = useQueryClient();
+  const timerPermissions = timerOnly ? (queryClient.getQueryData<{ permissions?: string[] }>(['timer', 'http', 'me'])?.permissions ?? []) : null;
+  const allowed = (permission?: string) => !permission || timerPermissions === null || timerPermissions.includes(permission);
+  const timerItems: NavItem[] = ([
+    { label: 'Visão geral', path: '/timer', testId: 'nav-timer-overview', match: (l: string) => l === '/timer' },
     { label: 'Calendário', path: '/timer/calendario', testId: 'nav-timer-calendar' },
-    { label: 'Gestão de treinos', path: '/timer/treinos', testId: 'nav-timer-trainings', match: (l) => ['/timer/treinos', '/timer/semana', '/timer/programa'].some((p) => l.startsWith(p)) },
-    { label: 'Gestão de professores', path: '/timer/professores', testId: 'nav-timer-professors' },
-    { label: 'Coach', path: '/timer/comando', testId: 'nav-timer-coach' },
-    { label: 'Cronômetro rápido', path: '/timer/rapido', testId: 'nav-timer-quick' },
+    { label: 'Gestão de treinos', path: '/timer/treinos', testId: 'nav-timer-trainings', permission: 'program.edit', match: (l: string) => ['/timer/treinos', '/timer/semana', '/timer/programa'].some((p) => l.startsWith(p)) },
+    { label: 'Gestão de professores', path: '/timer/professores', testId: 'nav-timer-professors', permission: 'class.assign' },
+    { label: 'Coach', path: '/timer/comando', testId: 'nav-timer-coach', permission: 'session.control' },
+    { label: 'Cronômetro rápido', path: '/timer/rapido', testId: 'nav-timer-quick', permission: 'session.control' },
     { label: 'TV', path: '/tv', testId: 'nav-timer-tv' },
     { label: 'Suporte', path: '/timer/suporte', testId: 'nav-timer-support' },
-    { label: 'Configurações', path: '/timer/config', testId: 'nav-timer-settings', match: (l) => ['/timer/config', '/timer/admin', '/timer/salas', '/timer/audio', '/timer/biblioteca', '/timer/avisos'].some((p) => l.startsWith(p)) },
-  ];
+    { label: 'Configurações', path: '/timer/config', testId: 'nav-timer-settings', match: (l: string) => ['/timer/config', '/timer/admin', '/timer/salas', '/timer/audio', '/timer/biblioteca', '/timer/avisos'].some((p) => l.startsWith(p)) },
+  ] as Array<NavItem & { permission?: string }>).filter((item) => allowed(item.permission)).map(({ permission: _p, ...item }) => item);
   const navGroups: NavGroup[] = timerOnly
     ? [{ id: 'timer', label: 'Timer', testId: 'tab-timer', items: timerItems }]
     : [

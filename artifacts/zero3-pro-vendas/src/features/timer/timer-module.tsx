@@ -5,7 +5,7 @@ import { can, type TimerPermission } from '@workspace/timer-engine';
 import { TimerProvider, timerKeys, useTimer, useTimerMe } from './context';
 import { createHttpTimerBackend } from './backend/http-backend';
 import { createDemoTimerBackend } from './backend/demo-backend';
-import type { TimerBackend } from './backend/types';
+import { TimerApiError, type TimerBackend } from './backend/types';
 import { OverviewPage } from './pages/overview';
 import { CalendarPage } from './pages/calendar';
 import { ProgramEditorPage } from './pages/program-editor';
@@ -23,7 +23,7 @@ import { EmptyState, ErrorNote } from './components/ui';
 const NAV: Array<{ path: string; label: string; permission?: TimerPermission; testId: string; also?: string[] }> = [
   { path: '', label: 'Visão geral', testId: 'timer-nav-overview' },
   { path: '/calendario', label: 'Calendário', testId: 'timer-nav-calendar' },
-  { path: '/treinos', label: 'Gestão de treinos', testId: 'timer-nav-trainings', also: ['/semana', '/programa'] },
+  { path: '/treinos', label: 'Gestão de treinos', permission: 'program.edit', testId: 'timer-nav-trainings', also: ['/semana', '/programa'] },
   { path: '/professores', label: 'Gestão de professores', permission: 'class.assign', testId: 'timer-nav-professors' },
   { path: '/comando', label: 'Coach', permission: 'session.control', testId: 'timer-nav-command' },
   { path: '/rapido', label: 'Cronômetro rápido', permission: 'session.control', testId: 'timer-nav-quick' },
@@ -31,8 +31,22 @@ const NAV: Array<{ path: string; label: string; permission?: TimerPermission; te
   { path: '/config', label: 'Configurações', testId: 'timer-nav-config', also: ['/admin', '/salas', '/audio', '/biblioteca', '/avisos'] },
 ];
 
+/** Mesma regra do menu aplicada à URL: abrir o endereço direto não mostra a tela. */
+const ROUTE_PERMS: Array<[string, TimerPermission]> = [
+  ['/treinos', 'program.edit'],
+  ['/semana', 'program.edit'],
+  ['/programa', 'program.edit'],
+  ['/professores', 'class.assign'],
+  ['/comando', 'session.control'],
+  ['/rapido', 'session.control'],
+  ['/admin', 'members.manage'],
+  ['/avisos', 'settings.manage'],
+  ['/audio', 'session.control'],
+  ['/biblioteca', 'library.use'],
+];
+
 const CONFIG_PERMS: Record<string, TimerPermission | undefined> = {
-  '/admin': 'settings.manage',
+  '/admin': 'members.manage',
   '/salas': undefined,
   '/audio': 'session.control',
   '/biblioteca': 'library.use',
@@ -49,6 +63,7 @@ export function TimerRoutes() {
   const isAt = (path: string) => location === `${base}${path}` || location.startsWith(`${base}${path}/`);
   const configAreas = CONFIG_AREAS.filter((a) => !CONFIG_PERMS[a.path] || can(me.data?.role, CONFIG_PERMS[a.path]!));
   const inConfig = ['/config', ...configAreas.map((a) => a.path)].some(isAt);
+  const blocked = ROUTE_PERMS.find(([path, permission]) => isAt(path) && !can(me.data?.role, permission));
   return (
     <div className="z3-timer" data-testid="timer-module">
       <nav className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Seções do Timer">
@@ -72,6 +87,9 @@ export function TimerRoutes() {
           ))}
         </nav>
       ) : <div className="mb-2" />}
+      {blocked ? (
+        <div data-testid="timer-route-denied"><EmptyState title="Acesso restrito ao seu cargo">Esta área não faz parte das permissões do seu perfil. Fale com o administrador se precisar dela.</EmptyState></div>
+      ) : (
       <Switch>
         <Route path={base}><OverviewPage /></Route>
         <Route path={`${base}/calendario`}><CalendarPage /></Route>
@@ -92,6 +110,7 @@ export function TimerRoutes() {
         <Route path={`${base}/admin`}><AdminPage /></Route>
         <Route><EmptyState title="Página do Timer não encontrada" /></Route>
       </Switch>
+      )}
     </div>
   );
 }
@@ -127,6 +146,17 @@ export function TimerOnlyGate({ children, fallback }: { children: ReactNode; fal
   const backend = getHttpBackend();
   const me = useQuery({ queryKey: timerKeys.me('http'), queryFn: () => backend.me(), retry: false });
   if (me.isLoading) return <div className="grid min-h-[100dvh] place-items-center text-sm text-[var(--z3-text-3)]">Verificando acesso ao Timer…</div>;
+  const code = me.error instanceof TimerApiError ? me.error.code : undefined;
+  if (code === 'timer_access_pending' || code === 'timer_access_blocked' || code === 'timer_access_deleted') {
+    return (
+      <div className="grid min-h-[100dvh] place-items-center p-6" data-testid={`timer-access-${code.replace('timer_access_', '')}`}>
+        <div className="max-w-md rounded-3xl border border-[var(--z3-border)] bg-white p-6 text-center shadow-sm">
+          <p className="text-lg font-extrabold">{code === 'timer_access_pending' ? 'Cadastro recebido' : code === 'timer_access_blocked' ? 'Acesso bloqueado' : 'Acesso encerrado'}</p>
+          <p className="mt-2 text-sm text-[var(--z3-text-2)]">{me.error!.message}</p>
+        </div>
+      </div>
+    );
+  }
   if (me.error || !me.data) return <>{fallback}</>;
   return <>{children}</>;
 }

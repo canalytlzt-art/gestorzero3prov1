@@ -237,11 +237,12 @@ export function ClassActionsDialog({ cls, onClose, members, initialScope = 'this
               <Field label="Duração (min)"><input type="number" min={5} max={240} className="z3-input" defaultValue={cls?.durationMin} onChange={(e) => setChange({ ...change, durationMin: Number(e.target.value) || undefined })} /></Field>
               <Field label="Professor">
                 <select className="z3-input" defaultValue={cls?.coachId ?? ''} onChange={(e) => setChange({ ...change, coachId: e.target.value || null })}>
-                  <option value="">Sem coach</option>
+                  <option value="">A definir</option>
                   {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
                 </select>
               </Field>
             </div>
+            <MoveClassForm cls={cls} onDone={inv} />
             <div className="flex flex-wrap gap-2">
               {scope === 'this' || !cls?.slotId ? (
                 <button className="z3-btn z3-btn-primary" disabled={!Object.keys(change).length || apply.isPending} onClick={() => apply.mutate()} data-testid="button-apply-class-change"><Save size={15} /> Aplicar só neste dia</button>
@@ -264,6 +265,32 @@ export function ClassActionsDialog({ cls, onClose, members, initialScope = 'this
         <ErrorNote error={apply.error ?? cancel.error} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Remarcar UMA ocorrência (outra data/horário): a original sai dos totais e a nova conta na nova data. */
+function MoveClassForm({ cls, onDone }: { cls: ClassItem | null; onDone: () => void }) {
+  const { backend } = useTimer();
+  const [target, setTarget] = useState<{ date: string; time: string }>({ date: '', time: '' });
+  const move = useMutation({
+    mutationFn: () => backend.moveClass({ classId: cls?.id ?? null, slotId: cls?.id ? null : cls?.slotId ?? null, date: cls!.date, toDate: target.date, toStartTime: target.time || undefined }),
+    onSuccess: () => {
+      setTarget({ date: '', time: '' });
+      onDone();
+    },
+  });
+  if (!cls || cls.status !== 'scheduled') return null;
+  return (
+    <div className="rounded-xl border border-[var(--z3-border)] p-3" data-testid="move-class">
+      <p className="text-sm font-bold">Remarcar só esta aula</p>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <Field label="Nova data"><input type="date" className="z3-input" value={target.date} onChange={(e) => setTarget({ ...target, date: e.target.value })} data-testid="input-move-date" /></Field>
+        <Field label="Novo horário"><input type="time" className="z3-input" value={target.time || cls.startTime} onChange={(e) => setTarget({ ...target, time: e.target.value })} data-testid="input-move-time" /></Field>
+        <ConfirmButton className="z3-btn z3-btn-dark" disabled={!target.date || move.isPending} confirmLabel={`Remarcar para ${target.date ? fmtDate(target.date) : ''}`} onConfirm={() => move.mutate()} testId="button-move-class">Remarcar</ConfirmButton>
+      </div>
+      <p className="mt-1 text-[11px] text-[var(--z3-text-3)]">Professor, treino e adaptação acompanham a aula. A data original deixa de contar.</p>
+      <ErrorNote error={move.error} />
+    </div>
   );
 }
 
@@ -318,7 +345,7 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Professor">
             <select className="z3-input" value={cfg.memberId ?? ''} onChange={(e) => set({ memberId: e.target.value || null })} data-testid="grade-member">
-              <option value="">Sem professor</option>
+              <option value="">A definir</option>
               {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
             </select>
           </Field>
@@ -327,7 +354,10 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
             <select className="z3-input" value={cfg.roomId} onChange={(e) => set({ roomId: e.target.value })}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
           </Field>
           <Field label="Data inicial"><input type="date" className="z3-input" value={cfg.startDate} onChange={(e) => set({ startDate: e.target.value })} data-testid="grade-start" /></Field>
-          <Field label="Data final"><input type="date" className="z3-input" value={cfg.endDate} onChange={(e) => set({ endDate: e.target.value })} data-testid="grade-end" /></Field>
+          <Field label="Data final (opcional)">
+            <input type="date" className="z3-input" value={cfg.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} data-testid="grade-end" />
+            <span className="mt-1 block text-[11px] text-[var(--z3-text-3)]">Vazio = repete sem data final.</span>
+          </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Duração (min)"><input type="number" min={5} max={240} className="z3-input" value={cfg.durationMin} onChange={(e) => set({ durationMin: Number(e.target.value) || 60 })} /></Field>
             <Field label="Vagas"><input type="number" min={1} max={500} className="z3-input" placeholder="—" value={cfg.capacity ?? ''} onChange={(e) => set({ capacity: e.target.value ? Number(e.target.value) : null })} /></Field>
@@ -350,7 +380,8 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="z3-btn z3-btn-dark" disabled={preview.isPending} onClick={() => preview.mutate()} data-testid="grade-preview">Pré-visualizar</button>
+          <button className="z3-btn z3-btn-dark" disabled={preview.isPending || !cfg.times.length || !cfg.weekdays.length || !cfg.roomId} onClick={() => preview.mutate()} data-testid="grade-preview">Pré-visualizar</button>
+          {!cfg.times.length ? <span className="self-center text-xs text-[var(--z3-text-3)]" data-testid="grade-hint">Selecione ao menos um horário.</span> : !cfg.roomId ? <span className="self-center text-xs text-[var(--z3-text-3)]">Cadastre uma sala em Salas e dispositivos.</span> : null}
           {canSettings ? <button className="z3-btn z3-btn-ghost" disabled={savePreset.isPending || !cfg.times.length} onClick={() => savePreset.mutate()}><Save size={14} /> Salvar configuração</button> : null}
         </div>
         <ErrorNote error={preview.error ?? create.error ?? savePreset.error} />

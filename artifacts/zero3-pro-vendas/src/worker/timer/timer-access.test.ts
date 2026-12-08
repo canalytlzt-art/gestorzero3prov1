@@ -10,7 +10,9 @@ describe("perfis do Timer por Clerk User ID", () => {
         ZERO3_ALLOWED_USER_IDS: "",
         ZERO3_TIMER_MEMBER_IDS: JSON.stringify({ user_demo: "prof-1" }),
         DB: { prepare(sql: string) {
-          assert.match(sql, /WHERE id = \? AND active = 1/);
+          // V1.5: primeiro procura o vínculo aprovado pelo Clerk (aqui inexistente).
+          if (/clerk_instance = \? AND clerk_user_id = \?/.test(sql)) return { bind: () => ({ first: async () => null }) };
+          assert.match(sql, /WHERE id = \? AND active = 1 AND access_status = 'active'/);
           return { bind(id: string) {
             assert.equal(id, "prof-1");
             return { first: async () => ({ id, display_name: "Coach Teste", role }) };

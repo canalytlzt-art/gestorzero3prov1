@@ -5,6 +5,7 @@ import {
   isValidDate,
   permissionsFor,
   pickRelevantClass,
+  findClassConflicts,
   programContentSchema,
   publicProgramContent,
   staffImageChars,
@@ -33,6 +34,16 @@ import {
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
 import {
+  approveAccessRequest,
+  dismissAccessRequest,
+  futureClassesOf,
+  handleClerkWebhook,
+  listAccessRequests,
+  memberByClerk,
+  registerSessionSignup,
+  setMemberAccess,
+} from "./registry";
+import {
   SETTINGS_KEYS,
   type SettingsKey,
   activateProgram,
@@ -54,6 +65,7 @@ import {
   endRecurring,
   listAbsences,
   previewGrade,
+  moveClass,
   setMainProgram,
   createAdHocClass,
   createProgram,
@@ -94,7 +106,9 @@ async function body<S extends z.ZodTypeAny>(request: Request, schema: S): Promis
   const parsed = schema.safeParse(await readJson(request));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    throw httpError(400, `Dados inválidos${issue ? `: ${issue.path.join(".") || "corpo"} — ${issue.message}` : "."}`, "invalid_request");
+    // Mensagens próprias (em português) aparecem sozinhas; as padrão vêm com o campo.
+    const custom = issue && !/^(Expected|Required|Invalid|String must|Array must|Number must)/.test(issue.message);
+    throw httpError(400, custom ? issue.message : `Dados inválidos${issue ? `: ${issue.path.join(".") || "corpo"} — ${issue.message}` : "."}`, "invalid_request");
   }
   return parsed.data;
 }
@@ -142,6 +156,9 @@ async function forwardToRoom(env: WorkerEnv, request: Request, roomId: string, a
  */
 export async function handleTimerPublicRequest(request: Request, env: WorkerEnv, path: string): Promise<Response | null> {
   const method = request.method;
+
+  // Webhook do Clerk (assinatura Svix verificada; sem sessão).
+  if (path === "/timer/webhooks/clerk" && method === "POST") return handleClerkWebhook(request, env);
 
   if (path === "/timer/pairing/start" && method === "POST") {
     const code = pairingCode();
@@ -233,7 +250,8 @@ async function handleDisplay(request: Request, env: WorkerEnv, path: string, act
 // ============================================================== rotas autenticadas (Clerk)
 
 const memberInput = z.object({
-  email: z.string().trim().toLowerCase().email().max(200),
+  // Vazio só na edição de profissional vinculado ao Clerk sem e-mail (mantém o atual).
+  email: z.string().trim().toLowerCase().max(200).refine((v) => v === "" || z.string().email().safeParse(v).success, "E-mail inválido"),
   displayName: z.string().trim().min(1).max(80),
   role: z.enum(["head_coach", "coach"]),
   active: z.boolean().default(true),
@@ -255,14 +273,23 @@ const slotInput = z.object({
 });
 const gradeInput = z.object({
   memberId: z.string().max(64).nullable(),
-  title: z.string().trim().min(1).max(60),
-  roomId: z.string().min(1).max(64),
-  startDate: z.string().regex(DATE_RE),
-  endDate: z.string().regex(DATE_RE),
-  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-  times: z.array(z.string().regex(TIME_RE)).min(1).max(24),
-  durationMin: z.number().int().min(5).max(240),
+  title: z.string().trim().min(1, "Informe a modalidade.").max(60),
+  roomId: z.string().min(1, "Selecione a sala.").max(64),
+  startDate: z.string().regex(DATE_RE, "Data inicial inválida."),
+  endDate: z.string().regex(DATE_RE, "Data final inválida.").nullable(),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1, "Selecione ao menos um dia da semana.").max(7),
+  times: z.array(z.string().regex(TIME_RE, "Horário inválido (use HH:MM).")).min(1, "Selecione ao menos um horário.").max(24),
+  durationMin: z.number().int().min(5, "Duração mínima de 5 minutos.").max(240, "Duração máxima de 240 minutos."),
   capacity: z.number().int().min(1).max(500).nullable().optional(),
+});
+const moveInput = z.object({
+  classId: z.string().max(64).nullable().optional(),
+  slotId: z.string().max(64).nullable().optional(),
+  date: z.string().regex(DATE_RE),
+  toDate: z.string().regex(DATE_RE, "Data de destino inválida."),
+  toStartTime: z.string().regex(TIME_RE).optional(),
+  toRoomId: z.string().max(64).optional(),
+  toDurationMin: z.number().int().min(5).max(240).optional(),
 });
 const classChangeInput = z.object({
   date: z.string().regex(DATE_RE),
@@ -323,8 +350,26 @@ function imagesTooBig(content: ProgramContent | null | undefined): Response | nu
 export async function handleTimerRequest(request: Request, env: WorkerEnv, auth: AuthContext, path: string): Promise<Response | null> {
   if (path !== "/timer" && !path.startsWith("/timer/")) return null;
   const actor = await resolveTimerActor(env, auth);
-  if (!actor) return apiError(403, "Seu usuário não tem acesso ao Timer. Peça ao administrador para cadastrá-lo.", "timer_not_member");
+  if (!actor) {
+    const linked = await memberByClerk(env, auth.userId);
+    if (linked?.access_status === "blocked") return apiError(403, "Seu acesso ao Timer está bloqueado. Fale com o administrador.", "timer_access_blocked");
+    if (linked?.access_status === "deleted") return apiError(403, "Seu acesso ao Timer foi encerrado.", "timer_access_deleted");
+    // Primeira sessão sem vínculo: registra (ou mantém) a pendência para o administrador aprovar.
+    await registerSessionSignup(env, auth);
+    return apiError(403, "Cadastro recebido. Aguarde o administrador aprovar o seu acesso ao Timer.", "timer_access_pending");
+  }
   return routeTimer(request, env, actor, path);
+}
+
+/** Salas em que o coach tem aula atribuída de ontem em diante (aula avulsa/materializada ou grade ativa). */
+async function coachRoomIds(env: WorkerEnv, memberId: string | null): Promise<Set<string>> {
+  if (!memberId) return new Set();
+  const since = addDays(zonedParts(Date.now()).date, -1);
+  const { results = [] } = await env.DB.prepare(
+    `SELECT room_id FROM timer_class_instances WHERE coach_id = ? AND class_date >= ? AND status != 'cancelled'
+     UNION SELECT room_id FROM timer_class_slots WHERE default_coach_id = ? AND active = 1 AND (end_date IS NULL OR end_date >= ?)`,
+  ).bind(memberId, since, memberId, since).all<{ room_id: string }>();
+  return new Set(results.map((r) => r.room_id));
 }
 
 /** Separado para testes (ator injetado). */
@@ -340,8 +385,29 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   }
 
   if (path === "/timer/me" && method === "GET") {
-    const rooms = await listRooms(env);
-    return json({ role: actor.role, name: actor.name, memberId: actor.memberId, email: actor.email, permissions: permissionsFor(actor.role), rooms: rooms.filter((r) => r.active) });
+    const rooms = (await listRooms(env)).filter((r) => r.active);
+    // Salas cuja TV o perfil pode controlar: coach só a(s) da aula dele hoje.
+    let controlRooms = rooms;
+    if (actor.role === "coach") {
+      const mine = await coachRoomIds(env, actor.memberId);
+      controlRooms = rooms.filter((r) => mine.has(r.id));
+    }
+    return json({ role: actor.role, name: actor.name, memberId: actor.memberId, email: actor.email, permissions: permissionsFor(actor.role), rooms, controlRooms });
+  }
+
+  if (path === "/timer/classes/move" && method === "POST") {
+    const denied = deny("class.assign");
+    if (denied) return denied;
+    const input = await body(request, moveInput);
+    if (!input.classId && !input.slotId) return apiError(400, "Informe a aula.", "invalid_request");
+    const moved = await moveClass(env, { classId: input.classId, slotId: input.slotId, date: input.date }, { date: input.toDate, startTime: input.toStartTime, roomId: input.toRoomId, durationMin: input.toDurationMin });
+    await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: moved.to.roomId, classDate: input.date, classIds: [moved.from.id!, moved.to.id!], action: "class.move", summary: `Aula remarcada de ${input.date} ${moved.from.startTime} para ${moved.to.date} ${moved.to.startTime}`, before: { date: input.date, startTime: moved.from.startTime }, after: { date: moved.to.date, startTime: moved.to.startTime } });
+    return json(moved);
+  }
+  if (path === "/timer/conflicts" && method === "GET") {
+    const { from, to } = range(url);
+    const classes = await listClasses(env, from, to);
+    return json(findClassConflicts(classes.map((c) => ({ ...c, key: c.id ?? `${c.slotId}:${c.date}` }))));
   }
 
   // ---- membros
@@ -351,10 +417,45 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       const members = await listMembers(env);
       return json(can(actor.role, "members.manage") ? members : members.filter((m) => m.active).map((m) => ({ ...m, email: "" })));
     }
-    if (method === "POST") return deny("members.manage") ?? json(await upsertMember(env, await body(request, memberInput), actor.userId), 201);
+    if (method === "POST") {
+      const denied = deny("members.manage");
+      if (denied) return denied;
+      const input = await body(request, memberInput);
+      if (!input.email) return apiError(400, "Informe o e-mail do profissional.", "invalid_request");
+      return json(await upsertMember(env, input, actor.userId), 201);
+    }
   }
   if (seg[1] === "members" && seg[2] && method === "PATCH" && seg.length === 3) {
     return deny("members.manage") ?? json(await upsertMember(env, { id: seg[2], ...(await body(request, memberInput)) }, actor.userId));
+  }
+
+  // ---- cadastro pelo Clerk: aprovação, bloqueio e exclusão (somente administrador)
+  if (path === "/timer/access-requests" && method === "GET") {
+    const status = url.searchParams.get("status");
+    return deny("members.manage") ?? json(await listAccessRequests(env, status === "all" || status === "approved" || status === "dismissed" ? status : "pending"));
+  }
+  if (seg[1] === "access-requests" && seg[2] && seg.length === 4 && method === "POST") {
+    const denied = deny("members.manage");
+    if (denied) return denied;
+    if (seg[3] === "approve") {
+      const input = await body(request, z.object({ role: z.enum(["coach", "head_coach"]), displayName: z.string().trim().max(80).nullable().optional() }));
+      const result = await approveAccessRequest(env, seg[2], input, actor.userId);
+      await audit(env, { actorId: actor.userId, actorName: actor.name, action: "member.approve", summary: `Acesso aprovado: ${result.displayName} (${input.role === "head_coach" ? "Head Coach" : "Coach"})`, after: result });
+      return json(result);
+    }
+    if (seg[3] === "dismiss") return json({ dismissed: await dismissAccessRequest(env, seg[2], actor.userId) });
+  }
+  if (seg[1] === "members" && seg[2] && seg[3] === "access" && seg.length === 4 && method === "POST") {
+    const denied = deny("members.manage");
+    if (denied) return denied;
+    const input = await body(request, z.object({ status: z.enum(["active", "blocked", "deleted"]), confirm: z.string().optional() }));
+    if (input.status === "deleted" && input.confirm !== "EXCLUIR") return apiError(400, "Confirme a exclusão digitando EXCLUIR.", "confirmation_required");
+    const result = await setMemberAccess(env, seg[2], input.status, actor.userId);
+    await audit(env, { actorId: actor.userId, actorName: actor.name, action: `member.${input.status === "active" ? "unblock" : input.status === "blocked" ? "block" : "delete"}`, summary: `Profissional ${input.status === "active" ? "desbloqueado" : input.status === "blocked" ? "bloqueado" : "excluído"}`, before: { memberId: seg[2] }, after: { status: input.status } });
+    return json(result);
+  }
+  if (seg[1] === "members" && seg[2] && seg[3] === "future-classes" && seg.length === 4 && method === "GET") {
+    return deny("class.assign") ?? json(await futureClassesOf(env, seg[2]));
   }
 
   // ---- salas e dispositivos
@@ -368,6 +469,10 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   if (seg[1] === "rooms" && seg[2] && seg.length === 4 && ["ws", "state", "command"].includes(seg[3])) {
     const denied = deny("session.control");
     if (denied) return denied;
+    // Coach controla só a TV da(s) sala(s) onde tem aula atribuída (grade ou aula avulsa).
+    if (actor.role === "coach" && !(await coachRoomIds(env, actor.memberId)).has(seg[2])) {
+      return apiError(403, "Você só controla a TV da sala das suas aulas.", "timer_room_not_assigned");
+    }
     if (seg[3] === "ws" && method === "GET") return forwardToRoom(env, request, seg[2], actor, "ws");
     if (seg[3] === "state" && method === "GET") return forwardToRoom(env, request, seg[2], actor, "state");
     if (seg[3] === "command" && method === "POST") return forwardToRoom(env, request, seg[2], actor, "command");
@@ -474,7 +579,9 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   if (path === "/timer/classes") {
     if (method === "GET") {
       const { from, to } = range(url);
-      return json(await listClasses(env, from, to));
+      const classes = await listClasses(env, from, to);
+      // Coach vê só a própria programação (as aulas em que é o professor).
+      return json(actor.role === "coach" ? classes.filter((c) => c.coachId === actor.memberId) : classes);
     }
     if (method === "POST") {
       const denied = deny("class.assign");

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Copy, CopyPlus, Plus, Settings2, Star, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Copy, CopyPlus, MapPin, Plus, Settings2, Star, Trash2, Users } from 'lucide-react';
 import {
   WEEKDAY_SHORT,
   addDays,
   emptyProgramContent,
+  findClassConflicts,
   monthGrid,
+  monthTotals,
   weekDates,
   weekStart,
   zonedParts,
@@ -17,6 +19,15 @@ import type { ClassItem, Member, Program } from '../backend/types';
 import { ProgramSheet } from '../components/program-sheet';
 import { ProgramKindBadge } from './program-editor';
 import { ClassActionsDialog } from './professors';
+import { ScheduleDialog } from '../components/schedule-dialog';
+
+const classKey = (c: ClassItem) => c.id ?? `${c.slotId}:${c.date}`;
+/** Aulas em conflito (mesma sala no horário ou mesmo professor em duas aulas). */
+function conflictKeys(classes: ClassItem[]): Set<string> {
+  const keys = new Set<string>();
+  for (const c of findClassConflicts(classes.map((x) => ({ ...x, key: classKey(x) })))) c.keys.forEach((k) => keys.add(k));
+  return keys;
+}
 
 /** Data com aulas válidas e SEM treino padrão publicado (um opcional sozinho não resolve). Sem aulas: neutra. */
 export function dayLacksTraining(programs: Program[], classes: ClassItem[]): boolean {
@@ -39,6 +50,10 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
   const [cursor, setCursor] = useState(today);
   const [selected, setSelected] = useState(today);
   const canEdit = useCan('program.edit');
+  const me = useTimerMe();
+  const rooms = me.data?.rooms ?? [];
+  // Sala = categoria de local no calendário e na semana (mesmo ID de Administrativo → Salas).
+  const [roomFilter, setRoomFilter] = useState<string>('all');
 
   const [year, month] = cursor.split('-').map(Number);
   const range = useMemo(() => {
@@ -58,7 +73,8 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
 
   const byDate = (list: Program[] | undefined, date: string) => sortPrograms((list ?? []).filter((p) => p.date === date));
-  const classesOn = (date: string) => (classes.data ?? []).filter((c) => c.date === date);
+  const inRoom = (c: ClassItem) => roomFilter === 'all' || c.roomId === roomFilter;
+  const classesOn = (date: string) => (classes.data ?? []).filter((c) => c.date === date && inRoom(c));
 
   const invalidate = () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
   const create = useMutation({
@@ -104,6 +120,14 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
       >
         Datas e horários em America/Sao_Paulo. Rascunhos ficam visíveis só para quem pode editar.
       </PageHeader>
+      {rooms.length ? (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sala" data-testid="room-filter">
+          <MapPin size={15} className="text-[var(--z3-text-3)]" />
+          {[{ id: 'all', name: 'Todas as salas' }, ...rooms].map((r) => (
+            <button key={r.id} className="z3-btn z3-btn-ghost z3-btn-select !min-h-8 !px-3 !text-[13px]" aria-pressed={roomFilter === r.id} onClick={() => setRoomFilter(r.id)} data-testid={`room-filter-${r.id}`}>{r.name}</button>
+          ))}
+        </div>
+      ) : null}
       <ErrorNote error={programs.error ?? classes.error ?? create.error ?? copyDay.error ?? copyWeek.error} />
       {copyWeek.isSuccess ? <p className="mb-3 rounded-xl bg-[var(--z3-cyan-soft)] px-4 py-2 text-sm">{copyWeek.data.length} programação(ões) copiadas como rascunho para a próxima semana.</p> : null}
 
@@ -137,19 +161,22 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
               })}
             </div>
           ) : (
-            <DayPanel date={cursor} programs={byDate(programs.data, cursor)} classes={classesOn(cursor)} members={members.data ?? []} onCreate={() => create.mutate(cursor)} onCopy={(id, to) => copyDay.mutate({ id, to })} copied={copyDay.data ?? null} canEdit={canEdit} expanded />
+            <DayPanel roomFilter={roomFilter} date={cursor} programs={byDate(programs.data, cursor)} classes={classesOn(cursor)} members={members.data ?? []} onCreate={() => create.mutate(cursor)} onCopy={(id, to) => copyDay.mutate({ id, to })} copied={copyDay.data ?? null} canEdit={canEdit} expanded />
           )}
         </Card>
+        <div className="space-y-4">
+        <MonthTotalsCard month={(view === 'month' ? cursor : selected).slice(0, 7)} roomFilter={roomFilter} />
         {view !== 'day' ? (
-          <DayPanel date={selected} programs={byDate(programs.data, selected)} classes={classesOn(selected)} members={members.data ?? []} onCreate={() => create.mutate(selected)} onCopy={(id, to) => copyDay.mutate({ id, to })} copied={copyDay.data ?? null} canEdit={canEdit} loading={programs.isLoading} />
+          <DayPanel roomFilter={roomFilter} date={selected} programs={byDate(programs.data, selected)} classes={classesOn(selected)} members={members.data ?? []} onCreate={() => create.mutate(selected)} onCopy={(id, to) => copyDay.mutate({ id, to })} copied={copyDay.data ?? null} canEdit={canEdit} loading={programs.isLoading} />
         ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
-function DayPanel({ date, programs, classes, members, onCreate, onCopy, copied, canEdit, expanded, loading }: {
-  date: string; programs: Program[]; classes: ClassItem[]; members: Member[]; onCreate: () => void; onCopy: (id: string, to: string) => void; copied: Program | null; canEdit: boolean; expanded?: boolean; loading?: boolean;
+function DayPanel({ date, programs, classes, members, onCreate, onCopy, copied, canEdit, expanded, loading, roomFilter }: {
+  roomFilter: string; date: string; programs: Program[]; classes: ClassItem[]; members: Member[]; onCreate: () => void; onCopy: (id: string, to: string) => void; copied: Program | null; canEdit: boolean; expanded?: boolean; loading?: boolean;
 }) {
   const { base, backend } = useTimer();
   const me = useTimerMe();
@@ -172,7 +199,8 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, copied, 
   const remove = useMutation({ mutationFn: (p: Program) => backend.archiveProgram(p.id, p.revision), onSuccess: () => void invalidate() });
   const rooms = me.data?.rooms ?? [];
   const roomName = (id: string) => rooms.find((r) => r.id === id)?.name ?? '';
-  const coach = (id: string | null) => members.find((m) => m.id === id)?.displayName ?? 'Sem coach';
+  const coach = (id: string | null) => (id ? members.find((m) => m.id === id)?.displayName ?? 'Professor indisponível' : 'A definir');
+  const conflicts = conflictKeys(classes);
   const main = programs.find((p) => p.kind === 'main') ?? null;
   const lacking = dayLacksTraining(programs, classes);
   const sorted = [...classes].sort((a, b) => a.startTime.localeCompare(b.startTime) || a.roomId.localeCompare(b.roomId));
@@ -223,17 +251,22 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, copied, 
       <div className="mt-5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-bold text-[var(--z3-text-2)]">Horários do dia ({classes.length})</p>
-          {canAssign ? <button className="z3-btn z3-btn-ghost !min-h-8" aria-pressed={adding} onClick={() => setAdding(!adding)} data-testid="button-add-time"><Plus size={14} /> Adicionar horário</button> : null}
+          {canAssign ? <button className="z3-btn z3-btn-ghost !min-h-8" onClick={() => setAdding(true)} data-testid="button-add-time"><Plus size={14} /> Novo horário</button> : null}
         </div>
-        {adding ? <AddTimeForm date={date} members={members} rooms={rooms} onDone={() => setAdding(false)} /> : null}
+        {canAssign ? <ScheduleDialog key={`${date}-${adding}`} open={adding} onOpenChange={setAdding} rooms={rooms} members={members} initialDate={date} initialRoomId={roomFilter === 'all' ? null : roomFilter} /> : null}
         {classes.length === 0 ? <p className="text-sm text-[var(--z3-text-3)]">Nenhum horário na grade para este dia.</p> : null}
         {sorted.map((c) => (
           <div key={c.id ?? `${c.slotId}`} className="flex items-center gap-2 rounded-xl border border-[var(--z3-border)] pr-2">
             <button className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left hover:bg-[var(--z3-surface-2)]" onClick={() => open.mutate(c)} data-testid={`class-${c.startTime}`}>
               <span className="z3-digits text-2xl font-extrabold">{c.startTime}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-bold">{c.title}{rooms.length > 1 ? ` · ${roomName(c.roomId)}` : ''}</span>
-                <span className="block truncate text-xs text-[var(--z3-text-3)]">{coach(c.coachId)}{c.programId ? ' · treino ativado' : ''}{c.hasOverride ? ` · adaptada${c.overrideByName ? ` por ${c.overrideByName}` : ''}` : ''}{c.slotId ? '' : ' · avulsa'}</span>
+                <span className="block truncate text-sm font-bold">{c.title} · {roomName(c.roomId) || 'Sala não associada'}</span>
+                <span className="flex flex-wrap gap-1">
+                  {c.needsSubstitute ? <span className="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-900" data-testid="chip-needs-substitute">Precisa de substituto</span> : null}
+                  {conflicts.has(classKey(c)) ? <span className="rounded bg-red-100 px-1.5 text-[10px] font-bold text-red-800" data-testid="chip-conflict">Conflito</span> : null}
+                  {c.movedFromId ? <span className="rounded bg-[var(--z3-surface-2)] px-1.5 text-[10px] font-bold" data-testid="chip-moved">Remarcada</span> : null}
+                </span>
+                <span className="block truncate text-xs text-[var(--z3-text-3)]">{c.startTime}–{endTime(c.startTime, c.durationMin)} · {coach(c.coachId)}{c.programId ? ' · treino ativado' : ''}{c.hasOverride ? ` · adaptada${c.overrideByName ? ` por ${c.overrideByName}` : ''}` : ''}{c.slotId ? '' : ' · avulsa'}</span>
               </span>
               <StatusChip status={c.status} />
             </button>
@@ -248,44 +281,51 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, copied, 
   );
 }
 
-/** Horário avulso só nesta data (não cria recorrência na grade). Herda o treino padrão do dia. */
-function AddTimeForm({ date, members, rooms, onDone }: { date: string; members: Member[]; rooms: Array<{ id: string; name: string }>; onDone: () => void }) {
-  const { backend } = useTimer();
-  const qc = useQueryClient();
-  const [form, setForm] = useState({ startTime: '10:00', durationMin: 60, title: 'CrossFit', coachId: '' as string, roomId: rooms[0]?.id ?? '' });
-  const create = useMutation({
-    mutationFn: () => backend.createClass({ date, roomId: form.roomId || rooms[0]?.id || '', startTime: form.startTime, durationMin: form.durationMin, title: form.title.trim() || 'Aula', coachId: form.coachId || null, programId: null }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
-      onDone();
-    },
-  });
+const endTime = (start: string, min: number) => {
+  const [h, m] = start.split(':').map(Number);
+  const total = h * 60 + m + min;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+
+/** Lateral do mês: Realizadas, Restantes e Em andamento (canceladas fora; remarcadas só na nova data). */
+function MonthTotalsCard({ month, roomFilter }: { month: string; roomFilter: string }) {
+  const { backend, base } = useTimer();
+  const [, setLocation] = useLocation();
+  const [open, setOpen] = useState<'done' | 'remaining' | 'live' | null>(null);
+  const [y, m] = month.split('-').map(Number);
+  const from = `${month}-01`;
+  const to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const classes = useQuery({ queryKey: timerKeys.classes(backend.kind, from, to), queryFn: () => backend.listClasses(from, to), refetchInterval: 60_000 });
+  const list = (classes.data ?? []).filter((c) => roomFilter === 'all' || c.roomId === roomFilter);
+  const totals = monthTotals(list, month, Date.now());
+  const label = new Date(`${from}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+  const rows: Array<['done' | 'remaining' | 'live', string, ClassItem[]]> = [['done', 'Realizadas', totals.done], ['remaining', 'Restantes', totals.remaining], ['live', 'Em andamento', totals.live]];
+  const openClass = async (c: ClassItem) => {
+    const real = c.id ? c : await backend.ensureClass(c.slotId!, c.date);
+    setLocation(`${base}/aula/${real.id}`);
+  };
   return (
-    <div className="space-y-2 rounded-xl border border-[var(--z3-select)]/40 bg-[var(--z3-surface)] p-3" data-testid="add-time-form">
-      <p className="text-xs text-[var(--z3-text-3)]">Horário avulso <b>somente neste dia</b>. Para repetir toda semana, use Professores → Gerenciar grade.</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Field label="Horário"><input type="time" className="z3-input" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} data-testid="input-add-time" /></Field>
-        <Field label="Duração (min)"><input type="number" min={5} max={240} className="z3-input" value={form.durationMin} onChange={(e) => setForm({ ...form, durationMin: Number(e.target.value) || 60 })} /></Field>
-        <Field label="Aula"><input className="z3-input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
-        <Field label="Professor">
-          <select className="z3-input" value={form.coachId} onChange={(e) => setForm({ ...form, coachId: e.target.value })}>
-            <option value="">Sem coach</option>
-            {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
-          </select>
-        </Field>
-        {rooms.length > 1 ? (
-          <Field label="Sala">
-            <select className="z3-input" value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}>
-              {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-          </Field>
-        ) : null}
+    <Card data-testid="month-totals">
+      <p className="z3-eyebrow">totais do mês</p>
+      <h3 className="text-lg font-extrabold capitalize">{label}</h3>
+      {classes.isLoading ? <div className="skeleton mt-2 h-16 rounded-xl" /> : null}
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {rows.map(([key, name, items]) => (
+          <button key={key} className="rounded-xl border border-[var(--z3-border)] p-2 text-left hover:bg-[var(--z3-surface-2)]" aria-pressed={open === key} onClick={() => setOpen(open === key ? null : key)} data-testid={`month-total-${key}`}>
+            <span className="block text-[11px] font-bold uppercase text-[var(--z3-text-3)]">{name}</span>
+            <span className="z3-digits text-3xl font-extrabold">{items.length}</span>
+          </button>
+        ))}
       </div>
-      <div className="flex gap-2">
-        <button className="z3-btn z3-btn-primary" disabled={create.isPending || !form.startTime} onClick={() => create.mutate()} data-testid="button-save-time"><Plus size={15} /> Adicionar</button>
-        <button className="z3-btn z3-btn-ghost" onClick={onDone}>Cancelar</button>
-      </div>
-      <ErrorNote error={create.error} />
-    </div>
+      {open ? (
+        <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto text-sm" data-testid="month-total-list">
+          {rows.find(([k]) => k === open)![2].map((c) => (
+            <li key={classKey(c)}><button className="w-full rounded-lg px-2 py-1 text-left hover:bg-[var(--z3-surface-2)]" onClick={() => void openClass(c)}>{c.date.split('-').reverse().slice(0, 2).join('/')} · <b>{c.startTime}</b> · {c.title}</button></li>
+          ))}
+          {rows.find(([k]) => k === open)![2].length === 0 ? <li className="text-xs text-[var(--z3-text-3)]">Nenhuma aula.</li> : null}
+        </ul>
+      ) : null}
+      <p className="mt-2 text-[11px] text-[var(--z3-text-3)]">Horário de Brasília. Canceladas não contam; remarcadas contam só na nova data.</p>
+    </Card>
   );
 }

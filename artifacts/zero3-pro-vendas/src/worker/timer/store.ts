@@ -42,13 +42,20 @@ export interface MemberRecord {
   active: boolean;
   modality?: string | null;
   notes?: string | null;
+  /** active | blocked | deleted (V1.5). Excluídos ficam fora dos selecionáveis. */
+  accessStatus?: "active" | "blocked" | "deleted";
+  /** Conta Clerk vinculada (aprovada no Administrativo). */
+  clerkUserId?: string | null;
 }
 
 export async function listMembers(env: WorkerEnv): Promise<MemberRecord[]> {
   const { results = [] } = await env.DB.prepare(
-    "SELECT id, email, display_name, role, active, modality, notes FROM timer_members ORDER BY display_name COLLATE NOCASE",
-  ).all<{ id: string; email: string; display_name: string; role: MemberRecord["role"]; active: number; modality: string | null; notes: string | null }>();
-  return results.map((r) => ({ id: r.id, email: r.email, displayName: r.display_name, role: r.role, active: r.active === 1, modality: r.modality, notes: r.notes }));
+    "SELECT id, email, display_name, role, active, modality, notes, access_status, clerk_user_id FROM timer_members ORDER BY display_name COLLATE NOCASE",
+  ).all<{ id: string; email: string; display_name: string; role: MemberRecord["role"]; active: number; modality: string | null; notes: string | null; access_status: MemberRecord["accessStatus"]; clerk_user_id: string | null }>();
+  return results.map((r) => ({
+    id: r.id, email: r.email.endsWith("@clerk.invalid") ? "" : r.email, displayName: r.display_name, role: r.role, active: r.active === 1 && (r.access_status ?? "active") === "active",
+    modality: r.modality, notes: r.notes, accessStatus: r.access_status ?? "active", clerkUserId: r.clerk_user_id,
+  }));
 }
 
 export async function upsertMember(
@@ -60,8 +67,9 @@ export async function upsertMember(
   const id = input.id ?? newId();
   if (input.id) {
     const result = await env.DB.prepare(
-      "UPDATE timer_members SET email = ?, display_name = ?, role = ?, active = ?, modality = ?, notes = ?, updated_at = ? WHERE id = ?",
-    ).bind(input.email, input.displayName, input.role, input.active ? 1 : 0, input.modality ?? null, input.notes ?? null, ts, id).run();
+      // Bloqueado/excluído não volta a ficar ativo por edição de cadastro (só pelas ações de acesso).
+      "UPDATE timer_members SET email = CASE WHEN ? = '' THEN email ELSE ? END, display_name = ?, role = ?, active = CASE WHEN access_status = 'active' THEN ? ELSE 0 END, modality = ?, notes = ?, updated_at = ? WHERE id = ?",
+    ).bind(input.email, input.email, input.displayName, input.role, input.active ? 1 : 0, input.modality ?? null, input.notes ?? null, ts, id).run();
     if (!result.meta?.changes) throw httpError(404, "Profissional não encontrado.", "member_not_found");
   } else {
     await env.DB.prepare(
@@ -308,6 +316,10 @@ export interface ClassRecord {
   /** Última adaptação de etapas: profissional autenticado e quando. */
   overrideByName?: string | null;
   overrideAt?: string | null;
+  /** Professor bloqueado/excluído: precisa de substituto (V1.5). */
+  needsSubstitute?: boolean;
+  /** Aula remarcada: ID da ocorrência original (que fica oculta e cancelada). */
+  movedFromId?: string | null;
 }
 
 type ClassRow = {
@@ -315,6 +327,7 @@ type ClassRow = {
   coach_id: string | null; program_id: string | null; override_json: string | null; status: ClassRecord["status"]; revision: number;
   capacity?: number | null; enrolled_count?: number | null; hidden?: number;
   override_by?: string | null; override_by_name?: string | null; override_at?: string | null;
+  moved_from_id?: string | null;
 };
 const mapClass = (r: ClassRow): ClassRecord => ({
   id: r.id,
@@ -333,6 +346,7 @@ const mapClass = (r: ClassRow): ClassRecord => ({
   enrolledCount: r.enrolled_count ?? null,
   overrideByName: r.override_json !== null ? (r.override_by_name ?? null) : null,
   overrideAt: r.override_json !== null ? (r.override_at ?? null) : null,
+  movedFromId: r.moved_from_id ?? null,
 });
 
 /**
@@ -340,11 +354,13 @@ const mapClass = (r: ClassRow): ClassRecord => ({
  * Leitura pura (não grava). Programação do dia é sugerida quando há exatamente uma.
  */
 export async function listClasses(env: WorkerEnv, from: string, to: string): Promise<ClassRecord[]> {
-  const [{ results: rows = [] }, slots, absences] = await Promise.all([
+  const [{ results: rows = [] }, slots, absences, { results: unavailable = [] }] = await Promise.all([
     env.DB.prepare("SELECT * FROM timer_class_instances WHERE class_date BETWEEN ? AND ? ORDER BY class_date, start_time").bind(from, to).all<ClassRow>(),
     listSlots(env),
     listAbsences(env),
+    env.DB.prepare("SELECT id FROM timer_members WHERE access_status != 'active'").all<{ id: string }>(),
   ]);
+  const blockedCoaches = new Set(unavailable.map((m) => m.id));
   // Aulas excluídas (hidden) continuam bloqueando a geração pela grade, mas não aparecem.
   const taken = new Set(rows.filter((r) => r.slot_id).map((r) => `${r.slot_id}:${r.class_date}`));
   const existing = rows.filter((r) => !r.hidden).map(mapClass);
@@ -362,7 +378,10 @@ export async function listClasses(env: WorkerEnv, from: string, to: string): Pro
     }
     if (date >= to) break;
   }
-  return [...existing, ...virtual].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+  // Professor bloqueado/excluído: a aula continua (autoria preservada), sinalizada para substituição.
+  return [...existing, ...virtual]
+    .map((c) => (c.coachId && blockedCoaches.has(c.coachId) && c.status !== "done" ? { ...c, needsSubstitute: true } : c))
+    .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
 }
 
 export async function getClass(env: WorkerEnv, id: string): Promise<(ClassRecord & { override: ProgramContent | null }) | null> {
@@ -673,12 +692,15 @@ export async function changeRecurring(env: WorkerEnv, slotId: string, date: stri
   }
   const from = scope === "following" ? date : slot.startDate && slot.startDate > today ? slot.startDate : today;
   const startsBefore = !slot.startDate || slot.startDate < from;
+  // No horário recorrente o professor é `defaultCoachId` (na aula é `coachId`).
+  const { coachId, ...rest } = change;
+  const slotChange: Partial<SlotRecord> = { ...rest, ...(coachId !== undefined ? { defaultCoachId: coachId } : {}) };
   if (startsBefore) {
     await upsertSlot(env, { ...slot, endDate: addDays(from, -1) });
-    const { id: _old, ...rest } = { ...slot, ...change, startDate: from };
-    return { scope, slot: await upsertSlot(env, { ...rest, seriesId: slot.seriesId ?? slot.id }) };
+    const { id: _old, ...next } = { ...slot, ...slotChange, startDate: from };
+    return { scope, slot: await upsertSlot(env, { ...next, seriesId: slot.seriesId ?? slot.id }) };
   }
-  return { scope, slot: await upsertSlot(env, { ...slot, ...change }) };
+  return { scope, slot: await upsertSlot(env, { ...slot, ...slotChange }) };
 }
 
 /** Encerra a recorrência: "following" a partir da data; "all" toda a recorrência futura (a partir de hoje). */
@@ -687,6 +709,35 @@ export async function endRecurring(env: WorkerEnv, slotId: string, date: string,
   const from = scope === "following" ? date : today;
   if (slot.startDate && slot.startDate >= from) return { slot: await upsertSlot(env, { ...slot, active: false }) };
   return { slot: await upsertSlot(env, { ...slot, endDate: addDays(from, -1) }) };
+}
+
+/**
+ * Remarca UMA ocorrência para outra data/horário/sala. A original fica cancelada e oculta
+ * (não conta em nenhum mês); a nova é uma aula própria que mantém professor, treino e adaptação.
+ */
+export async function moveClass(
+  env: WorkerEnv,
+  ref: { classId?: string | null; slotId?: string | null; date: string },
+  target: { date: string; startTime?: string; roomId?: string; durationMin?: number },
+) {
+  if (!isValidDate(target.date)) throw httpError(400, "Data de destino inválida.", "invalid_date");
+  const base = ref.classId ? await getClass(env, ref.classId) : ref.slotId ? await ensureClass(env, ref.slotId, ref.date).then((c) => getClass(env, c.id!)) : null;
+  if (!base) throw httpError(404, "Aula não encontrada.", "class_not_found");
+  if (base.status === "live" || base.status === "done") throw httpError(409, "Aula em andamento ou realizada não pode ser remarcada.", "class_locked");
+  if (base.status === "cancelled") throw httpError(409, "A aula está cancelada.", "class_cancelled");
+  const ts = nowIso();
+  const id = newId();
+  const raw = await env.DB.prepare("SELECT override_json, override_by, override_by_name, override_at FROM timer_class_instances WHERE id = ?").bind(base.id).first<{ override_json: string | null; override_by: string | null; override_by_name: string | null; override_at: string | null }>();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO timer_class_instances (id, class_date, slot_id, room_id, start_time, duration_min, title, coach_id, program_id, override_json, override_by, override_by_name, override_at, status, revision, capacity, moved_from_id, created_at, updated_at)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', 1, ?, ?, ?, ?)`,
+    ).bind(id, target.date, target.roomId ?? base.roomId, target.startTime ?? base.startTime, target.durationMin ?? base.durationMin, base.title, base.coachId,
+      // Treino da data original só acompanha se foi vinculado explicitamente; senão a nova data usa o principal dela.
+      base.programId, raw?.override_json ?? null, raw?.override_by ?? null, raw?.override_by_name ?? null, raw?.override_at ?? null, base.capacity ?? null, base.id, ts, ts),
+    env.DB.prepare("UPDATE timer_class_instances SET status = 'cancelled', hidden = 1, revision = revision + 1, updated_at = ? WHERE id = ?").bind(ts, base.id),
+  ]);
+  return { from: base, to: (await getClass(env, id))! };
 }
 
 /** Cancela, exclui ou restaura UMA aula (o treino do dia continua para as demais). Realizadas são preservadas. */

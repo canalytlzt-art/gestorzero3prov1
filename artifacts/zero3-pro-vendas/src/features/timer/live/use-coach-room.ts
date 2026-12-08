@@ -13,7 +13,8 @@ const read = () => {
 /** Sala escolhida pelo coach (lembrada neste aparelho). Comandos valem SOMENTE para a sala selecionada. */
 export function useCoachRoom(preferred?: string | null) {
   const me = useTimerMe();
-  const rooms = me.data?.rooms ?? [];
+  // Coach: só as salas da aula dele hoje (o servidor recusa as demais).
+  const rooms = me.data?.controlRooms ?? me.data?.rooms ?? [];
   const [roomId, setRoomId] = useState<string | null>(() => preferred ?? read());
   useEffect(() => {
     if (!rooms.length) return;

@@ -145,6 +145,14 @@ export function createHttpTimerBackend(): TimerBackend {
     deleteAbsence: async (id) => {
       await request('DELETE', `/timer/absences/${id}`);
     },
+    listAccessRequests: (status) => request('GET', `/timer/access-requests${q({ status })}`),
+    approveAccessRequest: (id, input) => request('POST', `/timer/access-requests/${encodeURIComponent(id)}/approve`, input),
+    dismissAccessRequest: async (id) => {
+      await request('POST', `/timer/access-requests/${encodeURIComponent(id)}/dismiss`);
+    },
+    setMemberAccess: (memberId, status, confirm) => request('POST', `/timer/members/${memberId}/access`, { status, confirm }),
+    moveClass: (input) => request('POST', '/timer/classes/move', input),
+    listConflicts: (from, to) => request('GET', `/timer/conflicts${q({ from, to })}`),
     previewGrade: (config) => request('POST', '/timer/grade/preview', config),
     createGrade: (config) => request('POST', '/timer/grade', config),
     changeRecurring: (slotId, date, scope, change) => request('POST', `/timer/slots/${slotId}/change`, { date, scope, change }),

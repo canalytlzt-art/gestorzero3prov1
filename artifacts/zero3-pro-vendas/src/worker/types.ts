@@ -47,10 +47,14 @@ export interface WorkerEnv {
   /** JSON cadastrado pelo administrador: Clerk User ID → ID interno de timer_members. */
   ZERO3_TIMER_MEMBER_IDS?: string;
   CLERK_AUTHORIZED_PARTIES?: string;
+  /** Segredo de assinatura do webhook do Clerk (whsec_…), configurado como secret do Worker. */
+  CLERK_WEBHOOK_SIGNING_SECRET?: string;
 }
 
 export interface AuthContext {
   userId: string;
   email: string | null;
+  /** Perfil Clerk lido na validação (usado só para registrar cadastro pendente). */
+  profile?: import("./auth").ClerkProfile;
   authorized: boolean;
 }

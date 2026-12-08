@@ -2,6 +2,7 @@ import { type TimerPermission, type TimerRole, can } from "@workspace/timer-engi
 import { apiError } from "../http";
 import type { AuthContext, WorkerEnv } from "../types";
 import { usesClerkUserIds } from "../auth-mode";
+import { memberByClerk } from "./registry";
 
 /** Ator do Timer resolvido no backend (permissões nunca dependem do frontend). */
 export interface TimerActor {
@@ -95,6 +96,13 @@ export async function resolveTimerActor(env: WorkerEnv, auth: AuthContext): Prom
     return { role: "admin", userId: auth.userId, email: auth.email, name: auth.email?.split("@")[0] ?? null, memberId: null, roomId: null, deviceId: null };
   }
   let member: MemberRow | null;
+  // Vínculo aprovado no Administrativo (instância Clerk + user_id). Bloqueado/excluído não entra,
+  // e nenhum outro caminho (lista do Worker ou e-mail) contorna esse estado.
+  const linked = await memberByClerk(env, auth.userId);
+  if (linked) {
+    if (linked.access_status !== "active" || linked.active !== 1) return null;
+    return { role: linked.role, userId: auth.userId, email: auth.email, name: linked.display_name, memberId: linked.id, roomId: null, deviceId: null };
+  }
   if (usesClerkUserIds(env)) {
     const links: unknown = JSON.parse(env.ZERO3_TIMER_MEMBER_IDS ?? "{}");
     if (!links || typeof links !== "object" || Array.isArray(links) ||
@@ -102,12 +110,12 @@ export async function resolveTimerActor(env: WorkerEnv, auth: AuthContext): Prom
     const memberId = (links as Record<string, unknown>)[auth.userId];
     if (typeof memberId !== "string" || !memberId.trim()) return null;
     member = await env.DB.prepare(
-      "SELECT id, display_name, role FROM timer_members WHERE id = ? AND active = 1",
+      "SELECT id, display_name, role FROM timer_members WHERE id = ? AND active = 1 AND access_status = 'active'",
     ).bind(memberId).first<MemberRow>();
   } else {
     if (!auth.email) return null;
     member = await env.DB.prepare(
-      "SELECT id, display_name, role FROM timer_members WHERE email = ? COLLATE NOCASE AND active = 1",
+      "SELECT id, display_name, role FROM timer_members WHERE email = ? COLLATE NOCASE AND active = 1 AND access_status = 'active' AND clerk_user_id IS NULL",
     ).bind(auth.email).first<MemberRow>();
   }
   if (!member) return null;

@@ -1,4 +1,4 @@
-import { addDays, isValidDate, timeToMinutes, weekdayOf, TIME_RE } from "./schedule";
+import { addDays, isValidDate, timeToMinutes, weekdayOf, zonedParts, TIME_RE } from "./schedule";
 
 /**
  * Grade recorrente de aulas (Gestão de Professores → Gerenciar grade).
@@ -10,7 +10,8 @@ export interface GradeConfig {
   title: string;
   roomId: string;
   startDate: string;
-  endDate: string;
+  /** null = repete sem data final (a prévia conta as próximas 12 semanas). */
+  endDate: string | null;
   weekdays: number[];
   times: string[];
   durationMin: number;
@@ -56,6 +57,8 @@ export interface GradePlan {
 }
 
 export const MAX_GRADE_DAYS = 400;
+/** Horizonte da prévia de uma repetição sem data final. */
+export const OPEN_GRADE_PREVIEW_DAYS = 7 * 12;
 
 const periodsOverlap = (aStart: string | null | undefined, aEnd: string | null | undefined, bStart: string, bEnd: string) =>
   (aStart ?? "0000-00-00") <= bEnd && (aEnd ?? "9999-12-31") >= bStart;
@@ -80,8 +83,8 @@ export function planGrade(
   const errors: string[] = [];
   const times = [...new Set(config.times)].sort();
   const weekdays = [...new Set(config.weekdays)].sort();
-  if (!isValidDate(config.startDate) || !isValidDate(config.endDate)) errors.push("Período inválido.");
-  else if (config.endDate < config.startDate) errors.push("A data final é anterior à inicial.");
+  if (!isValidDate(config.startDate) || (config.endDate !== null && !isValidDate(config.endDate))) errors.push("Período inválido.");
+  else if (config.endDate !== null && config.endDate < config.startDate) errors.push("A data final é anterior à inicial.");
   if (!weekdays.length) errors.push("Selecione ao menos um dia da semana.");
   if (!times.length) errors.push("Selecione ao menos um horário.");
   if (times.some((t) => !TIME_RE.test(t))) errors.push("Há horário em formato inválido (use HH:MM).");
@@ -91,8 +94,10 @@ export function planGrade(
   const empty: GradePlan = { errors, days: [], classCount: 0, newSlots: [], duplicates: [], conflicts: [], suspendedDays: [], holidayDays: [] };
   if (errors.length) return empty;
 
+  const until = config.endDate ?? addDays(config.startDate, OPEN_GRADE_PREVIEW_DAYS - 1);
+  const periodEnd = config.endDate ?? "9999-12-31";
   const days: string[] = [];
-  for (let d = config.startDate; d <= config.endDate; d = addDays(d, 1)) {
+  for (let d = config.startDate; d <= until; d = addDays(d, 1)) {
     if (days.length > MAX_GRADE_DAYS * 7) break;
     if (weekdays.includes(weekdayOf(d))) days.push(d);
   }
@@ -103,7 +108,7 @@ export function planGrade(
   const conflicts: GradePlan["conflicts"] = [];
   for (const weekday of weekdays) {
     for (const startTime of times) {
-      const overlapping = context.slots.filter((s) => s.active && s.weekday === weekday && periodsOverlap(s.startDate, s.endDate, config.startDate, config.endDate));
+      const overlapping = context.slots.filter((s) => s.active && s.weekday === weekday && periodsOverlap(s.startDate, s.endDate, config.startDate, periodEnd));
       const duplicate = overlapping.find((s) => s.roomId === config.roomId && s.startTime === startTime);
       if (duplicate) {
         duplicates.push({ weekday, startTime, slotId: duplicate.id });
@@ -137,4 +142,73 @@ export function coachOnDate(
   if (!absence) return { coachId, substituted: false, suspended: false };
   if (absence.substituteMemberId) return { coachId: absence.substituteMemberId, substituted: true, suspended: false };
   return { coachId, substituted: false, suspended: true };
+}
+
+// ---------------------------------------------------------------- conflitos e totais do mês (V1.5)
+
+export interface ScheduledLike {
+  key: string;
+  date: string;
+  startTime: string;
+  durationMin: number;
+  roomId: string;
+  coachId: string | null;
+  status: string;
+}
+
+export interface ClassConflict {
+  date: string;
+  reason: "sala" | "professor";
+  keys: [string, string];
+}
+
+/** Sobreposições no mesmo dia: duas aulas na mesma sala, ou o mesmo professor em duas aulas. */
+export function findClassConflicts(classes: ScheduledLike[]): ClassConflict[] {
+  const out: ClassConflict[] = [];
+  const active = classes.filter((c) => c.status !== "cancelled");
+  const byDate = new Map<string, ScheduledLike[]>();
+  for (const c of active) byDate.set(c.date, [...(byDate.get(c.date) ?? []), c]);
+  for (const [date, list] of byDate) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        if (!timesOverlap(a.startTime, a.durationMin, b.startTime, b.durationMin)) continue;
+        if (a.roomId === b.roomId) out.push({ date, reason: "sala", keys: [a.key, b.key] });
+        if (a.coachId && a.coachId === b.coachId) out.push({ date, reason: "professor", keys: [a.key, b.key] });
+      }
+    }
+  }
+  return out;
+}
+
+export interface MonthTotals<T> {
+  done: T[];
+  remaining: T[];
+  live: T[];
+}
+
+/**
+ * Totais do mês (America/Sao_Paulo): canceladas ficam de fora; remarcadas contam só na nova data
+ * (a original vem oculta/cancelada). Realizada = encerrada no Timer ou com horário já terminado;
+ * em andamento = sessão ao vivo ou dentro do horário agora; restante = ainda por começar.
+ */
+export function monthTotals<T extends Omit<ScheduledLike, "key" | "roomId" | "coachId">>(classes: T[], month: string, nowMs: number): MonthTotals<T> {
+  const now = zonedParts(nowMs);
+  const totals: MonthTotals<T> = { done: [], remaining: [], live: [] };
+  for (const c of classes) {
+    if (!c.date.startsWith(month) || c.status === "cancelled") continue;
+    if (c.status === "done") { totals.done.push(c); continue; }
+    if (c.status === "live") { totals.live.push(c); continue; }
+    const start = timeToMinutes(c.startTime);
+    const end = start + c.durationMin;
+    if (c.date < now.date || (c.date === now.date && now.minutes >= end)) totals.done.push(c);
+    else if (c.date === now.date && now.minutes >= start) totals.live.push(c);
+    else totals.remaining.push(c);
+  }
+  const order = (a: T, b: T) => (a.date + a.startTime).localeCompare(b.date + b.startTime);
+  totals.done.sort(order);
+  totals.remaining.sort(order);
+  totals.live.sort(order);
+  return totals;
 }

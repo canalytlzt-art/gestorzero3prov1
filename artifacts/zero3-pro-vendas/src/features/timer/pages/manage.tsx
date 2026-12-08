@@ -8,7 +8,8 @@ import { useRoom } from '../live/use-room';
 import { sharedAudio } from '../audio/audio-engine';
 import { BlockView } from '../components/block-view';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '../components/ui';
-import type { Member, Slot } from '../backend/types';
+import type { Member, Room, Slot } from '../backend/types';
+import { MembersAccessTable, PendingAccessCard } from '../components/access-admin';
 
 // ------------------------------------------------------------------ Áudio
 export function AudioSettingsPage() {
@@ -77,7 +78,8 @@ export function DevicesPage() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <p className="font-bold">Salas</p>
-          <ul className="mt-2 space-y-1 text-sm">{(rooms.data ?? []).map((r) => <li key={r.id} className="flex justify-between"><span>{r.name}</span><a className="text-xs underline" href={`${tvPath}?sala=${r.id}`} target="_blank" rel="noreferrer">abrir TV</a></li>)}</ul>
+          <p className="mt-1 text-xs text-[var(--z3-text-3)]">Cada sala é a categoria de local no calendário e na semana. Renomear mantém aulas, grade e TVs vinculadas (o vínculo é pelo ID).</p>
+          <ul className="mt-2 space-y-1 text-sm">{(rooms.data ?? []).map((r) => <RoomRow key={r.id} room={r} canEdit={canRooms} tvHref={`${tvPath}?sala=${r.id}`} />)}</ul>
           {canRooms ? (
             <div className="mt-3 flex gap-2"><input className="z3-input" placeholder="Nome da sala" value={roomName} onChange={(e) => setRoomName(e.target.value)} /><button className="z3-btn z3-btn-dark" disabled={!roomName.trim() || addRoom.isPending} onClick={() => addRoom.mutate()}><Plus size={15} /> Sala</button></div>
           ) : null}
@@ -145,6 +147,33 @@ export function DevicesPage() {
   );
 }
 
+function RoomRow({ room, canEdit, tvHref }: { room: Room; canEdit: boolean; tvHref: string }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const [name, setName] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: () => backend.saveRoom({ id: room.id, name: (name ?? room.name).trim(), active: room.active }),
+    onSuccess: () => {
+      setName(null);
+      void qc.invalidateQueries({ queryKey: ['timer', backend.kind] });
+    },
+  });
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--z3-border)] px-3 py-1.5" data-testid={`room-${room.id}`}>
+      {name === null ? <span className="font-semibold">{room.name}</span> : (
+        <input className="z3-input !min-h-8 flex-1" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-label="Novo nome da sala" data-testid="input-room-name" />
+      )}
+      <span className="flex items-center gap-2">
+        {canEdit && name === null ? <button className="text-xs font-semibold underline" onClick={() => setName(room.name)} data-testid="button-rename-room">Renomear</button> : null}
+        {name !== null ? <button className="z3-btn z3-btn-dark !min-h-8" disabled={!name.trim() || save.isPending} onClick={() => save.mutate()} data-testid="button-save-room"><Save size={14} /> Salvar</button> : null}
+        {name !== null ? <button className="text-xs underline" onClick={() => setName(null)}>Cancelar</button> : null}
+        <a className="text-xs underline" href={tvHref} target="_blank" rel="noreferrer">abrir TV</a>
+      </span>
+      {save.error ? <span className="w-full text-xs text-red-700">{(save.error as Error).message}</span> : null}
+    </li>
+  );
+}
+
 // ------------------------------------------------------------------ Administração
 export function AdminPage() {
   const { backend, base } = useTimer();
@@ -167,24 +196,11 @@ export function AdminPage() {
     <div className="space-y-4">
       <PageHeader eyebrow="administração" title="Configurações do Timer">Perfis do Timer não liberam vendas, financeiro ou ocupação. Administradores continuam definidos pela allowlist existente.</PageHeader>
       <ErrorNote error={saveMember.error ?? saveSettings.error} />
+      {canMembers ? <PendingAccessCard /> : null}
       {canMembers ? (
         <Card>
           <p className="font-bold">Profissionais e perfis</p>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
-              <thead><tr className="text-left text-xs text-[var(--z3-text-3)]"><th className="py-1">Nome</th><th>E-mail (login Clerk)</th><th>Perfil</th><th>Ativo</th></tr></thead>
-              <tbody>
-                {(members.data ?? []).map((m) => (
-                  <tr key={m.id} className="border-t border-[var(--z3-border)]">
-                    <td className="py-1.5 font-semibold">{m.displayName}</td>
-                    <td className="text-[var(--z3-text-2)]">{m.email}</td>
-                    <td><select className="z3-input !min-h-8" value={m.role} onChange={(e) => saveMember.mutate({ ...m, role: e.target.value as Member['role'] })} aria-label="Perfil">{(['head_coach', 'coach'] as const).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</select></td>
-                    <td><input type="checkbox" checked={m.active} onChange={(e) => saveMember.mutate({ ...m, active: e.target.checked })} aria-label="Ativo" /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <MembersAccessTable members={members.data ?? []} onSaveRole={(m, role) => saveMember.mutate({ ...m, role })} />
           <div className="mt-3 grid gap-2 sm:grid-cols-4">
             <input className="z3-input" placeholder="Nome" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
             <input className="z3-input" type="email" placeholder="E-mail verificado no Clerk" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />

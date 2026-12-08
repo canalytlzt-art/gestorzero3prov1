@@ -94,6 +94,25 @@ export class TimerRoom {
     const url = new URL(request.url);
     const actor = actorFromHeaders(request.headers);
     if (!actor) return Response.json({ error: "Ator ausente." }, { status: 401 });
+    // Bloqueio/exclusão de profissional: fecha as conexões abertas dele (chamado só pelo Worker).
+    if (url.pathname.endsWith("/revoke") && request.method === "POST" && actor.userId === "system:revoke") {
+      const body = (await request.json().catch(() => null)) as { users?: unknown } | null;
+      const users = new Set(Array.isArray(body?.users) ? body!.users.filter((u): u is string => typeof u === "string") : []);
+      let closed = 0;
+      for (const ws of this.ctx.getWebSockets("controller")) {
+        const att = (ws as HibernatableWebSocket).deserializeAttachment() as Attachment | null;
+        if (att && users.has(att.userId)) {
+          try {
+            ws.close(4403, "access_revoked");
+          } catch {
+            // já fechado
+          }
+          closed++;
+        }
+      }
+      if (closed) this.broadcastPresence();
+      return Response.json({ closed });
+    }
     const roomId = request.headers.get(INTERNAL_HEADERS.room) ?? "default";
     const roomName = decodeURIComponent(request.headers.get(INTERNAL_HEADERS.roomName) ?? "");
     const room = await this.settle(await this.load(roomId, roomName));

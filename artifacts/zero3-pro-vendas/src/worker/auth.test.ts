@@ -187,6 +187,7 @@ test("verifies a local Clerk JWT offline with its signature, issuer, expiry, and
       context: {
         userId: "user_test",
         email: "admin@example.test",
+        profile: { email: "admin@example.test", emailVerified: true, username: null, fullName: null, createdAt: null, updatedAt: null },
         authorized: true,
       },
     });
