@@ -1,0 +1,66 @@
+/*
+ * Abertura do Gestor Zero3 PRO (landing pública).
+ * A arte fica por baixo de uma camada grafite; na primeira visita da sessão, uma faixa de chama
+ * azul atravessa o hero da esquerda para a direita e "queima" a camada (máscara + transform).
+ * Tudo é decorativo: pointer-events: none, sem som, sem clarão; com movimento reduzido não roda.
+ */
+
+.z3-hero-art {
+  object-fit: cover;
+  object-position: 70% 50%;
+}
+@media (min-width: 768px) {
+  .z3-hero-art { object-position: right center; }
+}
+
+/* Leitura: grafite à esquerda no desktop; no celular, escurece embaixo, onde ficam título e botão. */
+.z3-hero-shade {
+  background:
+    linear-gradient(180deg, rgb(21 23 29 / .55) 0%, rgb(21 23 29 / .15) 30%, rgb(21 23 29 / .78) 62%, var(--z3-graphite) 100%);
+}
+@media (min-width: 768px) {
+  .z3-hero-shade {
+    background: linear-gradient(90deg, var(--z3-graphite) 0%, rgb(21 23 29 / .9) 28%, rgb(21 23 29 / .35) 52%, transparent 72%);
+  }
+}
+
+/* Camada grafite queimada: transparente à esquerda da borda, sólida à direita. */
+.z3-burn-cover {
+  background: var(--z3-graphite);
+  /* Máscara com o dobro da largura: a borda vai de 0 a 100% do hero durante a animação. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0 46%, rgb(0 0 0 / .6) 49%, #000 54% 100%);
+  mask-image: linear-gradient(90deg, transparent 0 46%, rgb(0 0 0 / .6) 49%, #000 54% 100%);
+  -webkit-mask-size: 200% 100%;
+  mask-size: 200% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: z3-burn-mask var(--z3-burn-ms, 900ms) cubic-bezier(.45, .05, .35, 1) both;
+}
+@keyframes z3-burn-mask {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; opacity: 1; }
+  85% { opacity: 1; }
+  to { -webkit-mask-position: 0% 0; mask-position: 0% 0; opacity: 0; }
+}
+
+/* Faixa de chama que acompanha a borda (mesma duração e curva da máscara). */
+.z3-burn-flame {
+  animation: z3-burn-sweep var(--z3-burn-ms, 900ms) cubic-bezier(.45, .05, .35, 1) both;
+}
+@keyframes z3-burn-sweep {
+  from { transform: translateX(0%); opacity: 1; }
+  85% { opacity: 1; }
+  to { transform: translateX(100%); opacity: 0; }
+}
+
+.z3-ember {
+  animation: z3-ember-rise 700ms ease-out both;
+}
+@keyframes z3-ember-rise {
+  from { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translate(var(--dx, 24px), var(--dy, -60px)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .z3-burn-cover, .z3-burn-flame { display: none; }
+}

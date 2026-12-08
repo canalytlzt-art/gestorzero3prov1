@@ -4,9 +4,11 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { ptBR } from '@clerk/localizations';
 import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowRight, BarChart3, CalendarDays, Check, CircleHelp, ClipboardList, FileText, LockKeyhole, LogOut, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, BarChart3, CalendarDays, Check, CircleHelp, ClipboardList, FileText, LockKeyhole, LogOut, RefreshCw } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { BrandLogo, brandLogoSrc } from '@/components/brand-logo';
+import { LandingHero } from '@/components/landing-hero';
+import { GestorHomeSummary } from '@/components/gestor-home-summary';
 import { MainNav, type NavGroup, type NavItem } from '@/components/main-nav';
 import { Toaster } from '@/components/ui/toaster';
 import { PurpleSelect } from '@/components/ui/purple-select';
@@ -113,74 +115,7 @@ function Brand({ tone = 'light', height = 26 }: { tone?: 'light' | 'dark'; heigh
 }
 
 function Landing() {
-  return (
-    <main className="min-h-[100dvh] overflow-hidden bg-[#f1f3f7] text-[#144850]">
-      <header className="mx-auto flex max-w-[1240px] items-center justify-between px-6 py-6 md:px-10">
-        <Brand />
-        <Link href="/sign-in" className="rounded-full border border-[#dfe0e4] px-5 py-2.5 text-sm font-semibold text-[#4d525e] transition hover:bg-white" data-testid="link-sign-in">
-          Entrar
-        </Link>
-      </header>
-
-      <section className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-6 pb-20 pt-12 md:grid-cols-[1.05fr_.95fr] md:px-10 md:pb-28 md:pt-20">
-        <div className="page-enter relative z-10">
-          <div className="eyebrow mb-7 inline-flex items-center gap-2 rounded-full border border-[#dcecee] bg-white/70 px-3.5 py-2 text-[10px] font-bold text-[#6a7180]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#744acf]" /> ferramenta privada da equipe
-          </div>
-          <h1 className="max-w-[690px] font-[family-name:var(--app-font-serif)] text-[clamp(3.2rem,7.1vw,6.8rem)] font-extrabold leading-[.97] tracking-[-.075em]">
-            Venda boa é venda <span className="relative z-0 whitespace-nowrap text-[#1a717e]">registrada<span className="absolute -bottom-1 left-0 -z-10 h-[18%] w-full rounded-sm bg-[#aa8ceb]" /></span>.
-          </h1>
-          <p className="mt-8 max-w-[470px] text-[17px] leading-8 text-[#686d78]">
-            Um lugar direto ao ponto para acompanhar o ritmo das vendas do time. Sem ruído, sem planilha perdida.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Link href="/sign-up" className="inline-flex items-center gap-3 rounded-full bg-[#1a717e] px-6 py-3.5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(91,62,145,.18)] transition hover:-translate-y-0.5 hover:bg-[#1a6a76]" data-testid="link-create-account">
-              Acessar o Zero3 PRO <ArrowRight size={16} />
-            </Link>
-            <span className="inline-flex items-center gap-2 px-2 text-xs font-medium text-[#727782]"><LockKeyhole size={14} /> Acesso somente para convidados</span>
-          </div>
-        </div>
-
-        <div className="page-enter relative mx-auto w-full max-w-[500px] md:justify-self-end" style={{ animationDelay: '100ms' }}>
-          <div className="absolute -right-12 -top-10 h-52 w-52 rounded-full bg-[#c9b7ef] opacity-75 blur-[1px]" />
-          <div className="absolute -bottom-12 -left-9 h-40 w-40 rounded-full bg-[#dcf3f6]" />
-          <div className="relative rotate-[1.5deg] rounded-[28px] border border-white/80 bg-[#f9fafc] p-5 shadow-[0_32px_85px_rgba(46,37,64,.13)] md:p-7">
-            <div className="flex items-center justify-between border-b border-[#ecedef] pb-5">
-              <div><p className="eyebrow text-[9px] font-bold text-[#858a96]">visão do time</p><p className="mt-1 font-bold tracking-tight">Um dia de cada vez.</p></div>
-              <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[#e7f6f8] text-[#1a717e]"><BarChart3 size={19} /></div>
-            </div>
-            <div className="mt-6 rounded-[20px] bg-[#e8f5f7] p-5">
-              <div className="flex items-start justify-between">
-                <div><span className="text-xs font-semibold text-[#6a7180]">Vendas registradas</span><p className="mt-3 font-[family-name:var(--app-font-serif)] text-5xl font-extrabold tracking-[-.07em] text-[#154c55]">—</p></div>
-                <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-[#6d7483]">comece por aqui</span>
-              </div>
-              <div className="mt-6 flex h-[62px] items-end gap-2">
-                {[27, 43, 34, 61, 48, 78, 55, 92, 69, 100, 63, 82].map((height, index) => <span key={index} className={`flex-1 rounded-t-md ${index === 9 ? 'bg-[#724aca]' : 'bg-[#258695]'}`} style={{ height: `${height}%` }} />)}
-              </div>
-              <div className="mt-2 flex justify-between text-[9px] font-semibold text-[#8b91a0]"><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span></div>
-            </div>
-            <div className="mt-4 flex items-center gap-3 rounded-[17px] border border-[#edeef0] bg-white p-4">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#eae4f7] text-[#522ea0]"><Check size={17} /></span>
-              <div><p className="text-xs font-bold">Rotina mais clara</p><p className="mt-1 text-[10px] text-[#858a94]">Tudo da equipe em um só lugar</p></div>
-              <ArrowDownRight className="ml-auto text-[#a3a8b4]" size={17} />
-            </div>
-          </div>
-          <div className="absolute -right-3 top-[46%] grid h-12 w-12 place-items-center rounded-2xl bg-[#7e55d7] text-[#331d63] shadow-lg shadow-[#693ec7]/20"><Sparkles size={19} /></div>
-        </div>
-      </section>
-
-      <section className="border-y border-[#e5e6e9] bg-[#efeff2]">
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-6 px-6 py-8 md:flex-row md:items-center md:justify-between md:px-10">
-          <div className="eyebrow text-[10px] font-bold text-[#7b818e]">feito para o dia a dia</div>
-          <p className="max-w-[720px] text-[18px] leading-7 tracking-[-.025em] text-[#505561] md:text-right">Menos tempo organizando números. Mais atenção ao que move a equipe.</p>
-        </div>
-      </section>
-      <footer className="mx-auto flex max-w-[1240px] items-center justify-between px-6 py-8 text-xs text-[#858a94] md:px-10">
-        <Brand />
-        <span>Seu espaço de vendas, com acesso privado.</span>
-      </footer>
-    </main>
-  );
+  return <LandingHero />;
 }
 
 function MetricCard({
@@ -874,7 +809,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
               ? <OccupancyManagement />
               : tab === 'charts'
                 ? <Suspense fallback={<div className="rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] px-5 py-8 text-sm font-semibold text-[#6d7483]" role="status">Carregando gráficos de check-in e ocupação…</div>}><OccupancyChartsPage /></Suspense>
-                : <SalesManagement />}
+                : <><GestorHomeSummary /><section id="lancamentos" className="scroll-mt-28" aria-label="Lançamentos"><SalesManagement /></section></>}
         </div>
       </main>
     </div>
