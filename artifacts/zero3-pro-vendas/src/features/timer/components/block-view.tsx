@@ -1,4 +1,4 @@
-import { type Block, FORMAT_LABELS, categoryLabel } from '@workspace/timer-engine';
+import { type Block, FORMAT_LABELS, categoryLabel, emomSequenceEnd, expandSequence, stepLetter } from '@workspace/timer-engine';
 
 const fmtSec = (sec: number) => (sec % 60 === 0 ? `${sec / 60} min` : sec >= 60 ? `${Math.floor(sec / 60)}min ${sec % 60}s` : `${sec}s`);
 
@@ -17,10 +17,17 @@ export function timerSummary(block: Block): string {
       return `${t.rounds} rounds For Time${t.capSec ? ` · cap ${fmtSec(t.capSec)}` : ''}`;
     case 'stopwatch':
       return `Cronômetro${t.capSec ? ` · limite ${fmtSec(t.capSec)}` : ''}`;
-    case 'emom':
+    case 'emom': {
+      const end = emomSequenceEnd(t);
+      if (end) {
+        const plan = expandSequence(t.sequence, end);
+        const letters = t.sequence.map((s, i) => (s.kind === 'rest' ? 'REST' : stepLetter(i))).join('/');
+        return end.mode === 'total' ? `EMOM ${letters} · ${fmtSec(plan.totalSec)}` : `EMOM ${letters} × ${end.rounds} voltas (${fmtSec(plan.totalSec)})`;
+      }
       return `${t.intervalSec === 60 ? 'EMOM' : `E${t.intervalSec % 60 === 0 ? t.intervalSec / 60 : `${t.intervalSec}s`}MOM`} × ${t.intervals}`;
+    }
     case 'tabata':
-      return `Tabata ${t.workSec}/${t.restSec} × ${t.rounds}`;
+      return `Tabata ${t.workSec}/${t.restSec} × ${t.rounds}${t.lastRest ? ' · último descanso' : ''}`;
     case 'intervals':
       return `Intervalos × ${t.repeat} (${t.steps.map((s) => `${s.durationSec}s`).join('/')})`;
     case 'strength':

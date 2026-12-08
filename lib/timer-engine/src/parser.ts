@@ -1,6 +1,9 @@
 import { findMovement } from "./movements";
 import { type Block, type BlockCategory, type TimerConfig, blockSchema } from "./model";
 
+/** Campos do EMOM em sequência (V1.6) com os valores do EMOM legado: o parser não muda de comportamento. */
+const LEGACY_EMOM = { sequence: [], endMode: "intervals" as const, totalSec: null, rounds: null, restAfterLast: false };
+
 /**
  * Interpretador de WOD em texto → blocos editáveis.
  * Regras:
@@ -51,22 +54,22 @@ function detectTimer(text: string, notes: string[], label: string): TimerConfig 
     const n = emom[2] ? Number(emom[2]) : null;
     if (n === null) {
       notes.push(`${label}: EMOM sem quantidade de intervalos — revise.`);
-      return { format: "emom", intervalSec: every * 60, intervals: 10, labels: [] };
+      return { format: "emom", intervalSec: every * 60, intervals: 10, labels: [], ...LEGACY_EMOM };
     }
     const unit = (emom[3] ?? "").toLowerCase();
     const countsIntervals = unit.startsWith("round") || unit.startsWith("interv");
     const intervals = countsIntervals ? n : Math.max(1, Math.floor(n / every));
     if (!countsIntervals && every > 1) notes.push(`${label}: interpretado E${every}MOM ${n} como ${n} min no total (${intervals} intervalos).`);
-    return { format: "emom", intervalSec: every * 60, intervals, labels: [] };
+    return { format: "emom", intervalSec: every * 60, intervals, labels: [], ...LEGACY_EMOM };
   }
   const every = text.match(/every\s*(\d+)\s*(min|m|'|s|seg|sec)\w*\s*(?:x|for)\s*(\d+)/i) ?? text.match(/a cada\s*(\d+)\s*(min|m|'|s|seg)\w*\s*(?:x|por)\s*(\d+)/i);
-  if (every) return { format: "emom", intervalSec: toSec(Number(every[1]), every[2]), intervals: Number(every[3]), labels: [] };
+  if (every) return { format: "emom", intervalSec: toSec(Number(every[1]), every[2]), intervals: Number(every[3]), labels: [], ...LEGACY_EMOM };
 
   if (/\btabata\b/i.test(text)) {
     const r = text.match(/(\d+)\s*rounds?/i);
     const wr = text.match(/(\d+)\s*(?:s|seg|sec|")?\s*(?:on|trabalho)\s*[/x:]?\s*(\d+)\s*(?:s|seg|sec|")?\s*(?:off|descanso)/i);
     if (!r && !wr) notes.push(`${label}: Tabata com padrão 20s/10s × 8 (editável).`);
-    return { format: "tabata", workSec: wr ? Number(wr[1]) : 20, restSec: wr ? Number(wr[2]) : 10, rounds: r ? Number(r[1]) : 8 };
+    return { format: "tabata", workSec: wr ? Number(wr[1]) : 20, restSec: wr ? Number(wr[2]) : 10, rounds: r ? Number(r[1]) : 8, lastRest: false };
   }
 
   const rft = text.match(/(\d+)\s*(?:rounds?|rds?|rodadas?)\s*(?:for time|ft|por tempo)/i);

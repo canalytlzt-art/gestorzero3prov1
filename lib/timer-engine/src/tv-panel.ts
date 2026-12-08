@@ -47,7 +47,9 @@ export function tvPanel(pos: ClockPosition | null, nowMs: number): TvPanel {
   if (seg.kind === "prep") {
     base = { mode: "prep", heading: "Começa em", detail: FORMAT_LABELS[seg.format] };
   } else if (seg.format === "emom") {
-    base = { mode: "emom", heading: "EMOM", detail: round ? `Intervalo ${round}` : null };
+    base = seg.part
+      ? { mode: "emom", heading: seg.kind === "rest" ? "Descanso" : "Trabalho", detail: `Bloco ${seg.part}${round ? ` · Volta ${round}` : ""}` }
+      : { mode: "emom", heading: "EMOM", detail: round ? `Intervalo ${round}` : null };
   } else if (seg.format === "tabata") {
     base = { mode: "tabata", heading: seg.kind === "rest" ? "Descanso" : "Trabalho", detail: round ? `Rodada ${round}` : null };
   } else if (seg.format === "for_time" || seg.format === "rounds_for_time" || seg.format === "stopwatch") {
@@ -67,6 +69,11 @@ export function tvPanel(pos: ClockPosition | null, nowMs: number): TvPanel {
   }
   if (pos.phase === "paused") {
     return { ...base, mode: "paused", heading: "Pausado", detail: [base.heading, base.detail].filter(Boolean).join(" · "), value, pulse: false, direction: seg.direction };
+  }
+  if ((pos.phase === "transition" || pos.awaitingNext || pos.complete) && seg.direction === "up" && seg.kind === "work" && pos.durationMs !== null) {
+    // For Time: encerrado pelo coach (tempo realizado) ou pelo limite (time cap atingido).
+    const capHit = seg.capMs !== null && pos.durationMs >= seg.capMs;
+    return { ...base, mode: "for_time", heading: capHit ? "Time cap atingido" : "Tempo realizado", detail: capHit ? `Limite ${formatClock(seg.capMs ?? 0)}` : "For Time concluído", value, pulse: false, direction: "up" };
   }
   if (pos.phase === "transition" || pos.awaitingNext) {
     return { ...base, mode: "transition", heading: "Aguardando o coach", detail: "Próxima etapa em instantes", value, pulse: false, direction: seg.direction };

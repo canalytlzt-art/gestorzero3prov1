@@ -15,12 +15,15 @@ import {
   estimateProgramSec,
   stepTitle,
   findMovement,
+  formatClock,
   parseWodText,
+  tabataTotalSec,
 } from '@workspace/timer-engine';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, FileText, Plus, Trash2, Wand2 } from 'lucide-react';
 import { ConfirmButton, Field, formatDuration } from './ui';
 import { timerSummary } from './block-view';
 import { StaffInfoEditor } from './staff-info';
+import { SequenceEditor, legacyToSequence } from './sequence-editor';
 
 const newId = () => crypto.randomUUID();
 
@@ -39,9 +42,10 @@ export function defaultTimer(format: TimerFormat): TimerConfig {
     case 'stopwatch':
       return { format, capSec: null };
     case 'emom':
-      return { format, intervalSec: 60, intervals: 10, labels: [] };
+      // V1.6: EMOM nasce em sequência (A, B…) encerrada pela duração total.
+      return { format, intervalSec: 60, intervals: 10, labels: [], sequence: [{ name: '', instruction: '', kind: 'work', durationSec: 60 }, { name: '', instruction: '', kind: 'work', durationSec: 60 }], endMode: 'total', totalSec: 10 * 60, rounds: null, restAfterLast: false };
     case 'tabata':
-      return { format, workSec: 20, restSec: 10, rounds: 8 };
+      return { format, workSec: 20, restSec: 10, rounds: 8, lastRest: false };
     case 'intervals':
       return { format, repeat: 5, steps: [{ label: 'Trabalho', kind: 'work', durationSec: 40 }, { label: 'Descanso', kind: 'rest', durationSec: 20 }] };
     case 'strength':
@@ -98,8 +102,12 @@ export function TimerConfigEditor({ timer, onChange }: { timer: TimerConfig; onC
       {timer.format === 'amrap' || timer.format === 'countdown' ? <DurationInput label="Duração" sec={timer.durationSec} onChange={(v) => set({ durationSec: Math.max(1, v ?? 1) } as Partial<TimerConfig>)} testId="duration" /> : null}
       {timer.format === 'for_time' || timer.format === 'stopwatch' || timer.format === 'rounds_for_time' ? <DurationInput label="Time cap" sec={timer.capSec} allowNull onChange={(v) => set({ capSec: v === null ? null : Math.max(1, v) } as Partial<TimerConfig>)} /> : null}
       {timer.format === 'rounds_for_time' ? <NumberInput label="Rounds" value={timer.rounds} min={1} max={100} onChange={(v) => set({ rounds: Math.max(1, v) } as Partial<TimerConfig>)} /> : null}
-      {timer.format === 'emom' ? (
+      {timer.format === 'emom' && timer.sequence.length && timer.endMode !== 'intervals' ? (
+        <SequenceEditor timer={timer} onChange={(t) => onChange(t)} />
+      ) : null}
+      {timer.format === 'emom' && !(timer.sequence.length && timer.endMode !== 'intervals') ? (
         <>
+          <div className="sm:col-span-2 lg:col-span-3"><button type="button" className="z3-btn z3-btn-ghost" onClick={() => onChange(legacyToSequence(timer))} data-testid="emom-to-sequence">Montar sequência A, B, C…</button></div>
           <DurationInput label="Intervalo (EMOM = 1 min, E2MOM = 2 min…)" sec={timer.intervalSec} onChange={(v) => set({ intervalSec: Math.max(1, v ?? 60) } as Partial<TimerConfig>)} />
           <NumberInput label="Quantidade de intervalos" value={timer.intervals} min={1} max={120} onChange={(v) => set({ intervals: Math.max(1, v) } as Partial<TimerConfig>)} />
           <Field label="Movimentos alternados (um por linha)" hint="Minuto 1 usa a 1ª linha, minuto 2 a 2ª…">
@@ -112,6 +120,9 @@ export function TimerConfigEditor({ timer, onChange }: { timer: TimerConfig; onC
           <NumberInput label="Trabalho" suffix="s" value={timer.workSec} min={1} onChange={(v) => set({ workSec: Math.max(1, v) } as Partial<TimerConfig>)} />
           <NumberInput label="Descanso" suffix="s" value={timer.restSec} min={0} onChange={(v) => set({ restSec: v } as Partial<TimerConfig>)} />
           <NumberInput label="Rounds" value={timer.rounds} min={1} max={100} onChange={(v) => set({ rounds: Math.max(1, v) } as Partial<TimerConfig>)} />
+          <Field label="Último descanso" hint={`Total: ${formatClock(tabataTotalSec(timer.workSec, timer.restSec, timer.rounds, timer.lastRest) * 1000)}`}>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={timer.lastRest} onChange={(e) => set({ lastRest: e.target.checked } as Partial<TimerConfig>)} data-testid="tabata-last-rest" /> Incluir descanso após a última rodada</label>
+          </Field>
         </>
       ) : null}
       {timer.format === 'strength' ? (

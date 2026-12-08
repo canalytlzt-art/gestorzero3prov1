@@ -1,4 +1,5 @@
-import { LIMITS, type Block, type ProgramContent, type TimerFormat, categoryLabel } from "./model";
+import { LIMITS, type Block, type ProgramContent, type TimerFormat, categoryLabel, emomSequenceEnd } from "./model";
+import { expandSequence } from "./sequence";
 
 export type SegmentKind = "prep" | "work" | "rest";
 
@@ -22,6 +23,8 @@ export interface Segment {
   countsSport: boolean;
   /** Ao terminar, aguarda comando "avançar" (transição manual entre blocos). */
   holdAtEnd: boolean;
+  /** V1.6: letra do bloco na sequência do EMOM (A, B, C…); null fora de sequência. */
+  part?: string | null;
   /** Para for time com cap: exibe também o tempo restante até o limite. */
   capMs: number | null;
   /** Último segmento do bloco. */
@@ -78,6 +81,20 @@ function coreSegments(block: Block): Draft[] {
         capMs: t.capSec === null ? null : sec(t.capSec),
       }];
     case "emom": {
+      const end = emomSequenceEnd(t);
+      if (end) {
+        return expandSequence(t.sequence, end).items.map((item) => ({
+          kind: item.kind,
+          label: `${item.letter} · ${item.name || (item.kind === "rest" ? "REST" : name)}`,
+          durationMs: sec(item.durationSec),
+          direction: "down" as const,
+          round: item.round,
+          totalRounds: item.totalRounds,
+          countsSport: true,
+          capMs: null,
+          part: item.letter,
+        }));
+      }
       const out: Draft[] = [];
       for (let i = 0; i < t.intervals; i += 1) {
         const alt = t.labels.length ? t.labels[i % t.labels.length] : "";
@@ -98,8 +115,8 @@ function coreSegments(block: Block): Draft[] {
       const out: Draft[] = [];
       for (let i = 0; i < t.rounds; i += 1) {
         out.push({ kind: "work", label: name, durationMs: sec(t.workSec), direction: "down", round: i + 1, totalRounds: t.rounds, countsSport: true, capMs: null });
-        // Sem descanso após o último round.
-        if (t.restSec > 0 && i < t.rounds - 1) {
+        // Sem descanso após o último round, salvo "último descanso incluído" (V1.6).
+        if (t.restSec > 0 && (i < t.rounds - 1 || t.lastRest)) {
           out.push({ kind: "rest", label: "Descanso", durationMs: sec(t.restSec), direction: "down", round: i + 1, totalRounds: t.rounds, countsSport: true, capMs: null });
         }
       }

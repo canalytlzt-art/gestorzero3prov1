@@ -191,6 +191,7 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
   const inPrep = pos.segment?.kind === 'prep' && actions.includes('skipPrep');
   const timedStep = !!pos.segment && pos.segment.format !== 'none';
   const firstOfPhase = pos.segment ? (pos.segment.kind === 'prep' ? pos.segment.index : session.timeline.find((x) => x.blockIndex === pos.segment!.blockIndex && x.kind !== 'prep')?.index ?? pos.segment.index) : 0;
+  const forTimeRunning = !!pos.segment && pos.segment.kind === 'work' && pos.segment.direction === 'up' && pos.segment.format !== 'none' && pos.phase === 'running' && !pos.awaitingNext;
   const phaseProgress = !pos.armed && (pos.elapsedMs > 0 || pos.segmentIndex > firstOfPhase);
 
   // Atalhos de teclado apenas para ações não destrutivas.
@@ -277,6 +278,9 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
         <div className="grid grid-cols-3 gap-2">
           {inPrep ? (
             <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" onClick={() => void send({ type: 'clock', action: 'skipPrep' }, { label: 'Pular preparação' })} data-testid="button-skip-prep"><SkipForward size={16} /> Pular preparação</button>
+          ) : null}
+          {forTimeRunning ? (
+            <button className="z3-btn z3-btn-dark !min-h-[52px] !rounded-2xl" onClick={() => void send(pos.durationMs !== null ? { type: 'clock.setTime', valueMs: 0 } : { type: 'clock', action: 'next', expectSegment: pos.segmentIndex }, { label: 'Concluir For Time' })} data-testid="button-finish-fortime"><Flag size={16} /> Concluir For Time</button>
           ) : null}
           {actions.includes('setTime') && pos.durationMs !== null ? (
             <button className="z3-btn z3-btn-ghost !min-h-[52px] !rounded-2xl" aria-pressed={showAdjust} onClick={() => setShowAdjust(!showAdjust)} data-testid="button-edit-time"><Timer size={16} /> Editar tempo</button>

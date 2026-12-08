@@ -1,4 +1,4 @@
-import { applyClock, compileTimeline, displaySeconds, formatClock, initialClock, position, programContentSchema } from "../../../../../../../../Desktop/Zero3 PRO/Zero3 Gestor PRO/zero3-gestor/lib/timer-engine/src/index";
+import { applyClock, compileTimeline, displaySeconds, formatClock, initialClock, position, programContentSchema } from "../../../lib/timer-engine/src/index";
 const content = programContentSchema.parse({ defaultPrepSec: 10, blocks: [
   { id: "brief", category: "briefing", name: "Briefing", timer: { format: "none" } },
   { id: "wod", category: "wod", name: "AMRAP", timer: { format: "amrap", durationSec: 600 } },

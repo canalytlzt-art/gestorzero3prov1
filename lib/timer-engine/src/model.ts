@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type SequenceEnd, expandSequence, tabataTotalSec } from "./sequence";
 
 /**
  * Domínio do Zero3 PRO Timer.
@@ -108,12 +109,33 @@ export const timerConfigSchema = z.discriminatedUnion("format", [
     intervals: z.number().int().min(1).max(LIMITS.maxIntervals),
     /** Movimentos alternados por intervalo (minuto 1: A, minuto 2: B...). */
     labels: z.array(z.string().max(80)).max(LIMITS.maxSteps).default([]),
+    /**
+     * V1.6: sequência ordenada A, B, C… (trabalho ou REST, duração explícita). Vazia = EMOM
+     * legado (intervalSec × intervals com labels alternados).
+     */
+    sequence: z
+      .array(z.object({
+        name: z.string().max(80).default(""),
+        instruction: z.string().max(400).default(""),
+        kind: z.enum(["work", "rest"]).default("work"),
+        durationSec: intervalSec.default(60),
+      }))
+      .max(LIMITS.maxSteps)
+      .default([]),
+    /** "intervals" (legado), "total" (duração total exata) ou "rounds" (número de voltas). */
+    endMode: z.enum(["intervals", "total", "rounds"]).default("intervals"),
+    totalSec: durationSec.nullable().default(null),
+    rounds: rounds.nullable().default(null),
+    /** Só no modo voltas: inclui o descanso após a última volta. */
+    restAfterLast: z.boolean().default(false),
   }),
   z.object({
     format: z.literal("tabata"),
     workSec: intervalSec,
     restSec: z.number().int().min(0).max(LIMITS.maxIntervalSec),
     rounds,
+    /** V1.6: inclui o descanso após a última rodada (8 × (20 + 10) = 04:00). Padrão antigo: sem. */
+    lastRest: z.boolean().default(false),
   }),
   z.object({
     format: z.literal("intervals"),
@@ -349,15 +371,21 @@ export function estimateBlockSec(block: Block, defaultPrepSec = 10): number | nu
     case "stopwatch":
       core = t.capSec;
       break;
-    case "emom":
-      core = t.intervalSec * t.intervals;
+    case "emom": {
+      const end = emomSequenceEnd(t);
+      core = end ? expandSequence(t.sequence, end).totalSec : t.intervalSec * t.intervals;
       break;
+    }
     case "tabata":
-      core = t.workSec * t.rounds + t.restSec * Math.max(0, t.rounds - 1);
+      core = tabataTotalSec(t.workSec, t.restSec, t.rounds, t.lastRest);
       break;
-    case "intervals":
-      core = t.steps.reduce((sum, step) => sum + step.durationSec, 0) * t.repeat;
+    case "intervals": {
+      // Mesma regra da timeline: o descanso final da última volta não é cobrado.
+      const cycle = t.steps.reduce((sum, step) => sum + step.durationSec, 0);
+      const last = t.steps[t.steps.length - 1];
+      core = cycle * t.repeat - (last?.kind === "rest" ? last.durationSec : 0);
       break;
+    }
     case "strength":
       core = t.workSec === null ? null : t.workSec * t.sets + t.restSec * Math.max(0, t.sets - 1);
       break;
@@ -377,4 +405,11 @@ export function estimateProgramSec(content: ProgramContent): { knownSec: number;
     else knownSec += sec;
   }
   return { knownSec, openBlocks };
+}
+
+/** V1.6: EMOM com sequência A, B, C… e encerramento por total ou voltas (null = EMOM legado). */
+export function emomSequenceEnd(t: Extract<TimerConfig, { format: "emom" }>): SequenceEnd | null {
+  if (!t.sequence?.length || t.endMode === "intervals") return null;
+  if (t.endMode === "total") return t.totalSec ? { mode: "total", totalSec: t.totalSec } : null;
+  return t.rounds ? { mode: "rounds", rounds: t.rounds, restAfterLast: t.restAfterLast } : null;
 }
