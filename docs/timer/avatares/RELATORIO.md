@@ -61,3 +61,12 @@ Branch `feat/zero3-timer`, somente ambiente de testes. Produção, D1 de produç
 ## Pendências que dependem de você
 - Confirmar **autorização de uso de imagem** de Gabriel Lorenzetti e Guilherme Caixalto e **uso das marcas** visíveis (logo Zero3 PRO na roupa; tênis com marca de terceiros nas pranchas) antes de publicar os recortes no ambiente de teste.
 - Produção: fora do escopo; exige autorização separada.
+
+## Atualização: imagens publicadas no teste e coreografia 2D
+- Em 08/12/2026 o responsável pelo app pediu no chat para integrar os personagens e enviar tudo ao teste. Isso foi tomado como autorização de imagem e marca **somente para o ambiente de teste**. Produção depende de autorização separada.
+- Publicados: só os 12 quadros recortados (`public/avatars/*`, 6 por personagem). As fotos e pranchas de origem não foram publicadas nem usadas para voz.
+- Animação: coreografia 2D por troca de quadros (não é rig 3D nem GLB).
+  - Em pé: entra rolando pelo lado, acena, aponta o aviso (só quem está à esquerda, porque nada é espelhado), acena de novo na despedida.
+  - Sentado: cai sobre o aviso, aponta para baixo, olha para o parceiro e levanta para comemorar no fim.
+  - "Reduzir movimento": um quadro fixo, sem coreografia.
+- Evidência local (demo, 1920×1080, aviso de 6 s): entrada, aceno/aponta, olhar e despedida. O texto não é coberto e o cronômetro fica livre.
