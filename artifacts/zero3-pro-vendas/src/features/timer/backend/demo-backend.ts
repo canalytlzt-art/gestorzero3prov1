@@ -26,6 +26,14 @@ import {
   zonedParts,
   type Campaign,
   campaignInputSchema,
+  type AvatarNotice,
+  type Occurrence,
+  avatarNoticeInputSchema,
+  deliveryKey,
+  displayStatus as avatarDisplayStatus,
+  sanitizeNoticeText,
+  targetsDevice,
+  OCCURRENCE_VALIDITY_MS,
   playKey,
 } from '@workspace/timer-engine';
 import { DEMO_MEMBERS, DEMO_ROOM, DEMO_ROOMS, demoPrograms, demoSlots, demoSlotsRoom2, demoTemplates } from './demo-seed';
@@ -38,6 +46,7 @@ import {
   type ClassItem,
   type ClassNote,
   type CampaignLogEntry,
+  type AvatarLogRow,
   type OverrideOutcome,
   type GradeConfig,
   type Member,
@@ -67,6 +76,10 @@ interface DemoClass extends ClassItem {
 }
 
 interface DemoDb {
+  avatarEnabled?: boolean;
+  avatarNotices?: AvatarNotice[];
+  avatarSends?: Occurrence[];
+  avatarLog?: AvatarLogRow[];
   campaigns?: Campaign[];
   campaignLog?: Array<CampaignLogEntry & { campaignId: string; playKey: string }>;
   absences?: Absence[];
@@ -217,6 +230,10 @@ export function createDemoTimerBackend(): TimerBackend {
     const inRoom = [...listeners].filter((l) => l.roomId === roomId);
     const displays = inRoom.filter((l) => l.asDisplay).length;
     for (const { listener } of inRoom) listener.onMessage({ type: 'presence', controllers: inRoom.length - displays, displays });
+  };
+  /** Registro de ação do admin (muta o db em memória; o chamador salva). */
+  const avatarLogUser = (db: DemoDb, noticeId: string, event: AvatarLogRow['event'], detail: string | null = null, occurrenceKey: string | null = null) => {
+    db.avatarLog = [...(db.avatarLog ?? []), { id: uid('alog'), noticeId, occurrenceKey, roomId: null, deviceId: null, event, actorKind: 'user' as const, actorName: actor().name, detail, createdAt: new Date().toISOString() }].slice(-500);
   };
   const audit = (entry: Omit<AuditEntry, 'id' | 'createdAt' | 'before' | 'after' | 'roomId' | 'classDate' | 'classIds' | 'actorId' | 'actorName'> & Partial<AuditEntry>) => {
     const db = load();
@@ -782,6 +799,99 @@ export function createDemoTimerBackend(): TimerBackend {
     campaignLog: async (id) => {
       require('settings.manage');
       return delay((load().campaignLog ?? []).filter((l) => l.campaignId === id).reverse().map(({ roomId, deviceId, event, detail, createdAt }) => ({ roomId, deviceId, event, detail, createdAt })));
+    },
+    // ---- Avisos da TV com avatares (prévia local; mesmas regras do Worker)
+    displayAvatarNotices: async (roomId) => {
+      const db = load();
+      if (!db.avatarEnabled) return delay({ enabled: false as const });
+      const room = (DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM).id;
+      const device = `dev-demo-tv-${DEMO_ROOMS.findIndex((r) => r.id === room) + 1}`;
+      const now = Date.now();
+      const sends = (db.avatarSends ?? []).filter((o) => o.expiresMs > now && o.startMs <= now && targetsDevice(o.target!, room, device));
+      const notices = (db.avatarNotices ?? []).filter((n) => (n.status === 'scheduled' && targetsDevice(n, room, device)) || (n.status !== 'ended' && sends.some((o) => o.noticeId === n.id))).map((n) => ({ ...n, text: sanitizeNoticeText(n.text), createdByName: null }));
+      const displayed = (db.avatarLog ?? []).filter((l) => l.event === 'displayed' && l.deviceId === device).map((l) => deliveryKey(l.noticeId, l.occurrenceKey ?? '', device));
+      return delay({ enabled: true as const, serverNow: now, roomId: room, target: device, notices, sends, displayed });
+    },
+    logAvatarNotice: async (roomId, entry) => {
+      const db = load();
+      const room = (DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM).id;
+      const device = `dev-demo-tv-${DEMO_ROOMS.findIndex((r) => r.id === room) + 1}`;
+      if (entry.event === 'displayed' && (db.avatarLog ?? []).some((l) => l.event === 'displayed' && l.noticeId === entry.noticeId && l.occurrenceKey === entry.occurrenceKey && l.deviceId === device)) return;
+      const row: AvatarLogRow = { id: uid('alog'), noticeId: entry.noticeId, occurrenceKey: entry.occurrenceKey, roomId: room, deviceId: device, event: entry.event, actorKind: 'device', actorName: null, detail: entry.detail ?? null, createdAt: new Date().toISOString() };
+      save({ ...db, avatarLog: [...(db.avatarLog ?? []), row].slice(-500) });
+    },
+    listAvatarNotices: async () => {
+      require('settings.manage');
+      const db = load();
+      const now = Date.now();
+      return delay({ enabled: !!db.avatarEnabled, serverNow: now, notices: (db.avatarNotices ?? []).map((n) => ({ ...n, displayStatus: avatarDisplayStatus(n, now) })).sort((a, b) => Number(a.status === 'ended') - Number(b.status === 'ended') || b.createdAt.localeCompare(a.createdAt)) });
+    },
+    setAvatarNoticesEnabled: async (enabled) => {
+      require('settings.manage');
+      save({ ...load(), avatarEnabled: enabled });
+      return delay({ enabled });
+    },
+    createAvatarNotice: async (input) => {
+      require('settings.manage');
+      const parsed = avatarNoticeInputSchema.safeParse(input);
+      if (!parsed.success) fail(400, parsed.error!.issues[0]?.message ?? 'Dados inválidos.', 'invalid_body');
+      const db = load();
+      const ts = new Date().toISOString();
+      const n: AvatarNotice = { ...parsed.data!, text: sanitizeNoticeText(parsed.data!.text), id: uid('av'), status: input.status, revision: 1, createdByName: actor().name, createdAt: ts, updatedAt: ts };
+      avatarLogUser(db, n.id, 'created');
+      if (input.status === 'scheduled') avatarLogUser(db, n.id, 'scheduled');
+      save({ ...db, avatarNotices: [...(db.avatarNotices ?? []), n] });
+      return delay(n);
+    },
+    updateAvatarNotice: async (id, expectedRevision, input) => {
+      require('settings.manage');
+      const parsed = avatarNoticeInputSchema.safeParse(input);
+      if (!parsed.success) fail(400, parsed.error!.issues[0]?.message ?? 'Dados inválidos.', 'invalid_body');
+      const db = load();
+      const cur = (db.avatarNotices ?? []).find((n) => n.id === id) ?? fail(404, 'Aviso não encontrado.', 'avatar_notice_not_found');
+      if (cur.status === 'ended') fail(409, 'Aviso encerrado não pode ser editado. Duplique para reutilizar.', 'avatar_notice_ended');
+      if (cur.revision !== expectedRevision) fail(409, 'O aviso foi alterado por outra pessoa. Recarregue antes de salvar.', 'avatar_notice_revision_conflict');
+      const next: AvatarNotice = { ...cur, ...parsed.data!, text: sanitizeNoticeText(parsed.data!.text), revision: cur.revision + 1, updatedAt: new Date().toISOString() };
+      avatarLogUser(db, id, 'edited');
+      save({ ...db, avatarNotices: (db.avatarNotices ?? []).map((n) => (n.id === id ? next : n)) });
+      return delay(next);
+    },
+    setAvatarNoticeStatus: async (id, status) => {
+      require('settings.manage');
+      const db = load();
+      const cur = (db.avatarNotices ?? []).find((n) => n.id === id) ?? fail(404, 'Aviso não encontrado.', 'avatar_notice_not_found');
+      if (cur.status === 'ended') fail(409, 'Aviso já encerrado.', 'avatar_notice_ended');
+      const next: AvatarNotice = { ...cur, status, revision: cur.revision + 1, updatedAt: new Date().toISOString() };
+      avatarLogUser(db, id, status);
+      save({ ...db, avatarNotices: (db.avatarNotices ?? []).map((n) => (n.id === id ? next : n)) });
+      return delay(next);
+    },
+    duplicateAvatarNotice: async (id) => {
+      require('settings.manage');
+      const db = load();
+      const cur = (db.avatarNotices ?? []).find((n) => n.id === id) ?? fail(404, 'Aviso não encontrado.', 'avatar_notice_not_found');
+      const ts = new Date().toISOString();
+      const copy: AvatarNotice = { ...cur, id: uid('av'), title: `${cur.title.slice(0, 52)} (cópia)`, status: 'draft', revision: 1, createdByName: actor().name, createdAt: ts, updatedAt: ts };
+      avatarLogUser(db, copy.id, 'created', `Cópia de ${cur.id}`);
+      save({ ...db, avatarNotices: [...(db.avatarNotices ?? []), copy] });
+      return delay(copy);
+    },
+    sendAvatarNotice: async (id, target) => {
+      require('settings.manage');
+      const db = load();
+      if (!db.avatarEnabled) fail(409, 'Ligue os avisos com avatares antes de enviar para a TV.', 'avatar_notices_disabled');
+      const cur = (db.avatarNotices ?? []).find((n) => n.id === id) ?? fail(404, 'Aviso não encontrado.', 'avatar_notice_not_found');
+      if (cur.status === 'ended') fail(409, 'Aviso encerrado. Duplique para enviar de novo.', 'avatar_notice_ended');
+      if (!target.rooms.length) fail(400, 'Escolha a sala.', 'invalid_body');
+      const now = Date.now();
+      const occ: Occurrence = { noticeId: id, occurrenceKey: `now-${crypto.randomUUID()}`, startMs: now, expiresMs: now + Math.min(OCCURRENCE_VALIDITY_MS, 5 * 60_000), priority: 3, target };
+      avatarLogUser(db, id, 'sent', `Salas: ${target.rooms.join(', ')}`, occ.occurrenceKey);
+      save({ ...db, avatarSends: [...(db.avatarSends ?? []).filter((o) => o.expiresMs > now), occ] });
+      return delay(occ);
+    },
+    avatarNoticeLog: async (id) => {
+      require('settings.manage');
+      return delay((load().avatarLog ?? []).filter((l) => l.noticeId === id).reverse());
     },
     displayToday: async (roomId) => {
       const now = Date.now();

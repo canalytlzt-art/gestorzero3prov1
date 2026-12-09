@@ -21,6 +21,8 @@ import { useRoom } from '../live/use-room';
 import { TvStage } from '../components/tv-stage';
 import { NoticeOverlay } from '../components/notice-overlay';
 // V1.6: painel de campanhas só para quem administra a TV (fora do bundle do Coach).
+// Avisos com avatares (Gabriel/Guilherme): só Gestor; o backend valida de novo.
+const AvatarNoticesPanel = lazy(() => import('../components/avatar-notices-panel').then((m) => ({ default: m.AvatarNoticesPanel })));
 const CampaignsPanel = lazy(() => import('../components/campaigns-panel').then((m) => ({ default: m.CampaignsPanel })));
 import { SegmentedControl } from '../components/ds';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '../components/ui';
@@ -188,6 +190,7 @@ export function NoticesPage() {
           );
         })}
       </div>
+      {canManage ? <Suspense fallback={null}><AvatarNoticesPanel rooms={me.data?.rooms ?? []} /></Suspense> : null}
       <Suspense fallback={null}><CampaignsPanel rooms={me.data?.rooms ?? []} /></Suspense>
       <Card className="mt-4 space-y-2">
         <p className="font-bold">Mensagem institucional (tela de espera)</p>

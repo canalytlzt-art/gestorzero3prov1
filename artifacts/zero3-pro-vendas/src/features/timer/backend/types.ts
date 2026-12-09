@@ -125,6 +125,13 @@ export interface OverrideOutcome { classId: string | null; slotId: string | null
 
 /** Observação de aula (privada da equipe; nunca vai para a TV). */
 export interface DisplayCampaigns { serverNow: number; roomId: string; campaigns: import('@workspace/timer-engine').Campaign[]; played: string[] }
+export type AvatarNoticeView = import('@workspace/timer-engine').AvatarNotice & { displayStatus: import('@workspace/timer-engine').AvatarNoticeStatus | 'active' };
+export interface AvatarNoticesAdmin { enabled: boolean; serverNow: number; notices: AvatarNoticeView[] }
+export type DisplayAvatarNotices =
+  | { enabled: false }
+  | { enabled: true; serverNow: number; roomId: string; target: string; notices: import('@workspace/timer-engine').AvatarNotice[]; sends: import('@workspace/timer-engine').Occurrence[]; displayed: string[] };
+export interface AvatarLogRow { id: string; noticeId: string; occurrenceKey: string | null; roomId: string | null; deviceId: string | null; event: import('@workspace/timer-engine').AvatarLogEvent; actorKind: 'user' | 'device' | 'system'; actorName: string | null; detail: string | null; createdAt: string }
+export type AvatarNoticeSave = import('@workspace/timer-engine').AvatarNoticeInput;
 export interface CampaignLogEntry { roomId: string; deviceId: string | null; event: string; detail: string | null; createdAt: string }
 export type NoteKind = 'tecnica' | 'operacional';
 export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string; kind?: NoteKind }
@@ -326,6 +333,17 @@ export interface TimerBackend {
   updateCampaign(id: string, expectedRevision: number, input: import('@workspace/timer-engine').CampaignInput): Promise<import('@workspace/timer-engine').Campaign>;
   cancelCampaign(id: string): Promise<import('@workspace/timer-engine').Campaign>;
   campaignLog(id: string): Promise<CampaignLogEntry[]>;
+  // Avisos da TV com avatares (flag; só Gestor administra)
+  displayAvatarNotices(roomId?: string): Promise<DisplayAvatarNotices>;
+  logAvatarNotice(roomId: string | undefined, entry: { noticeId: string; occurrenceKey: string; event: 'displayed' | 'expired' | 'failed'; detail?: string | null }): Promise<void>;
+  listAvatarNotices(): Promise<AvatarNoticesAdmin>;
+  setAvatarNoticesEnabled(enabled: boolean): Promise<{ enabled: boolean }>;
+  createAvatarNotice(input: AvatarNoticeSave & { status: 'draft' | 'scheduled' }): Promise<import('@workspace/timer-engine').AvatarNotice>;
+  updateAvatarNotice(id: string, expectedRevision: number, input: AvatarNoticeSave): Promise<import('@workspace/timer-engine').AvatarNotice>;
+  setAvatarNoticeStatus(id: string, status: 'scheduled' | 'paused' | 'ended'): Promise<import('@workspace/timer-engine').AvatarNotice>;
+  duplicateAvatarNotice(id: string): Promise<import('@workspace/timer-engine').AvatarNotice>;
+  sendAvatarNotice(id: string, target: { rooms: string[]; devices: string[] }): Promise<import('@workspace/timer-engine').Occurrence>;
+  avatarNoticeLog(id: string): Promise<AvatarLogRow[]>;
   connectRoom(target: { roomId: string; asDisplay: boolean }, listener: RoomListener): RoomConnection;
   sendCommand(roomId: string, envelope: CommandEnvelope): Promise<CommandResponse>;
 }

@@ -193,6 +193,18 @@ export function createHttpTimerBackend(): TimerBackend {
     updateCampaign: (id, expectedRevision, input) => request('PATCH', `/timer/campaigns/${id}`, { ...input, expectedRevision }),
     cancelCampaign: (id) => request('POST', `/timer/campaigns/${id}/cancel`),
     campaignLog: (id) => request('GET', `/timer/campaigns/${id}/log`),
+    displayAvatarNotices: (roomId) => request('GET', `/timer/display/avatar-notices${q({ room: roomId })}`),
+    logAvatarNotice: async (roomId, entry) => {
+      await request('POST', `/timer/display/avatar-log${q({ room: roomId })}`, entry);
+    },
+    listAvatarNotices: () => request('GET', '/timer/avatar-notices'),
+    setAvatarNoticesEnabled: (enabled) => request('PUT', '/timer/avatar-notices/flag', { enabled }),
+    createAvatarNotice: (input) => request('POST', '/timer/avatar-notices', input),
+    updateAvatarNotice: (id, expectedRevision, input) => request('PATCH', `/timer/avatar-notices/${id}`, { ...input, expectedRevision }),
+    setAvatarNoticeStatus: (id, status) => request('POST', `/timer/avatar-notices/${id}/status`, { status }),
+    duplicateAvatarNotice: (id) => request('POST', `/timer/avatar-notices/${id}/duplicate`),
+    sendAvatarNotice: (id, target) => request('POST', `/timer/avatar-notices/${id}/send`, { ...target, confirm: true }),
+    avatarNoticeLog: (id) => request('GET', `/timer/avatar-notices/${id}/log`),
     connectRoom: ({ roomId, asDisplay }, listener) => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const path = asDisplay ? `/api/timer/display/ws${q({ room: roomId })}` : `/api/timer/rooms/${roomId}/ws`;

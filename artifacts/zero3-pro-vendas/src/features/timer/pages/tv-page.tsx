@@ -4,6 +4,7 @@ import { useSearch } from 'wouter';
 import { Maximize2, Volume2, WifiOff } from 'lucide-react';
 import { normalizeNotices, position, transitionWarning, tvPanel, zonedParts } from '@workspace/timer-engine';
 import { useCampaigns } from '../live/use-campaigns';
+import { useAvatarNotices } from '../live/use-avatar-notices';
 import { NoticeOverlay, useNoticeDisplay } from '../components/notice-overlay';
 import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
@@ -15,6 +16,8 @@ import { TimerApiError } from '../backend/types';
 
 // V1.6: player de campanhas (imagem/YouTube) carregado só quando há campanha na janela.
 const CampaignOverlay = lazy(() => import('../components/campaign-overlay'));
+// Avisos com avatares: só carregado quando há aviso na tela (flag ligada no servidor).
+const AvatarOverlay = lazy(() => import('../components/avatar-overlay'));
 
 /** Teste de vídeo e som (pareamento e TV pareada): carrega o player sob demanda. */
 function VideoSoundTest({ videoId, unlockSound, onResult }: { videoId: string | null; unlockSound: () => Promise<boolean>; onResult?: (text: string) => void }) {
@@ -162,6 +165,7 @@ export function TvPage() {
   const warningShown = session && pos ? transitionWarning(session.timeline, pos).show : false;
   const activeNotice = useNoticeDisplay(notices, roomId, pos, warningShown, room?.oneShot ?? null, now);
   const campaigns = useCampaigns(roomParam, roomId, pos, now);
+  const avatars = useAvatarNotices(roomParam, roomId, pos, now, !!campaigns.active);
   const campaignTimer = session && pos && pos.phase !== 'waiting' && pos.phase !== 'finished' ? tvPanel(pos, now) : null;
   if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
@@ -181,7 +185,19 @@ export function TvPage() {
           flash={cues.flash}
           overlay={
             <>
-              {campaigns.active ? null : <NoticeOverlay active={activeNotice} />}
+              {campaigns.active || avatars.active ? null : <NoticeOverlay active={activeNotice} />}
+              {avatars.active && !campaigns.active ? (
+                <Suspense fallback={null}>
+                  <AvatarOverlay
+                    key={avatars.active.key}
+                    notice={avatars.active.notice}
+                    durationMs={avatars.active.untilMs - avatars.active.startedMs}
+                    compact={!!pos && pos.phase !== 'waiting' && pos.phase !== 'finished' && pos.phase !== 'cancelled'}
+                    onShown={(detail) => avatars.confirmShown(avatars.active!, detail)}
+                    onAssetMissing={(detail) => avatars.reportFailure(avatars.active!, detail)}
+                  />
+                </Suspense>
+              ) : null}
               {campaigns.active ? (
                 <Suspense fallback={null}>
                   <CampaignOverlay
