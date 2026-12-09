@@ -15,3 +15,4 @@ export * from "./tv-panel";
 export * from "./sequence";
 export * from "./attendance";
 export * from "./campaigns";
+export * from "./avatar-notices";
