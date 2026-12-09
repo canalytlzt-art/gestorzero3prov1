@@ -1,0 +1,134 @@
+/* Avisos da TV com avatares — fallback 2D só com CSS (sem WebGL, sem loop de render).
+   Faixa inferior esquerda: o cronômetro fica à direita e nunca é coberto. Nada é espelhado. */
+.z3av-root {
+  position: absolute;
+  left: 2.5%;
+  bottom: 3.5%;
+  width: 58%;
+  height: 40%;
+  z-index: 30;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+}
+/* Aula em andamento: faixa baixa e estreita (abaixo do bloco do cronômetro). */
+.z3av-compact { height: 21%; width: 46%; bottom: 9.5%; }
+.z3av-compact .z3av-text { -webkit-line-clamp: 2; font-size: min(2.6vh, 1.7vw); }
+.z3av-preview { left: 3%; bottom: 4%; width: 64%; }
+.z3av-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 100%;
+}
+.z3av-card {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 2%;
+  padding: 1.6vh 1.6vw 1.8vh;
+  border-radius: 1.4vh;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-left: 0.5vh solid var(--z3-cyan, #00c8ec);
+  background: rgb(21 23 29 / 0.94);
+  color: #fff;
+  box-shadow: 0 1.2vh 3vh rgb(0 0 0 / 0.35);
+  animation: z3av-card-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms both;
+}
+.z3av-prio-3 { border-left-color: var(--z3-purple, #7538eb); }
+.z3av-kind {
+  display: inline-block;
+  font-size: min(1.6vh, 1.1vw);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--z3-cyan, #00c8ec);
+}
+.z3av-prio-3 .z3av-kind { color: #b79bff; }
+.z3av-title {
+  margin-top: 0.4vh;
+  font-size: min(2.4vh, 1.6vw);
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.z3av-text {
+  margin-top: 0.6vh;
+  font-size: min(3.2vh, 2.1vw);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  /* 85 caracteres no máximo: até 3 linhas sem estourar a faixa */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.z3av-actor {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  height: 100%;
+  aspect-ratio: 3 / 4;
+  animation: z3av-enter-stand var(--z3av-enter, 300ms) cubic-bezier(0.2, 0.8, 0.2, 1) var(--z3av-delay, 0ms) both;
+}
+.z3av-seated {
+  height: 82%;
+  animation-name: z3av-enter-seat;
+  animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+/* Sentado "no aviso": encosta e sobrepõe a borda do card. */
+.z3av-seated.z3av-slot-left { margin-right: -5%; }
+.z3av-seated.z3av-slot-right { margin-left: -5%; }
+.z3av-react, .z3av-idle { width: 100%; height: 100%; transform-origin: 50% 100%; }
+.z3av-actor img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
+  user-select: none;
+}
+
+/* Reação depois da entrada (700–1400 ms); o parceiro reage 220 ms depois (atraso no elemento). */
+.z3av-react {
+  animation-delay: calc(var(--z3av-delay, 0ms) + var(--z3av-enter, 300ms));
+  animation-fill-mode: both;
+  animation-timing-function: ease-in-out;
+}
+.z3av-react-alert { animation-name: z3av-alert; animation-duration: 800ms; }
+.z3av-react-wave { animation-name: z3av-wave; animation-duration: 1100ms; }
+.z3av-react-point { animation-name: z3av-point; animation-duration: 900ms; }
+.z3av-react-point-down { animation-name: z3av-point-down; animation-duration: 900ms; }
+.z3av-react-celebrate { animation-name: z3av-celebrate; animation-duration: 1200ms; }
+.z3av-react-nod { animation-name: z3av-nod; animation-duration: 900ms; }
+.z3av-react-look.z3av-look-right { animation-name: z3av-look-right; animation-duration: 1000ms; }
+.z3av-react-look.z3av-look-left { animation-name: z3av-look-left; animation-duration: 1000ms; }
+/* Respiração leve em espera (ciclo de 5 s). */
+.z3av-idle { animation: z3av-breathe 5000ms ease-in-out calc(var(--z3av-delay, 0ms) + 1500ms) infinite alternate both; }
+
+.z3av-exit.z3av-actor { animation: z3av-exit var(--z3av-exit, 280ms) ease-in both; }
+.z3av-root.z3av-exit .z3av-card { animation: z3av-card-out 280ms ease-in both; }
+
+.z3av-paused, .z3av-paused * { animation-play-state: paused !important; }
+
+@keyframes z3av-enter-stand { from { opacity: 0; transform: translateY(10%); } to { opacity: 1; transform: none; } }
+@keyframes z3av-enter-seat { 0% { opacity: 0; transform: translateY(-8%); } 70% { opacity: 1; transform: translateY(1.5%); } 100% { opacity: 1; transform: none; } }
+@keyframes z3av-exit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8%); } }
+@keyframes z3av-card-in { from { opacity: 0; transform: translateY(14%); } to { opacity: 1; transform: none; } }
+@keyframes z3av-card-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes z3av-alert { 0%, 100% { transform: none; } 40% { transform: scale(1.03); } }
+@keyframes z3av-wave { 0%, 100% { transform: none; } 25% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.4deg); } 75% { transform: rotate(-1deg); } }
+@keyframes z3av-point { 0%, 100% { transform: none; } 45% { transform: translateX(2.5%); } }
+@keyframes z3av-point-down { 0%, 100% { transform: none; } 45% { transform: translateY(1.8%); } }
+@keyframes z3av-celebrate { 0%, 50%, 100% { transform: none; } 22% { transform: translateY(-5%); } 72% { transform: translateY(-3%); } }
+@keyframes z3av-nod { 0%, 50%, 100% { transform: none; } 25%, 75% { transform: translateY(1.2%); } }
+@keyframes z3av-look-right { 0% { transform: none; } 35%, 100% { transform: rotate(1.4deg); } }
+@keyframes z3av-look-left { 0% { transform: none; } 35%, 100% { transform: rotate(-1.4deg); } }
+@keyframes z3av-breathe { from { transform: none; } to { transform: scale(1.012); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .z3av-root, .z3av-root * { animation: none !important; transition: none !important; }
+}
