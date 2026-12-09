@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { Link } from 'wouter';
 import { BrandLogo } from '@/components/brand-logo';
@@ -88,6 +88,8 @@ export function LandingHero({ footer }: { footer?: ReactNode }) {
     return () => window.clearTimeout(t);
   }, []);
   const artLoadedRef = useRef(false);
+  // Referência estável: o temporizador de segurança do BurnIntro não reinicia a cada render.
+  const endIntro = useCallback(() => setPlayIntro(false), []);
 
   return (
     <main className="flex min-h-[100dvh] flex-col bg-[var(--z3-graphite)] text-[#e9e9ed]" data-testid="landing">
@@ -105,7 +107,7 @@ export function LandingHero({ footer }: { footer?: ReactNode }) {
             data-testid="landing-art"
           />
         ) : null}
-        {playIntro && artLoaded ? <BurnIntro onDone={() => setPlayIntro(false)} /> : null}
+        {playIntro && artLoaded ? <BurnIntro onDone={endIntro} /> : null}
         <div className="z3-hero-shade pointer-events-none absolute inset-0 z-[2]" aria-hidden="true" />
 
         <header className="relative z-10 mx-auto flex w-full max-w-[1240px] items-center justify-between px-6 py-6 md:px-10">
