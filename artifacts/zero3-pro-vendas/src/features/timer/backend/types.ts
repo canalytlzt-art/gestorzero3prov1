@@ -132,6 +132,7 @@ export type DisplayAvatarNotices =
   | { enabled: true; serverNow: number; roomId: string; target: string; notices: import('@workspace/timer-engine').AvatarNotice[]; sends: import('@workspace/timer-engine').Occurrence[]; displayed: string[] };
 export interface AvatarLogRow { id: string; noticeId: string; occurrenceKey: string | null; roomId: string | null; deviceId: string | null; event: import('@workspace/timer-engine').AvatarLogEvent; actorKind: 'user' | 'device' | 'system'; actorName: string | null; detail: string | null; createdAt: string }
 export type AvatarNoticeSave = import('@workspace/timer-engine').AvatarNoticeInput;
+export interface DisplayLinkView { roomId: string; roomName: string; active: boolean; version: number; updatedAt: string; path: string | null }
 export interface CampaignLogEntry { roomId: string; deviceId: string | null; event: string; detail: string | null; createdAt: string }
 export type NoteKind = 'tecnica' | 'operacional';
 export interface ClassNote { id: string; classId: string; authorId: string; authorName: string | null; text: string; createdAt: string; kind?: NoteKind }
@@ -251,6 +252,8 @@ export interface RoomConnection {
 export interface RoomListener {
   onMessage(message: ServerMessage): void;
   onStatus(status: ConnectionStatus): void;
+  /** Servidor encerrou a TV por link (tela desativada ou novo link): não reconectar. */
+  onRevoked?(): void;
 }
 
 export interface CommandResponse {
@@ -333,6 +336,11 @@ export interface TimerBackend {
   updateCampaign(id: string, expectedRevision: number, input: import('@workspace/timer-engine').CampaignInput): Promise<import('@workspace/timer-engine').Campaign>;
   cancelCampaign(id: string): Promise<import('@workspace/timer-engine').Campaign>;
   campaignLog(id: string): Promise<CampaignLogEntry[]>;
+  // Tela da TV por link fixo (troca do token do fragmento e administração por sala)
+  exchangeDisplayLink(roomId: string, token: string): Promise<{ ok: true; roomId: string; roomName: string }>;
+  getDisplayLink(roomId: string): Promise<DisplayLinkView>;
+  setDisplayLinkActive(roomId: string, active: boolean): Promise<DisplayLinkView>;
+  rotateDisplayLink(roomId: string): Promise<DisplayLinkView>;
   // Avisos da TV com avatares (flag; só Gestor administra)
   displayAvatarNotices(roomId?: string): Promise<DisplayAvatarNotices>;
   logAvatarNotice(roomId: string | undefined, entry: { noticeId: string; occurrenceKey: string; event: 'displayed' | 'expired' | 'failed'; detail?: string | null }): Promise<void>;

@@ -76,6 +76,7 @@ interface DemoClass extends ClassItem {
 }
 
 interface DemoDb {
+  displayLinks?: Record<string, { version: number; active: boolean; updatedAt: string }>;
   avatarEnabled?: boolean;
   avatarNotices?: AvatarNotice[];
   avatarSends?: Occurrence[];
@@ -129,6 +130,13 @@ export function resetDemoData(): void {
 const delay = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(structuredClone(value)), 60));
 const fail = (status: number, message: string, code: string): never => {
   throw new TimerApiError(message, status, code);
+};
+/** Token fictício da demonstração (formato igual ao real; não é segredo). */
+const demoLinkToken = (roomId: string, version: number) => `${version}.${(`demo${roomId}`.replace(/[^A-Za-z0-9]/g, '') + 'x'.repeat(43)).slice(0, 43)}`;
+const demoLinkView = (db: { displayLinks?: Record<string, { version: number; active: boolean; updatedAt: string }> }, roomId: string) => {
+  const room = DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM;
+  const st = db.displayLinks?.[room.id] ?? { version: 1, active: true, updatedAt: new Date().toISOString() };
+  return { roomId: room.id, roomName: room.name, active: st.active, version: st.version, updatedAt: st.updatedAt, path: `/demo/tv?sala=${encodeURIComponent(room.id)}#tv=${demoLinkToken(room.id, st.version)}` };
 };
 const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
@@ -799,6 +807,34 @@ export function createDemoTimerBackend(): TimerBackend {
     campaignLog: async (id) => {
       require('settings.manage');
       return delay((load().campaignLog ?? []).filter((l) => l.campaignId === id).reverse().map(({ roomId, deviceId, event, detail, createdAt }) => ({ roomId, deviceId, event, detail, createdAt })));
+    },
+    // ---- Tela da TV por link (demonstração: token fictício local, sem segredo real)
+    exchangeDisplayLink: async (roomId, token) => {
+      const room = DEMO_ROOMS.find((r) => r.id === roomId) ?? fail(403, 'Link inválido ou substituído. Peça o link atual da sala.', 'display_link_invalid');
+      const st = load().displayLinks?.[room.id] ?? { version: 1, active: true, updatedAt: '' };
+      if (token !== demoLinkToken(room.id, st.version)) fail(403, 'Link inválido ou substituído. Peça o link atual da sala.', 'display_link_invalid');
+      if (!st.active) fail(403, 'Tela desativada pela administração.', 'display_link_disabled');
+      return delay({ ok: true as const, roomId: room.id, roomName: room.name });
+    },
+    getDisplayLink: async (roomId) => {
+      require('rooms.manage');
+      return delay(demoLinkView(load(), roomId));
+    },
+    setDisplayLinkActive: async (roomId, active) => {
+      require('rooms.manage');
+      const db = load();
+      const cur = db.displayLinks?.[roomId] ?? { version: 1, active: true, updatedAt: '' };
+      const next = { ...db, displayLinks: { ...(db.displayLinks ?? {}), [roomId]: { ...cur, active, updatedAt: new Date().toISOString() } } };
+      save(next);
+      return delay(demoLinkView(next, roomId));
+    },
+    rotateDisplayLink: async (roomId) => {
+      require('rooms.manage');
+      const db = load();
+      const cur = db.displayLinks?.[roomId] ?? { version: 1, active: true, updatedAt: '' };
+      const next = { ...db, displayLinks: { ...(db.displayLinks ?? {}), [roomId]: { ...cur, version: cur.version + 1, updatedAt: new Date().toISOString() } } };
+      save(next);
+      return delay(demoLinkView(next, roomId));
     },
     // ---- Avisos da TV com avatares (prévia local; mesmas regras do Worker)
     displayAvatarNotices: async (roomId) => {

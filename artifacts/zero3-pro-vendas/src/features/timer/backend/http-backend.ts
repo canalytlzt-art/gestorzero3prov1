@@ -63,9 +63,15 @@ function connect(url: string, listener: RoomListener): RoomConnection {
       const message = parseServerMessage(event.data);
       if (message) listener.onMessage(message);
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       window.clearInterval(heartbeat);
       if (closed) return;
+      if (event.code === 4410) {
+        // Tela da TV por link desativada ou substituída: para de reconectar e avisa a tela.
+        closed = true;
+        listener.onRevoked?.();
+        return;
+      }
       listener.onStatus(navigator.onLine ? 'reconnecting' : 'offline');
       retry = window.setTimeout(open, reconnectDelayMs(attempt++));
     };
@@ -193,6 +199,10 @@ export function createHttpTimerBackend(): TimerBackend {
     updateCampaign: (id, expectedRevision, input) => request('PATCH', `/timer/campaigns/${id}`, { ...input, expectedRevision }),
     cancelCampaign: (id) => request('POST', `/timer/campaigns/${id}/cancel`),
     campaignLog: (id) => request('GET', `/timer/campaigns/${id}/log`),
+    exchangeDisplayLink: (roomId, token) => request('POST', '/timer/display/link-session', { room: roomId, token }),
+    getDisplayLink: (roomId) => request('GET', `/timer/rooms/${encodeURIComponent(roomId)}/display-link`),
+    setDisplayLinkActive: (roomId, active) => request('POST', `/timer/rooms/${encodeURIComponent(roomId)}/display-link/active`, { active }),
+    rotateDisplayLink: (roomId) => request('POST', `/timer/rooms/${encodeURIComponent(roomId)}/display-link/rotate`),
     displayAvatarNotices: (roomId) => request('GET', `/timer/display/avatar-notices${q({ room: roomId })}`),
     logAvatarNotice: async (roomId, entry) => {
       await request('POST', `/timer/display/avatar-log${q({ room: roomId })}`, entry);

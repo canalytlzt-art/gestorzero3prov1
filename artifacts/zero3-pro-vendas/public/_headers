@@ -1,0 +1,10 @@
+# Tela da TV (link fixo por sala): o token vai no fragmento (#) e é trocado por sessão; mesmo assim
+# a página não envia referrer, não é indexada e não fica em cache compartilhado.
+/tv
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+/tv/*
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

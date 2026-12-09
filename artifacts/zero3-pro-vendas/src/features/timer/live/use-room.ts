@@ -52,6 +52,8 @@ export interface PendingCommand {
 export interface UseRoomResult {
   room: RoomState | null;
   status: ConnectionStatus;
+  /** TV por link encerrada pelo servidor (desativada ou link novo). */
+  revoked: boolean;
   presence: { controllers: number; displays: number } | null;
   clock: ServerClock;
   pending: PendingCommand[];
@@ -65,6 +67,7 @@ export function useRoom(roomId: string | null | undefined, options: { asDisplay?
   const { backend } = useTimer();
   const [room, setRoom] = useState<RoomState | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
+  const [revoked, setRevoked] = useState(false);
   const [presence, setPresence] = useState<UseRoomResult['presence']>(null);
   const [pending, setPending] = useState<PendingCommand[]>([]);
   const [lastResult, setLastResult] = useState<UseRoomResult['lastResult']>(null);
@@ -75,8 +78,14 @@ export function useRoom(roomId: string | null | undefined, options: { asDisplay?
 
   useEffect(() => {
     if (!roomId) return;
+    setRevoked(false);
     const connection = backend.connectRoom({ roomId, asDisplay: !!options.asDisplay }, {
       onStatus: setStatus,
+      onRevoked: () => {
+        roomRef.current = null;
+        setRoom(null);
+        setRevoked(true);
+      },
       onMessage: (message) => {
         if (message.type === 'state') {
           clock.weak(message.serverNow);
@@ -164,7 +173,7 @@ export function useRoom(roomId: string | null | undefined, options: { asDisplay?
     [backend, roomId],
   );
 
-  return { room, status, presence, clock, pending, lastResult, send };
+  return { room, status, revoked, presence, clock, pending, lastResult, send };
 }
 
 /** Re-renderiza a cada quadro (ou intervalo) para desenhar o cronômetro a partir do estado. */
