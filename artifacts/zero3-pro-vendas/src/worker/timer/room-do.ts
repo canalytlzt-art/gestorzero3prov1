@@ -113,6 +113,26 @@ export class TimerRoom {
       if (closed) this.broadcastPresence();
       return Response.json({ closed });
     }
+    // Tela da TV por link desativada ou trocada: fecha as TVs por link abertas (chamado só pelo Worker).
+    if (url.pathname.endsWith("/revoke-links") && request.method === "POST" && actor.userId === "system:revoke-links") {
+      const body = (await request.json().catch(() => null)) as { keepVersion?: unknown } | null;
+      const keep = typeof body?.keepVersion === "number" ? body.keepVersion : null;
+      let closed = 0;
+      for (const ws of this.ctx.getWebSockets("display")) {
+        const att = (ws as HibernatableWebSocket).deserializeAttachment() as Attachment | null;
+        const m = att ? /^link:(\d+):/.exec(att.userId) : null;
+        if (m && (keep === null || Number(m[1]) !== keep)) {
+          try {
+            ws.close(4410, "display_link_revoked");
+          } catch {
+            // já fechado
+          }
+          closed++;
+        }
+      }
+      if (closed) this.broadcastPresence();
+      return Response.json({ closed });
+    }
     const roomId = request.headers.get(INTERNAL_HEADERS.room) ?? "default";
     const roomName = decodeURIComponent(request.headers.get(INTERNAL_HEADERS.roomName) ?? "");
     const room = await this.settle(await this.load(roomId, roomName));

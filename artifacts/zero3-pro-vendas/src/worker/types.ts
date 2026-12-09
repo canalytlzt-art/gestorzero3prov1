@@ -49,6 +49,8 @@ export interface WorkerEnv {
   CLERK_AUTHORIZED_PARTIES?: string;
   /** Segredo de assinatura do webhook do Clerk (whsec_…), configurado como secret do Worker. */
   CLERK_WEBHOOK_SIGNING_SECRET?: string;
+  /** Opcional: chave dedicada dos links de TV. Sem ela, deriva de CLERK_SECRET_KEY (ver display-links.ts). */
+  ZERO3_TV_LINK_KEY?: string;
 }
 
 export interface AuthContext {

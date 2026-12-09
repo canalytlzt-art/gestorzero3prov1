@@ -40,6 +40,7 @@ import {
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
 import { buildBriefingPdf } from "./briefing";
+import { type LinkProblem, ensureDisplayLink, getDisplayLink, issueLinkSession, LINK_SESSION_TTL_SEC, linkKeyAvailable, linkPath, resolveLinkSession, revokeLinkSockets, rotateDisplayLink, setDisplayLinkActive, verifyLinkToken } from "./display-links";
 import { avatarLog, avatarNoticesEnabled, createAvatarNotice, createAvatarSend, displayedKeys, getAvatarNotice, listAvatarNotices, liveAvatarNotices, logAvatar, pendingAvatarSends, setAvatarNoticeStatus, updateAvatarNotice } from "./avatar-notices-store";
 import { campaignLog, cancelCampaign, createCampaign, getCampaign, imageMagicOk, listCampaigns, logCampaign, playedKeys, updateCampaign } from "./campaigns-store";
 import {
@@ -211,12 +212,50 @@ export async function handleTimerPublicRequest(request: Request, env: WorkerEnv,
     return response;
   }
 
+  // Tela da TV por link fixo: troca o token do fragmento por uma sessão só desta sala (cookie HttpOnly).
+  if (path === "/timer/display/link-session" && method === "POST") {
+    const input = await body(request, z.object({ room: z.string().min(1).max(64), token: z.string().min(1).max(80) }));
+    if (!(await linkKeyAvailable(env))) return privateDisplay(apiError(503, "Links de TV indisponíveis neste ambiente.", "display_link_unavailable"));
+    const room = await getRoom(env, input.room);
+    const check = room && room.active ? await verifyLinkToken(env, room.id, input.token) : ({ ok: false, problem: "display_link_invalid" } as const);
+    if (!check.ok) return linkBlocked(check.problem);
+    const session = (await issueLinkSession(env, room!.id, check.version))!;
+    const response = privateDisplay(json({ ok: true, roomId: room!.id, roomName: room!.name }));
+    response.headers.append("set-cookie", buildCookie(session.name, session.value, request, LINK_SESSION_TTL_SEC));
+    return response;
+  }
+
   if (path.startsWith("/timer/display/")) {
+    const roomParam = new URL(request.url).searchParams.get("room");
+    if (roomParam) {
+      // Sessão por link da sala pedida tem precedência sobre pareamento legado de outra sala.
+      const link = await resolveLinkSession(env, request, roomParam);
+      if (link.kind === "ok") return privateDisplay(await handleDisplay(request, env, path, link.actor, roomParam));
+      if (link.kind === "blocked") return linkBlocked(link.problem);
+    }
     const device = await resolveDevice(env, request);
     if (!device || !device.roomId) return null; // segue para o fluxo Clerk (usuário logado pode ver a TV)
+    // Nunca cair silenciosamente em outra sala: TV pareada em X abrindo ?sala=Y não vê X.
+    if (roomParam && roomParam !== device.roomId) return null;
     return handleDisplay(request, env, path, device, device.roomId);
   }
   return null;
+}
+
+/** Respostas de acesso da TV: sem cache, sem referrer, fora de indexação. */
+function privateDisplay(response: Response): Response {
+  if (response.status === 101) return response;
+  const out = new Response(response.body, response);
+  out.headers.set("cache-control", "no-store");
+  out.headers.set("referrer-policy", "no-referrer");
+  out.headers.set("x-robots-tag", "noindex, nofollow");
+  return out;
+}
+
+function linkBlocked(problem: LinkProblem): Response {
+  return privateDisplay(problem === "display_link_disabled"
+    ? apiError(403, "Tela desativada pela administração.", problem)
+    : apiError(403, "Link inválido ou substituído. Peça o link atual da sala.", problem));
 }
 
 async function handleDisplay(request: Request, env: WorkerEnv, path: string, actor: TimerActor, roomId: string): Promise<Response> {
@@ -511,10 +550,46 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   // ---- salas e dispositivos
   if (path === "/timer/rooms") {
     if (method === "GET") return json(await listRooms(env));
-    if (method === "POST") return deny("rooms.manage") ?? json(await upsertRoom(env, await body(request, roomInput)), 201);
+    if (method === "POST") {
+      const denied = deny("rooms.manage");
+      if (denied) return denied;
+      const created = await upsertRoom(env, await body(request, roomInput));
+      // Toda sala nova já nasce com a Tela da TV (link fixo pelo ID permanente).
+      await ensureDisplayLink(env, created.id, actor.userId);
+      return json(created, 201);
+    }
   }
   if (seg[1] === "rooms" && seg[2] && seg.length === 3 && method === "PATCH") {
     return deny("rooms.manage") ?? json(await upsertRoom(env, { id: seg[2], ...(await body(request, roomInput)) }));
+  }
+  // ---- Tela da TV por link fixo (Administrativo → Salas). Somente rooms.manage, validado aqui.
+  if (seg[1] === "rooms" && seg[2] && seg[3] === "display-link") {
+    const denied = deny("rooms.manage");
+    if (denied) return denied;
+    const room = await getRoom(env, seg[2]);
+    if (!room) return apiError(404, "Sala não encontrada.", "room_not_found");
+    if (!(await linkKeyAvailable(env))) return apiError(503, "Links de TV indisponíveis neste ambiente (chave do servidor ausente).", "display_link_unavailable");
+    const view = async (state: Awaited<ReturnType<typeof ensureDisplayLink>>) => {
+      const res = json({ roomId: room.id, roomName: room.name, active: state.active, version: state.version, updatedAt: state.updatedAt, path: await linkPath(env, state) });
+      res.headers.set("cache-control", "no-store");
+      res.headers.set("referrer-policy", "no-referrer");
+      return res;
+    };
+    if (seg.length === 4 && method === "GET") return view(await ensureDisplayLink(env, room.id, actor.userId));
+    if (seg[4] === "active" && method === "POST") {
+      const input = await body(request, z.object({ active: z.boolean() }));
+      const state = await setDisplayLinkActive(env, room.id, input.active, actor.userId);
+      const closed = input.active ? 0 : await revokeLinkSockets(env, room.id, null);
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: room.id, classDate: null, classIds: [], action: input.active ? "display_link.enable" : "display_link.disable", summary: `Tela da TV da sala "${room.name}" ${input.active ? "ativada" : `desativada (${closed} TV(s) por link desconectada(s))`}` });
+      return view(state);
+    }
+    if (seg[4] === "rotate" && method === "POST") {
+      const state = await rotateDisplayLink(env, room.id, actor.userId);
+      const closed = await revokeLinkSockets(env, room.id, state.version);
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: room.id, classDate: null, classIds: [], action: "display_link.rotate", summary: `Novo link da Tela da TV da sala "${room.name}" (versão ${state.version}); link anterior invalidado, ${closed} TV(s) desconectada(s)` });
+      return view(state);
+    }
+    return apiError(404, "Rota não encontrada.", "route_not_found");
   }
   if (seg[1] === "rooms" && seg[2] && seg.length === 4 && ["ws", "state", "command"].includes(seg[3])) {
     const denied = deny("session.control");
