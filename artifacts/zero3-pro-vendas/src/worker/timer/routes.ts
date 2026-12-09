@@ -15,6 +15,10 @@ import {
   addDays,
   CAMPAIGN_LOG_EVENTS,
   campaignInputSchema,
+  avatarNoticeInputSchema,
+  displayStatus,
+  sanitizeNoticeText,
+  targetsDevice,
 } from "@workspace/timer-engine";
 import { z } from "zod";
 import { apiError, json, readJson } from "../http";
@@ -36,6 +40,7 @@ import {
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
 import { buildBriefingPdf } from "./briefing";
+import { avatarLog, avatarNoticesEnabled, createAvatarNotice, createAvatarSend, displayedKeys, getAvatarNotice, listAvatarNotices, liveAvatarNotices, logAvatar, pendingAvatarSends, setAvatarNoticeStatus, updateAvatarNotice } from "./avatar-notices-store";
 import { campaignLog, cancelCampaign, createCampaign, getCampaign, imageMagicOk, listCampaigns, logCampaign, playedKeys, updateCampaign } from "./campaigns-store";
 import {
   approveAccessRequest,
@@ -266,6 +271,28 @@ async function handleDisplay(request: Request, env: WorkerEnv, path: string, act
     if (!c || (c.rooms.length && !c.rooms.includes(roomId))) return apiError(404, "Campanha não encontrada para esta sala.", "campaign_not_found");
     await logCampaign(env, { campaignId: c.id, roomId, deviceId: actor.deviceId, event: input.event, detail: input.detail ?? null });
     return json({ ok: true });
+  }
+  // Avisos com avatares (flag): a TV lê só os avisos do seu destino; texto sempre sanitizado.
+  if (path === "/timer/display/avatar-notices" && request.method === "GET") {
+    if (!(await avatarNoticesEnabled(env))) return json({ enabled: false });
+    const now = Date.now();
+    const target = actor.deviceId ?? actor.userId;
+    const sends = (await pendingAvatarSends(env, now)).filter((o) => targetsDevice(o.target!, roomId, actor.deviceId));
+    const notices = (await liveAvatarNotices(env, zonedParts(now).date, [...new Set(sends.map((o) => o.noticeId))]))
+      .filter((n) => targetsDevice(n, roomId, actor.deviceId) || sends.some((o) => o.noticeId === n.id))
+      .map((n) => ({ id: n.id, title: n.title, text: sanitizeNoticeText(n.text), type: n.type, priority: n.priority, status: n.status, startDate: n.startDate, time: n.time, repeat: n.repeat, weekdays: n.weekdays, endDate: n.endDate, durationSec: n.durationSec, windows: n.windows, rooms: n.rooms, devices: n.devices, castMode: n.castMode, cast: n.cast, revision: n.revision, createdByName: null, createdAt: n.createdAt, updatedAt: n.updatedAt }));
+    const displayed = await displayedKeys(env, target, new Date(now - 36 * 3600_000).toISOString());
+    return json({ enabled: true, serverNow: now, roomId, target, notices, sends, displayed });
+  }
+  if (path === "/timer/display/avatar-log" && request.method === "POST") {
+    // Só a TV pareada confirma "exibido"; usuário logado vendo a tela não gera registro.
+    if (!actor.deviceId) return json({ ok: true, logged: false });
+    const input = await body(request, z.object({ noticeId: z.string().min(1).max(64), occurrenceKey: z.string().min(1).max(64), event: z.enum(["displayed", "expired", "failed"]), detail: z.string().max(200).nullable().optional() }));
+    const n = await getAvatarNotice(env, input.noticeId);
+    const send = input.occurrenceKey.startsWith("now-") ? (await pendingAvatarSends(env, Date.now() - 15 * 60_000)).find((o) => o.occurrenceKey === input.occurrenceKey) ?? null : null;
+    if (!n || !targetsDevice(send?.target ?? n, roomId, actor.deviceId)) return apiError(404, "Aviso não encontrado para esta TV.", "avatar_notice_not_found");
+    const logged = await logAvatar(env, { noticeId: n.id, occurrenceKey: input.occurrenceKey, roomId, deviceId: actor.deviceId, target: actor.deviceId, event: input.event, actorKind: "device", actorName: null, detail: input.detail ?? null });
+    return json({ ok: true, logged });
   }
   return apiError(404, "Rota não encontrada.", "route_not_found");
 }
@@ -803,6 +830,71 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       return json(cancelled);
     }
     if (seg[3] === "log" && method === "GET") return json(await campaignLog(env, c.id));
+  }
+  // ---- Administração → Avisos da TV (avatares). Somente Gestor (settings.manage), validado aqui.
+  if (path === "/timer/avatar-notices" || path === "/timer/avatar-notices/flag" || (seg[1] === "avatar-notices" && seg[2])) {
+    const denied = deny("settings.manage");
+    if (denied) return denied;
+    const who = { id: actor.userId, name: actor.name };
+    const log = (noticeId: string, event: Parameters<typeof logAvatar>[1]["event"], detail?: string | null, extra: { occurrenceKey?: string } = {}) =>
+      logAvatar(env, { noticeId, event, actorKind: "user", actorName: actor.name ?? actor.email ?? "Gestor", detail: detail ?? null, ...extra });
+    if (path === "/timer/avatar-notices" && method === "GET") {
+      const now = Date.now();
+      const list = await listAvatarNotices(env);
+      return json({ enabled: await avatarNoticesEnabled(env), serverNow: now, notices: list.map((n) => ({ ...n, displayStatus: displayStatus(n, now) })) });
+    }
+    if (path === "/timer/avatar-notices/flag" && method === "PUT") {
+      const input = await body(request, z.object({ enabled: z.boolean() }));
+      await env.DB.prepare("INSERT INTO timer_settings (key, value_json, updated_by, updated_at) VALUES ('avatar_notices', ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at")
+        .bind(JSON.stringify({ enabled: input.enabled }), actor.userId, new Date().toISOString()).run();
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: null, classDate: zonedParts(Date.now()).date, classIds: [], action: "avatar_notices.flag", summary: `Avisos com avatares ${input.enabled ? "ligados" : "desligados"} na TV` });
+      return json({ enabled: input.enabled });
+    }
+    if (path === "/timer/avatar-notices" && method === "POST") {
+      const raw = (await body(request, z.object({ status: z.enum(["draft", "scheduled"]).default("draft") }).passthrough())) as Record<string, unknown> & { status: "draft" | "scheduled" };
+      const parsed = avatarNoticeInputSchema.safeParse(raw);
+      if (!parsed.success) return apiError(400, parsed.error.issues[0]?.message ?? "Dados inválidos.", "invalid_body");
+      const created = await createAvatarNotice(env, { ...parsed.data, text: sanitizeNoticeText(parsed.data.text) }, raw.status, who);
+      await log(created.id, "created");
+      if (raw.status === "scheduled") await log(created.id, "scheduled");
+      return json(created, 201);
+    }
+    const n = seg[2] ? await getAvatarNotice(env, seg[2]) : null;
+    if (!n) return apiError(404, "Aviso não encontrado.", "avatar_notice_not_found");
+    if (seg.length === 3 && method === "GET") return json({ ...n, displayStatus: displayStatus(n, Date.now()) });
+    if (seg.length === 3 && method === "PATCH") {
+      const raw = (await body(request, z.object({ expectedRevision: z.number().int().min(1) }).passthrough())) as Record<string, unknown> & { expectedRevision: number };
+      const parsed = avatarNoticeInputSchema.safeParse(raw);
+      if (!parsed.success) return apiError(400, parsed.error.issues[0]?.message ?? "Dados inválidos.", "invalid_body");
+      if (n.status === "ended") return apiError(409, "Aviso encerrado não pode ser editado. Duplique para reutilizar.", "avatar_notice_ended");
+      const updated = await updateAvatarNotice(env, n.id, raw.expectedRevision, { ...parsed.data, text: sanitizeNoticeText(parsed.data.text) });
+      if (!updated) return apiError(409, "O aviso foi alterado por outra pessoa. Recarregue antes de salvar.", "avatar_notice_revision_conflict");
+      await log(n.id, "edited");
+      return json(updated);
+    }
+    if (seg[3] === "status" && method === "POST") {
+      const input = await body(request, z.object({ status: z.enum(["scheduled", "paused", "ended"]) }));
+      if (n.status === "ended") return apiError(409, "Aviso já encerrado.", "avatar_notice_ended");
+      const updated = await setAvatarNoticeStatus(env, n.id, input.status);
+      await log(n.id, input.status);
+      return json(updated);
+    }
+    if (seg[3] === "duplicate" && method === "POST") {
+      const { id: _i, status: _s, revision: _r, createdByName: _c, createdAt: _ca, updatedAt: _u, ...fields } = n;
+      const copy = await createAvatarNotice(env, { ...fields, title: `${n.title.slice(0, 52)} (cópia)` }, "draft", who);
+      await log(copy.id, "created", `Cópia de ${n.id}`);
+      return json(copy, 201);
+    }
+    if (seg[3] === "send" && method === "POST") {
+      // Envio imediato com destino conferido: exige confirmação explícita de sala e TV.
+      const input = await body(request, z.object({ rooms: z.array(z.string().min(1).max(64)).min(1, "Escolha a sala.").max(20), devices: z.array(z.string().min(1).max(64)).max(40).default([]), confirm: z.literal(true) }));
+      if (!(await avatarNoticesEnabled(env))) return apiError(409, "Ligue os avisos com avatares antes de enviar para a TV.", "avatar_notices_disabled");
+      if (n.status === "ended") return apiError(409, "Aviso encerrado. Duplique para enviar de novo.", "avatar_notice_ended");
+      const occ = await createAvatarSend(env, n.id, { rooms: input.rooms, devices: input.devices }, actor.userId);
+      await log(n.id, "sent", `Salas: ${input.rooms.join(", ")}${input.devices.length ? ` · TVs: ${input.devices.length}` : " · todas as TVs"}`, { occurrenceKey: occ.occurrenceKey });
+      return json(occ, 201);
+    }
+    if (seg[3] === "log" && method === "GET") return json(await avatarLog(env, n.id));
   }
   if (path === "/timer/briefing.pdf" && method === "GET") {
     // V1.6: somente Gestor (admin). Validado aqui — esconder o botão não basta.
