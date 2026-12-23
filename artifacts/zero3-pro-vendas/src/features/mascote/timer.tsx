@@ -19,3 +19,17 @@ export function MascoteTimer({ pos }: { pos: ClockPosition }) {
     return <Mascote estado="ultimo-round" />;
   return <Mascote estado="esforco" />;
 }
+
+/**
+ * Regra de convivência do 03 na TV: só aparece com o cronômetro em curso e some quando houver
+ * avatar, campanha, aviso institucional ou alerta de transição ("Próxima etapa") na tela.
+ */
+export function mascoteTvVisivel(o: {
+  pos: ClockPosition | null;
+  alerta: boolean;
+  aviso: boolean;
+  avatar: boolean;
+  campanha: boolean;
+}): o is typeof o & { pos: ClockPosition } {
+  return !!o.pos && !o.alerta && !o.aviso && !o.avatar && !o.campanha;
+}

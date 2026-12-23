@@ -1,0 +1,78 @@
+OK   1920x1080 preparacao: esperado=aquecimento obtido=aquecimento 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 preparacao-contagem: esperado=contagem obtido=contagem 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 andamento: esperado=esforco obtido=esforco 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 andamento-longo: esperado=esforco obtido=esforco 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 descanso: esperado=descanso obtido=descanso 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 ultimo-round: esperado=ultimo-round obtido=ultimo-round 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 ultimo-round-8s: esperado=esforco obtido=esforco 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 concluido: esperado=concluido obtido=concluido 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 pausado: esperado=pausa obtido=pausa 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 rapido: esperado=esforco obtido=esforco 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 transicao-alerta: esperado=null obtido=null títuloTruncado=false
+OK   1920x1080 andamento-aviso-band: esperado=null obtido=null títuloTruncado=false
+OK   1920x1080 andamento-aviso-side: esperado=null obtido=null títuloTruncado=false
+OK   1920x1080 pausado-aviso-fullscreen: esperado=null obtido=null títuloTruncado=false
+OK   1920x1080 espera: esperado=null obtido=null títuloTruncado=false
+OK   1920x1080 andamento-com-botoes-config: esperado=esforco obtido=esforco 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 preparacao-com-botoes-config: esperado=aquecimento obtido=aquecimento 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 andamento-offline-com-botoes: esperado=esforco obtido=esforco 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1920x1080 andamento-offline: esperado=esforco obtido=esforco 92x92px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 preparacao: esperado=aquecimento obtido=aquecimento 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 preparacao-contagem: esperado=contagem obtido=contagem 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 andamento: esperado=esforco obtido=esforco 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 andamento-longo: esperado=esforco obtido=esforco 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 descanso: esperado=descanso obtido=descanso 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 ultimo-round: esperado=ultimo-round obtido=ultimo-round 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 ultimo-round-8s: esperado=esforco obtido=esforco 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 concluido: esperado=concluido obtido=concluido 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 pausado: esperado=pausa obtido=pausa 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 rapido: esperado=esforco obtido=esforco 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 transicao-alerta: esperado=null obtido=null títuloTruncado=false
+OK   1280x720 andamento-aviso-band: esperado=null obtido=null títuloTruncado=false
+OK   1280x720 andamento-aviso-side: esperado=null obtido=null títuloTruncado=false
+OK   1280x720 pausado-aviso-fullscreen: esperado=null obtido=null títuloTruncado=false
+OK   1280x720 espera: esperado=null obtido=null títuloTruncado=false
+OK   1280x720 andamento-com-botoes-config: esperado=esforco obtido=esforco 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 preparacao-com-botoes-config: esperado=aquecimento obtido=aquecimento 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 andamento-offline-com-botoes: esperado=esforco obtido=esforco 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1280x720 andamento-offline: esperado=esforco obtido=esforco 61x61px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 preparacao: esperado=aquecimento obtido=aquecimento 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 preparacao-contagem: esperado=contagem obtido=contagem 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 andamento: esperado=esforco obtido=esforco 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 andamento-longo: esperado=esforco obtido=esforco 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 descanso: esperado=descanso obtido=descanso 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 ultimo-round: esperado=ultimo-round obtido=ultimo-round 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 ultimo-round-8s: esperado=esforco obtido=esforco 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 concluido: esperado=concluido obtido=concluido 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 pausado: esperado=pausa obtido=pausa 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 rapido: esperado=esforco obtido=esforco 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 transicao-alerta: esperado=null obtido=null títuloTruncado=false
+OK   1080x1920 andamento-aviso-band: esperado=null obtido=null títuloTruncado=false
+OK   1080x1920 andamento-aviso-side: esperado=null obtido=null títuloTruncado=false
+OK   1080x1920 pausado-aviso-fullscreen: esperado=null obtido=null títuloTruncado=false
+OK   1080x1920 espera: esperado=null obtido=null títuloTruncado=false
+OK   1080x1920 andamento-com-botoes-config: esperado=esforco obtido=esforco 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 preparacao-com-botoes-config: esperado=aquecimento obtido=aquecimento 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 andamento-offline-com-botoes: esperado=esforco obtido=esforco 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   1080x1920 andamento-offline: esperado=esforco obtido=esforco 97x97px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 preparacao: esperado=aquecimento obtido=aquecimento 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 preparacao-contagem: esperado=contagem obtido=contagem 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 andamento: esperado=esforco obtido=esforco 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 andamento-longo: esperado=esforco obtido=esforco 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 descanso: esperado=descanso obtido=descanso 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 ultimo-round: esperado=ultimo-round obtido=ultimo-round 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 ultimo-round-8s: esperado=esforco obtido=esforco 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 concluido: esperado=concluido obtido=concluido 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 pausado: esperado=pausa obtido=pausa 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 rapido: esperado=esforco obtido=esforco 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 transicao-alerta: esperado=null obtido=null títuloTruncado=false
+OK   3840x2160 andamento-aviso-band: esperado=null obtido=null títuloTruncado=false
+OK   3840x2160 andamento-aviso-side: esperado=null obtido=null títuloTruncado=false
+OK   3840x2160 pausado-aviso-fullscreen: esperado=null obtido=null títuloTruncado=false
+OK   3840x2160 espera: esperado=null obtido=null títuloTruncado=false
+OK   3840x2160 andamento-com-botoes-config: esperado=esforco obtido=esforco 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 preparacao-com-botoes-config: esperado=aquecimento obtido=aquecimento 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 andamento-offline-com-botoes: esperado=esforco obtido=esforco 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+OK   3840x2160 andamento-offline: esperado=esforco obtido=esforco 184x184px no cabeçalho=true sobreposições=[] títuloTruncado=false
+
+76/76 ok

@@ -14,6 +14,7 @@ import { TvSetupControls, VideoSoundTest } from '../components/tv-setup-controls
 import { BrandLogo } from '@/components/brand-logo';
 import { demoMusicProvider, noMusicProvider, useMusic } from '../music/music-provider';
 import { TimerApiError } from '../backend/types';
+import { MascoteTimer, mascoteTvVisivel } from '@/features/mascote/timer';
 
 // V1.6: player de campanhas (imagem/YouTube) carregado só quando há campanha na janela.
 const CampaignOverlay = lazy(() => import('../components/campaign-overlay'));
@@ -204,6 +205,7 @@ export function TvPage() {
   const activeNotice = useNoticeDisplay(notices, roomId, pos, warningShown, room?.oneShot ?? null, now);
   const campaigns = useCampaigns(roomParam, roomId, pos, now);
   const avatars = useAvatarNotices(roomParam, roomId, pos, now, !!campaigns.active);
+  const mascote = { pos, alerta: !!warningShown, aviso: !!activeNotice, avatar: !!avatars.active, campanha: !!campaigns.active };
   const campaignTimer = session && pos && pos.phase !== 'waiting' && pos.phase !== 'finished' ? tvPanel(pos, now) : null;
   if (linkPhase === 'exchanging') {
     return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" height="6vh" /></div>;
@@ -235,6 +237,7 @@ export function TvPage() {
               </div>
             ) : null
           }
+          mascot={mascoteTvVisivel(mascote) ? <MascoteTimer pos={mascote.pos} /> : null}
           roomName={today.data?.room?.name ?? room?.roomName ?? 'Sala'}
           room={room}
           pos={pos}

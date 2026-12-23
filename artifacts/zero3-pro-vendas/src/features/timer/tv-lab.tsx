@@ -12,16 +12,18 @@ import {
   position,
   programContentSchema,
   roomCommandSchema,
+  transitionWarning,
 } from '@workspace/timer-engine';
 import { TvStage, TvViewport } from './components/tv-stage';
 import { TvSetupControls } from './components/tv-setup-controls';
+import { MascoteTimer, mascoteTvVisivel } from '@/features/mascote/timer';
 
 /**
  * Laboratório da TV (somente na prévia local, VITE_ZERO3_DEMO=1; nunca entra no build de produção).
  * Monta estados determinísticos com o motor real (applyRoomCommand) para conferir o layout em
  * qualquer resolução: /demo/tv-lab?estado=andamento&aviso=side&longo=1&controles=1&offline=1
  * Estados: espera, sem-aula, preparacao, andamento, transicao, pausado, descanso, ultimo-round,
- * concluido e rapido (cronômetro rápido de uma etapa).
+ * concluido e rapido (cronômetro rápido de uma etapa). mascote=0 esconde o 03 do cabeçalho; ajuste=<s> desloca o instante (ex.: -7.5).
  * Dados fictícios. O relógio é fixo (23/12/2026 09:30 em Brasília) para prints repetíveis.
  */
 const BASE = Date.UTC(2026, 11, 23, 12, 30, 0);
@@ -98,11 +100,15 @@ export function TvLab() {
   const notices = useMemo(() => NOTICES(long), [long]);
   const idleState = estado === 'espera' || estado === 'sem-aula';
   const { room, at } = useMemo(() => (idleState ? { room: initialRoom('lab-room', 'Box Principal (demo)', BASE), at: 0 } : scenario(estado, long)), [estado, long, idleState]);
-  const now = BASE + at * S;
+  const ajuste = Number(search.get('ajuste') ?? 0) || 0;
+  const now = BASE + (at + ajuste) * S;
   const session = room.session;
   const pos = session ? position(session.timeline, session.clock, now) : null;
   const idleContent = estado === 'espera' ? programContentSchema.parse({ defaultPrepSec: 10, blocks: blocks(long) }) : null;
   const noticeShown = aviso === 'none' ? null : { ...notices[0], presentation: aviso as Notice['presentation'] };
+  const warningShown = session && pos ? transitionWarning(session.timeline, pos).show : false;
+  const mascote = { pos, alerta: warningShown, aviso: !!noticeShown, avatar: false, campanha: false };
+  const showMascote = search.get('mascote') !== '0' && mascoteTvVisivel(mascote);
   return (
     <TvViewport>
       <TvStage
@@ -115,6 +121,7 @@ export function TvLab() {
         announcements={notices}
         institutional="Zero3 PRO · treine com intenção."
         fit
+        mascot={showMascote && mascote.pos ? <MascoteTimer pos={mascote.pos} /> : null}
         notice={noticeShown ? { notice: noticeShown, presentation: noticeShown.presentation, key: 'lab', until: Infinity } : null}
         status={offline ? <div className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">Sem internet — contagem local continua</div> : null}
         headerActions={controls ? <TvSetupControls onUnlock={() => undefined} videoId={null} unlockSound={async () => false} /> : null}

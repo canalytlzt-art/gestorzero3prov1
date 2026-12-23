@@ -229,6 +229,12 @@ export interface TvStageProps {
   headerActions?: ReactNode;
   /** Aviso de conexão ("Sem internet"/"Reconectando…"): na faixa de ações quando ela existe; senão sobre o topo do conteúdo. */
   status?: ReactNode;
+  /**
+   * Mascote 03 (Corte ciano) no cabeçalho, no fluxo do layout ao lado do selo de fase: nunca cobre o
+   * painel de tempo, a coluna de avisos/Próxima aula nem a faixa de ações da TV. Quem chama decide
+   * quando escondê-lo (aviso, avatar, campanha ou alerta de transição na tela).
+   */
+  mascot?: ReactNode;
   /** TV em tela cheia (página da TV): em tela retrato o palco ocupa a tela toda e as colunas empilham. */
   fit?: boolean;
   forceLayout?: TvLayout;
@@ -282,7 +288,7 @@ function TransitionWarning({ nextBlock, pos, remainingMs, dock }: { nextBlock: B
 }
 
 /** Palco 16:9 da TV (Full HD/4K): grafite sólido, alto contraste, sem menus do Gestor. */
-export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, status, fit = false, forceLayout, preview }: TvStageProps) {
+export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, status, mascot, fit = false, forceLayout, preview }: TvStageProps) {
   const session = room?.session ?? null;
   const display = room?.display;
   const layout: TvLayout = forceLayout ?? (display ? resolveLayout(display, pos, nowMs) : 'wod_full');
@@ -331,6 +337,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-[2vw] tv-portrait:w-full tv-portrait:justify-end">
+        {mascot ? <div className="pointer-events-none aspect-square h-[min(8.5vh,5.2vw)] shrink-0 empty:hidden tv-portrait:h-[min(5.2vh,9vw)] [&_.z3-mascote]:!w-full" data-testid="tv-mascote">{mascot}</div> : null}
         {pos && session ? <div className="tv-portrait:mr-auto"><LiveBadge phase={pos.phase} dark size="lg" /></div> : null}
         <div className="text-right">
           <p className="z3-digits text-[min(5.4vh,3.4vw)] font-bold leading-none tv-portrait:text-[min(4vh,6vw)]" aria-label="Horário de Brasília">{local.time}</p>
