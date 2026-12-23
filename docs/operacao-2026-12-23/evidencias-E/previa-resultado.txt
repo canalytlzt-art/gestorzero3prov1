@@ -1,0 +1,12 @@
+OK   preparação com a faixa de botões: 03 visível — pose=aquecimento
+OK   Ativar som remove os botões
+OK   preparação após ativar: aquecimento/contagem — pose=aquecimento
+OK   aviso institucional na TV: 03 oculto — pose=null
+OK   trabalho: esforço — pose=esforco relógio=9:49
+OK   pausa no Coach chega à TV: pose pausa — pose=pausa
+OK   TV pausada não anda — 9:49 → 9:49
+OK   TV recarregada volta ao mesmo relógio pausado — 9:49 vs 9:49
+OK   TV recarregada: pausa após ativar som — pose=pausa
+OK   retomada: volta ao esforço — pose=esforco
+
+10/10 ok
