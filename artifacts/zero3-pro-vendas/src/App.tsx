@@ -1,4 +1,4 @@
-import { Mascote, ConquistaScoreboard } from '@/features/mascote';
+import { Mascote } from '@/features/mascote';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ClerkProvider, Show, SignIn, SignUp, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
@@ -379,7 +379,6 @@ function ScoreboardContent() {
 
   return (
     <div className="space-y-5" data-testid="report-scoreboard">
-      <ConquistaScoreboard />
       <section className="rounded-[24px] border border-[#e2e4e8] bg-[#fdfdfe] p-4 shadow-[0_8px_28px_rgba(47,39,62,.035)] sm:p-6" aria-labelledby="scoreboard-heading">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>

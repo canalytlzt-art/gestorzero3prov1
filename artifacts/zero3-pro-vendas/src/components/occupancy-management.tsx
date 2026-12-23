@@ -307,7 +307,7 @@ export default function OccupancyManagement() {
         await createRecord.mutateAsync({ data: input });
         setFormSuccess('Aula registrada.');
       }
-      setBecameFull(!legacyEdit && !editing?.full && presenceCount.value !== null && presenceCount.value === capacityCount.value);
+      setBecameFull(!legacyEdit && !editing?.full && presenceCount.value !== null && capacityCount.value !== null && presenceCount.value >= capacityCount.value);
       resetForm();
       await invalidateAll();
     } catch (error) {

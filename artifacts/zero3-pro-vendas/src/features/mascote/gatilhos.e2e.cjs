@@ -90,6 +90,35 @@ async function run() {
     await status.waitFor();
     assert.equal(await page.locator('.z3-m-lotado').count(), 0);
     console.log('Edição sem nova lotação passou');
+    const changePresences = async (count) => {
+      await edit();
+      await field('presences').fill(String(count));
+      await submit();
+      await row.getByText(new RegExp(count + '/18')).waitFor();
+      await status.waitFor();
+    };
+    await changePresences(17);
+    assert.equal(await page.locator('.z3-m-lotado').count(), 0);
+    await changePresences(19);
+    await status.locator('.z3-m-lotado svg').waitFor();
+    console.log(
+      'Ultrapassou a capacidade de 17 para 19',
+      await row.innerText(),
+    );
+    await changePresences(20);
+    assert.equal(await page.locator('.z3-m-lotado').count(), 0);
+    await field('start-time').fill('21:58');
+    await field('presences').fill('20');
+    await field('capacity').fill('18');
+    await field('class').fill('Turma extra');
+    await submit();
+    await status.locator('.z3-m-lotado svg').waitFor();
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'Turma extra' })
+      .getByText(/20\/18/)
+      .waitFor();
+    console.log('Criação acima da capacidade e edição sem repetir passaram');
   } finally {
     await browser.close();
   }

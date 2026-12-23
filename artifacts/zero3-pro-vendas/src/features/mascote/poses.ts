@@ -1,17 +1,17 @@
-﻿import pose1 from '../../../public/mascote/aquecimento.svg?raw';
-import pose2 from '../../../public/mascote/contagem.svg?raw';
-import pose3 from '../../../public/mascote/esforco.svg?raw';
-import pose4 from '../../../public/mascote/descanso.svg?raw';
-import pose5 from '../../../public/mascote/ultimo-round.svg?raw';
-import pose6 from '../../../public/mascote/concluido.svg?raw';
-import pose7 from '../../../public/mascote/pr.svg?raw';
-import pose8 from '../../../public/mascote/ranking.svg?raw';
-import pose9 from '../../../public/mascote/meta.svg?raw';
-import pose10 from '../../../public/mascote/lotado.svg?raw';
-import pose11 from '../../../public/mascote/erro.svg?raw';
-import pose12 from '../../../public/mascote/vazio.svg?raw';
-import pose13 from '../../../public/mascote/carregando.svg?raw';
-import pose14 from '../../../public/mascote/pausa.svg?raw';
+﻿import pose1 from './poses/aquecimento.svg?raw';
+import pose2 from './poses/contagem.svg?raw';
+import pose3 from './poses/esforco.svg?raw';
+import pose4 from './poses/descanso.svg?raw';
+import pose5 from './poses/ultimo-round.svg?raw';
+import pose6 from './poses/concluido.svg?raw';
+import pose7 from './poses/pr.svg?raw';
+import pose8 from './poses/ranking.svg?raw';
+import pose9 from './poses/meta.svg?raw';
+import pose10 from './poses/lotado.svg?raw';
+import pose11 from './poses/erro.svg?raw';
+import pose12 from './poses/vazio.svg?raw';
+import pose13 from './poses/carregando.svg?raw';
+import pose14 from './poses/pausa.svg?raw';
 
 export const poses = {
   aquecimento: pose1,
