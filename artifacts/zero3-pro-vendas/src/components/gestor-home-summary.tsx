@@ -1,3 +1,4 @@
+import { MetaBatida } from '@/features/mascote';
 import { useMemo } from 'react';
 import { ArrowRight, BarChart3, ClipboardList, Target, TrendingUp } from 'lucide-react';
 import { Link } from 'wouter';
@@ -70,7 +71,8 @@ export function GestorHomeSummary() {
           : goals.isError ? <p className="mt-4 text-sm font-semibold text-[#85554e]" role="alert">Não foi possível carregar a meta. <button type="button" className="underline" onClick={() => void goals.refetch()}>Tentar novamente</button></p>
           : goal?.status === 'complete' && pct !== null ? (
             <>
-              <p className="mt-3 text-[clamp(1.6rem,2.6vw,2.2rem)] font-extrabold tabular-nums tracking-[-.045em] text-[var(--z3-text)]" data-testid="summary-goal-pct">{pct.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</p>
+              <p className="mt-3 text-[clamp(1.6rem,2.6vw,2.2rem)] font-extrabold tabular-nums tracking-[-.045em] text-[var(--z3-text)]" data-testid="summary-goal-pct">
+                {totals && <MetaBatida key={monthKey + String(goal.targetCents)} vendas={BigInt(totals.netCents)} alvo={BigInt(goal.targetCents)} />}{pct.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</p>
               <p className="mt-1 text-xs text-[var(--z3-text-3)]">de {formatCents(goal.targetCents)} · {goal.attainment === 'below' ? `faltam ${formatCents(goal.differenceCents)}` : goal.attainment === 'equal' ? 'meta atingida' : `${formatCents(goal.differenceCents)} acima`}</p>
               <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[var(--z3-purple-soft)]" role="progressbar" aria-label="Progresso da meta do mês" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(pct))}>
                 <div className="h-full rounded-full bg-[var(--z3-purple)]" style={{ width: `${Math.min(100, pct)}%` }} />

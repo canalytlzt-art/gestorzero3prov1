@@ -1,0 +1,21 @@
+﻿import type { ClockPosition } from '@workspace/timer-engine';
+import { Mascote } from './index';
+
+export function MascoteTimer({ pos }: { pos: ClockPosition }) {
+  if (pos.phase === 'paused') return <Mascote estado="pausa" />;
+  if (pos.phase === 'finished') return <Mascote estado="concluido" />;
+  const seg = pos.segment;
+  if (!seg || pos.armed || pos.awaitingNext) return null;
+  if (pos.phase === 'preparing') {
+    const segundo = Math.ceil((pos.remainingMs ?? 0) / 1000);
+    if (segundo === 1 || segundo === 2 || segundo === 3)
+      return <Mascote estado="contagem" segundo={segundo} />;
+    return segundo > 3 ? <Mascote estado="aquecimento" /> : null;
+  }
+  if (pos.phase === 'resting') return <Mascote estado="descanso" />;
+  if (pos.phase !== 'running' || seg.format === 'none') return null;
+  if (seg.kind === 'rest') return <Mascote estado="descanso" />;
+  if (seg.round && seg.round === seg.totalRounds && pos.elapsedMs < 900)
+    return <Mascote estado="ultimo-round" />;
+  return <Mascote estado="esforco" />;
+}
