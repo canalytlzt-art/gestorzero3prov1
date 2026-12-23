@@ -19,7 +19,7 @@ import { TvSetupControls } from './components/tv-setup-controls';
 /**
  * Laboratório da TV (somente na prévia local, VITE_ZERO3_DEMO=1; nunca entra no build de produção).
  * Monta estados determinísticos com o motor real (applyRoomCommand) para conferir o layout em
- * qualquer resolução: /demo/tv-lab?estado=andamento&aviso=side&longo=1&controles=1
+ * qualquer resolução: /demo/tv-lab?estado=andamento&aviso=side&longo=1&controles=1&offline=1
  * Estados: espera, sem-aula, preparacao, andamento, transicao, pausado, descanso, ultimo-round,
  * concluido e rapido (cronômetro rápido de uma etapa).
  * Dados fictícios. O relógio é fixo (23/12/2026 09:30 em Brasília) para prints repetíveis.
@@ -94,6 +94,7 @@ export function TvLab() {
   const long = search.get('longo') === '1';
   const aviso = search.get('aviso') ?? 'none';
   const controls = search.get('controles') !== '0';
+  const offline = search.get('offline') === '1';
   const notices = useMemo(() => NOTICES(long), [long]);
   const idleState = estado === 'espera' || estado === 'sem-aula';
   const { room, at } = useMemo(() => (idleState ? { room: initialRoom('lab-room', 'Box Principal (demo)', BASE), at: 0 } : scenario(estado, long)), [estado, long, idleState]);
@@ -115,6 +116,7 @@ export function TvLab() {
         institutional="Zero3 PRO · treine com intenção."
         fit
         notice={noticeShown ? { notice: noticeShown, presentation: noticeShown.presentation, key: 'lab', until: Infinity } : null}
+        status={offline ? <div className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">Sem internet — contagem local continua</div> : null}
         headerActions={controls ? <TvSetupControls onUnlock={() => undefined} videoId={null} unlockSound={async () => false} /> : null}
       />
     </TvViewport>

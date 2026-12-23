@@ -7,7 +7,7 @@ export function VideoSoundTest({ videoId, unlockSound, onResult, compact = false
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <div className={compact ? 'relative flex items-center' : 'flex flex-col items-center gap-2'} data-testid="video-sound-test">
+    <div className={compact ? 'flex flex-row-reverse items-center gap-[0.8vw]' : 'flex flex-col items-center gap-2'} data-testid="video-sound-test">
       <button
         className={compact ? 'whitespace-nowrap rounded-lg border border-white/30 px-[1.1vw] py-[0.8vh] text-[min(1.9vh,1.15vw)] tv-portrait:px-[2.4vw] tv-portrait:text-[min(1.8vh,2.8vw)] font-bold text-white hover:bg-white/10' : 'rounded-lg border border-white/30 px-[1.4vw] py-[1vh] text-[min(2vh,1.3vw)] font-bold text-white hover:bg-white/10'}
         disabled={busy}
@@ -26,7 +26,7 @@ export function VideoSoundTest({ videoId, unlockSound, onResult, compact = false
         Testar vídeo e som
       </button>
       {result ? (
-        <p className={compact ? 'absolute right-0 top-full mt-[0.3vh] w-max max-w-[40vw] truncate text-right text-[min(1.5vh,1vw)] text-white/75' : 'max-w-[60vw] text-center text-[min(1.8vh,1.2vw)] text-white/80'} title={result} data-testid="video-test-result">{result}</p>
+        <p className={compact ? 'max-w-[34vw] truncate text-right text-[min(1.6vh,1vw)] text-white/75 tv-portrait:max-w-[50vw] tv-portrait:text-[min(1.6vh,2.4vw)]' : 'max-w-[60vw] text-center text-[min(1.8vh,1.2vw)] text-white/80'} title={result} data-testid="video-test-result">{result}</p>
       ) : null}
       <div ref={host} className="pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[320px]" aria-hidden />
     </div>
@@ -42,7 +42,7 @@ export interface TvSetupControlsProps {
 
 /**
  * Botões de preparação da TV ("Ativar som e tela cheia" e "Testar vídeo e som"), até o som ser liberado.
- * Ficam no cabeçalho do palco (TvStage.headerActions), numa faixa própria: nunca cobrem o painel de
+ * Ficam numa faixa própria logo abaixo do cabeçalho do palco (TvStage.headerActions): nunca cobrem o painel de
  * tempo, o rótulo "Horário de Brasília" nem a coluna de avisos, em qualquer resolução.
  */
 export function TvSetupControls({ onUnlock, videoId, unlockSound, onTestResult }: TvSetupControlsProps) {

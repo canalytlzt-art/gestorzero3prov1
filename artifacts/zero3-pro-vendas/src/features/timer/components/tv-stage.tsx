@@ -222,8 +222,13 @@ export interface TvStageProps {
    * da esquerda (o painel de tempo e a coluna de avisos nunca são cobertos); tela cheia/modal cobrem tudo.
    */
   notice?: ActiveNotice | null;
-  /** Ações no cabeçalho (ex.: "Ativar som e tela cheia" e "Testar vídeo e som"), numa faixa própria. */
+  /**
+   * Ações de preparação (ex.: "Ativar som e tela cheia" e "Testar vídeo e som"). Ficam numa faixa
+   * própria logo abaixo do cabeçalho, para que título, sala e relógio usem a largura toda.
+   */
   headerActions?: ReactNode;
+  /** Aviso de conexão ("Sem internet"/"Reconectando…"): na faixa de ações quando ela existe; senão sobre o topo do conteúdo. */
+  status?: ReactNode;
   /** TV em tela cheia (página da TV): em tela retrato o palco ocupa a tela toda e as colunas empilham. */
   fit?: boolean;
   forceLayout?: TvLayout;
@@ -277,7 +282,7 @@ function TransitionWarning({ nextBlock, pos, remainingMs, dock }: { nextBlock: B
 }
 
 /** Palco 16:9 da TV (Full HD/4K): grafite sólido, alto contraste, sem menus do Gestor. */
-export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, fit = false, forceLayout, preview }: TvStageProps) {
+export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, status, fit = false, forceLayout, preview }: TvStageProps) {
   const session = room?.session ?? null;
   const display = room?.display;
   const layout: TvLayout = forceLayout ?? (display ? resolveLayout(display, pos, nowMs) : 'wod_full');
@@ -311,22 +316,22 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     state: !pos || pos.phase === 'waiting' ? 'upcoming' : pos.phase === 'finished' || i < currentIndex ? 'done' : i === currentIndex ? 'current' : 'upcoming',
   }));
 
+  const headerTitle = session?.title ?? idle?.title ?? roomName;
   const header = (
     <header className="flex h-[11vh] shrink-0 items-center justify-between gap-[2vw] border-b border-white/10 px-[3vw] tv-portrait:h-auto tv-portrait:flex-wrap tv-portrait:gap-y-[1vh] tv-portrait:py-[1.4vh]">
-      <div className="flex min-w-0 flex-1 items-center gap-[1.6vw]">
+      <div className="flex min-w-0 flex-1 items-center gap-[1.6vw] tv-portrait:basis-full">
         <BrandLogo tone="dark" height="min(4.4vh, 2.6vw)" className="shrink-0" />
         <span className="h-[5vh] w-px shrink-0 bg-white/15 tv-portrait:h-[3vh]" aria-hidden />
         <div className="min-w-0">
-          <p className="truncate text-[min(2.8vh,1.8vw)] font-bold tv-portrait:text-[min(2.4vh,3.4vw)]">{session?.title ?? idle?.title ?? roomName}</p>
+          <p className="truncate text-[min(2.8vh,1.8vw)] font-bold tv-portrait:text-[min(2.4vh,3.4vw)]" title={headerTitle} data-testid="tv-header-title">{headerTitle}</p>
           <p className="truncate text-[min(2vh,1.25vw)] text-white/60 tv-portrait:text-[min(1.8vh,2.6vw)]">
             {roomName}
             {display?.showCoach !== false && (session?.coachName ?? idle?.coachName) ? ` · Coach ${session?.coachName ?? idle?.coachName}` : ''}
           </p>
         </div>
       </div>
-      {headerActions ? <div className="flex shrink-0 items-center tv-portrait:order-last tv-portrait:w-full tv-portrait:justify-end" data-testid="tv-header-actions">{headerActions}</div> : null}
-      <div className="flex shrink-0 items-center gap-[2vw]">
-        {pos && session ? <LiveBadge phase={pos.phase} dark size="lg" /> : null}
+      <div className="flex shrink-0 items-center gap-[2vw] tv-portrait:w-full tv-portrait:justify-end">
+        {pos && session ? <div className="tv-portrait:mr-auto"><LiveBadge phase={pos.phase} dark size="lg" /></div> : null}
         <div className="text-right">
           <p className="z3-digits text-[min(5.4vh,3.4vw)] font-bold leading-none tv-portrait:text-[min(4vh,6vw)]" aria-label="Horário de Brasília">{local.time}</p>
           <p className="mt-[0.4vh] whitespace-nowrap text-[min(1.7vh,1.05vw)] font-semibold uppercase tracking-[0.14em] text-white/55 tv-portrait:text-[min(1.5vh,2.2vw)]">{new Date(nowMs).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: 'long' })}</p>
@@ -334,6 +339,13 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
       </div>
     </header>
   );
+  // Faixa de ações/conexão abaixo do cabeçalho (só enquanto houver o que mostrar).
+  const actionStrip = headerActions ? (
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-[1.2vw] gap-y-[0.8vh] border-b border-white/10 px-[3vw] py-[0.9vh]" data-testid="tv-header-actions">
+      {status ? <div className="mr-auto">{status}</div> : null}
+      {headerActions}
+    </div>
+  ) : null;
 
   const panel = tvPanel(session ? pos : null, nowMs);
   const durations = steps.map((s) => s.durationLabel ?? '');
@@ -341,8 +353,12 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
   const hero = quickSingle || forceLayout === 'timer_max' || (display?.rotation === 'manual' && display.layout === 'timer_max');
   const showWarning = !!(warning?.show && nextBlock);
   // Avisos em faixa/painel lateral: onde ficam neste layout (fullscreen/modal cobrem o palco inteiro).
-  const overStage = notice && (notice.presentation === 'fullscreen' || notice.presentation === 'modal');
-  const noticeDock = !session || !pos ? 'column' : finishedPhase ? 'stage' : hero ? 'flow' : 'column';
+  // Igual ao app real (noticeAllowance bloqueia avisos enquanto "Próxima etapa" aparece): o palco nunca
+  // mostra os dois juntos, mesmo quando quem chama (ex.: laboratório da prévia) força um aviso.
+  const shownNotice = showWarning ? null : notice;
+  const overStage = shownNotice && (shownNotice.presentation === 'fullscreen' || shownNotice.presentation === 'modal');
+  // Duas colunas: o aviso é desenhado dentro da célula da etapa (ver body), nunca sobre o painel de tempo.
+  const noticeDock = !session || !pos ? 'cell' : finishedPhase ? 'stage' : hero ? 'flow' : 'cell';
 
   const footer = session && pos && !finishedPhase ? (
     <footer className="shrink-0 border-t border-white/10 px-[3vw] py-[1.6vh]">
@@ -365,7 +381,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     // Espera: programação publicada da aula (ou o estado "sem programação") + relógio de Brasília com segundos.
     body = (
       <div className={`${columns} tv-portrait:grid-rows-[auto_minmax(0,1fr)]`} data-testid="tv-idle">
-        <div className="flex min-h-0 min-w-0 flex-col justify-center gap-[2vh] overflow-hidden tv-portrait:justify-start">
+        <div className="relative flex min-h-0 min-w-0 flex-col justify-center gap-[2vh] overflow-hidden tv-portrait:justify-start">
           <p className="text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.18em] text-[var(--z3-cyan)] tv-portrait:text-[min(2.2vh,3.2vw)]">{idle?.subtitle ?? 'Aguardando próxima aula'}</p>
           <h1 className="break-words font-[family-name:var(--z3-font-display)] text-[min(8vh,5vw)] font-extrabold leading-[0.98] tracking-[-0.04em] tv-portrait:text-[min(6vh,9vw)]">{idle?.title ?? roomName}</h1>
           {blocks.length ? (
@@ -373,6 +389,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
           ) : (
             <p className="text-[min(3vh,1.9vw)] text-white/65 tv-portrait:text-[min(2.6vh,3.8vw)]" data-testid="tv-empty">{institutional ?? 'Nenhuma programação publicada para este horário.'}</p>
           )}
+          {shownNotice && !overStage ? <NoticeOverlay active={shownNotice} dock="cell" preview={preview} /> : null}
         </div>
         <div className="flex min-h-0 flex-col gap-[1.6vh] tv-portrait:order-first tv-portrait:max-h-[44vh]">
           <div className="h-[34vh] shrink-0 tv-portrait:h-[20vh]"><TimePanel panel={panel} pos={null} /></div>
@@ -395,7 +412,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     body = (
       <div className="flex h-full flex-col items-stretch justify-center gap-[2vh] px-[6vw] py-[4vh]" data-testid="tv-center">
         <div className="min-h-0 w-full flex-1"><TimePanel panel={panel} pos={pos} extra={session.message ? <p className="mt-[1vh] text-[min(3vh,1.9vw)] font-semibold text-white/85">{session.message}</p> : null} /></div>
-        {notice && !overStage ? <NoticeOverlay active={notice} dock="flow" /> : null}
+        {shownNotice && !overStage ? <NoticeOverlay active={shownNotice} dock="flow" /> : null}
         {showWarning && nextBlock ? <TransitionWarning nextBlock={nextBlock} pos={pos} remainingMs={warning?.remainingMs ?? null} dock="flow" /> : null}
       </div>
     );
@@ -403,7 +420,8 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     // Padrão V1.5: esquerda série/tipo/título/descrição; direita painel de tempo fixo.
     const rounds = shownBlock ? session.roundCounts[shownBlock.id] : 0;
     body = (
-      <div className={`${columns} tv-portrait:grid-rows-[minmax(0,46fr)_minmax(0,54fr)]`} data-testid="tv-two-columns">
+      <div className={`${columns} tv-portrait:grid-rows-[auto_minmax(0,1fr)]`} data-testid="tv-two-columns">
+        <div className="relative grid min-h-0 min-w-0">
         {layout === 'rx_scaled' && shownBlock ? (
           <div className="grid min-h-0 min-w-0 grid-cols-2 gap-[1.4vw]">
             {(['rx', 'scaled'] as const).map((v) => (
@@ -416,10 +434,12 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
         ) : shownBlock ? (
           <StepInfo block={shownBlock} index={blocks.indexOf(shownBlock)} total={blocks.length} active={shownBlock.id === currentBlock?.id} nowMs={nowMs} />
         ) : <div />}
+        {shownNotice && !overStage ? <NoticeOverlay active={shownNotice} dock="cell" preview={preview} /> : null}
+        </div>
         <TimePanel
           panel={panel}
           pos={pos}
-          className="tv-portrait:order-first"
+          className="tv-portrait:order-first tv-portrait:h-auto"
           extra={
             <>
               {rounds ? <p className="text-[min(3vh,1.9vw)] font-bold tv-portrait:text-[min(2.8vh,4vw)]">Rounds <span className="z3-digits text-[var(--z3-cyan)]">{rounds}</span></p> : null}
@@ -433,26 +453,28 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
 
   return (
     <div
-      className={`relative flex w-full flex-col overflow-hidden text-white ${portrait ? 'h-[100dvh]' : 'aspect-video'} ${contrast ? 'bg-black' : 'bg-[var(--z3-graphite)]'} ${preview ? 'rounded-[16px]' : ''}`}
+      className={`relative flex w-full flex-col overflow-hidden text-white ${portrait ? 'z3-tv-fill-h' : 'aspect-video'} ${contrast ? 'bg-black' : 'bg-[var(--z3-graphite)]'} ${preview ? 'rounded-[16px]' : ''}`}
       data-z3-theme={contrast ? 'contrast' : 'dark'}
       data-testid="tv-stage"
       data-layout={layout}
       {...(portrait ? { 'data-tv-portrait': '' } : {})}
     >
       {header}
+      {actionStrip}
       <div className="relative min-h-0 flex-1">
         {body}
-        {notice && !overStage && noticeDock !== 'flow' ? <NoticeOverlay active={notice} dock={noticeDock} preview={preview} /> : null}
+        {shownNotice && !overStage && noticeDock !== 'flow' && noticeDock !== 'cell' ? <NoticeOverlay active={shownNotice} dock={noticeDock} preview={preview} /> : null}
+        {status && !actionStrip ? <div className="pointer-events-none absolute left-1/2 top-[1.5vh] z-30 -translate-x-1/2">{status}</div> : null}
         {showWarning && nextBlock && !hero ? <TransitionWarning nextBlock={nextBlock} pos={pos} remainingMs={warning?.remainingMs ?? null} dock="column" /> : null}
       </div>
       {footer}
       {pos && session ? <span className="sr-only" aria-live="polite">{`${pos.phase}${pos.segment ? `, ${pos.segment.label}` : ''}`}</span> : null}
       {flashVisible && flash ? (
-        <div className="pointer-events-none absolute inset-x-0 top-[11vh] flex justify-center" aria-hidden>
+        <div className="pointer-events-none absolute inset-x-0 top-[11vh] z-30 flex justify-center" aria-hidden>
           <span className="rounded-b-[0.8vw] bg-[var(--z3-cyan)] px-[2.4vw] py-[0.8vh] text-[min(3vh,1.9vw)] font-extrabold uppercase tracking-[0.12em] text-[var(--z3-graphite)]">{FLASH_LABEL[flash.type] ?? 'Atenção'}</span>
         </div>
       ) : null}
-      {overStage ? <NoticeOverlay active={notice} preview={preview} /> : null}
+      {overStage && shownNotice ? <NoticeOverlay active={shownNotice} preview={preview} /> : null}
       {overlay}
     </div>
   );
@@ -461,8 +483,8 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
 /** Moldura da TV em tela cheia: palco 16:9 centralizado no grafite (usada pela TV e pelo laboratório da prévia). */
 export function TvViewport({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--z3-graphite)]" data-testid="tv-page">
-      <div className="w-full max-w-[calc(100dvh*16/9)] [@media(orientation:portrait)]:max-w-none">{children}</div>
+    <div className="z3-tv-min-h flex items-center justify-center bg-[var(--z3-graphite)]" data-testid="tv-page">
+      <div className="z3-tv-frame w-full">{children}</div>
     </div>
   );
 }

@@ -64,8 +64,10 @@ export function useNoticeDisplay(notices: Notice[], roomId: string | null, pos: 
  * - column: só a coluna da esquerda (etapa/programação). A coluna da direita — painel de tempo,
  *   Horário de Brasília, Próxima aula e avisos — nunca é coberta. Em retrato: faixa embaixo do painel.
  * - flow: dentro do fluxo, abaixo do cronômetro máximo (empurra, não cobre).
+ * - cell: ocupa só a célula onde é desenhado (célula da etapa no layout de duas colunas). Em retrato
+ *   a célula fica abaixo do painel de tempo, então o aviso nunca o alcança, qualquer que seja a altura do painel.
  */
-export type NoticeDock = 'stage' | 'column' | 'flow';
+export type NoticeDock = 'stage' | 'column' | 'flow' | 'cell';
 
 export function NoticeOverlay({ active, preview = false, dock = 'stage' }: { active: ActiveNotice | null; preview?: boolean; dock?: NoticeDock }) {
   if (!active) return null;
@@ -103,6 +105,16 @@ export function NoticeOverlay({ active, preview = false, dock = 'stage' }: { act
     </div>
   );
   if (dock === 'flow') return band('relative w-full shrink-0');
+  if (dock === 'cell') {
+    if (presentation === 'side') {
+      return (
+        <div className={`${common} absolute inset-0 flex flex-col justify-center overflow-hidden rounded-[1vw] border-l-[0.4vw] border-[var(--z3-purple)] bg-[var(--z3-graphite-2)] p-[3vh_2vw] text-[min(4vh,2.5vw)] tv-portrait:text-[min(3vh,3.4vw)]`} {...testId}>
+          {body}
+        </div>
+      );
+    }
+    return band('absolute inset-x-0 bottom-0 max-h-full overflow-hidden tv-portrait:text-[min(3vh,3.4vw)]');
+  }
   if (dock === 'column') {
     // Coluna esquerda do palco = 3vw de margem até 3vw + 34vw (painel) + 2,4vw (vão) da direita.
     if (presentation === 'side') {

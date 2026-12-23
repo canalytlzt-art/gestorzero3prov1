@@ -71,7 +71,7 @@ function Pairing({ onPaired }: { onPaired: () => void }) {
     return () => window.clearInterval(id);
   }, [code, backend, onPaired]);
   return (
-    <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-pairing">
+    <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-pairing">
       <div className="max-w-3xl text-center">
         <BrandLogo tone="dark" height="6vh" className="mx-auto" />
         <p className="z3-eyebrow mt-6 !text-[var(--z3-cyan)]">Timer · modo TV</p>
@@ -101,7 +101,7 @@ function TvBlocked({ code }: { code: LinkProblem }) {
     display_link_unavailable: { title: 'Tela indisponível', body: 'Os links de TV não estão configurados neste ambiente.' },
   }[code];
   return (
-    <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-link-blocked" data-code={code}>
+    <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-link-blocked" data-code={code}>
       <div className="max-w-3xl text-center">
         <BrandLogo tone="dark" height="6vh" className="mx-auto" />
         <h1 className="mt-8 font-[family-name:var(--z3-font-display)] text-[min(7vh,5vw)] font-extrabold">{text.title}</h1>
@@ -206,11 +206,11 @@ export function TvPage() {
   const avatars = useAvatarNotices(roomParam, roomId, pos, now, !!campaigns.active);
   const campaignTimer = session && pos && pos.phase !== 'waiting' && pos.phase !== 'finished' ? tvPanel(pos, now) : null;
   if (linkPhase === 'exchanging') {
-    return <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" height="6vh" /></div>;
+    return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" height="6vh" /></div>;
   }
   if (blocked) return <TvBlocked code={blocked} />;
   // Conexão encerrada pelo servidor: retira o conteúdo enquanto confere o motivo.
-  if (revoked) return <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-checking"><BrandLogo tone="dark" height="6vh" /></div>;
+  if (revoked) return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-checking"><BrandLogo tone="dark" height="6vh" /></div>;
   if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
   return (
@@ -226,6 +226,13 @@ export function TvPage() {
                 unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
                 onTestResult={(text) => campaigns.log('__test__', 'test', text)}
               />
+            ) : null
+          }
+          status={
+            status !== 'online' ? (
+              <div className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black tv-portrait:text-[min(1.8vh,2.8vw)]" role="status" data-testid="tv-offline">
+                <WifiOff size={16} /> {status === 'offline' ? 'Sem internet — contagem local continua' : 'Reconectando…'}
+              </div>
             ) : null
           }
           roomName={today.data?.room?.name ?? room?.roomName ?? 'Sala'}
@@ -266,11 +273,6 @@ export function TvPage() {
                     ) : null}
                   />
                 </Suspense>
-              ) : null}
-              {status !== 'online' ? (
-                <div className="absolute left-1/2 top-[12.5vh] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">
-                  <WifiOff size={16} /> {status === 'offline' ? 'Sem internet — contagem local continua' : 'Reconectando…'}
-                </div>
               ) : null}
               {unlocked && !isPrimaryAudio ? <div className="absolute bottom-[2vh] right-[3vw] text-[min(1.6vh,1vw)] text-white/50">Áudio tocando em outro dispositivo</div> : null}
               <button className="absolute bottom-[2vh] right-[1vw] rounded-full p-2 text-white/30 hover:text-white" onClick={requestFullscreen} aria-label="Tela cheia"><Maximize2 size={16} /></button>
