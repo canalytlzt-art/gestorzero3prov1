@@ -1,7 +1,7 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from 'wouter';
-import { Maximize2, Volume2, WifiOff } from 'lucide-react';
+import { Maximize2, WifiOff } from 'lucide-react';
 import { normalizeNotices, position, transitionWarning, tvPanel, zonedParts } from '@workspace/timer-engine';
 import { useCampaigns } from '../live/use-campaigns';
 import { useAvatarNotices } from '../live/use-avatar-notices';
@@ -9,7 +9,8 @@ import { NoticeOverlay, useNoticeDisplay } from '../components/notice-overlay';
 import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { useCuePlayer, useWakeLock } from '../audio/use-cue-player';
-import { TvStage } from '../components/tv-stage';
+import { TvStage, TvViewport } from '../components/tv-stage';
+import { TvSetupControls, VideoSoundTest } from '../components/tv-setup-controls';
 import { BrandLogo } from '@/components/brand-logo';
 import { demoMusicProvider, noMusicProvider, useMusic } from '../music/music-provider';
 import { TimerApiError } from '../backend/types';
@@ -18,36 +19,6 @@ import { TimerApiError } from '../backend/types';
 const CampaignOverlay = lazy(() => import('../components/campaign-overlay'));
 // Avisos com avatares: só carregado quando há aviso na tela (flag ligada no servidor).
 const AvatarOverlay = lazy(() => import('../components/avatar-overlay'));
-
-/** Teste de vídeo e som (pareamento e TV pareada): carrega o player sob demanda. */
-function VideoSoundTest({ videoId, unlockSound, onResult }: { videoId: string | null; unlockSound: () => Promise<boolean>; onResult?: (text: string) => void }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [result, setResult] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="flex flex-col items-center gap-2" data-testid="video-sound-test">
-      <button
-        className="rounded-lg border border-white/30 px-[1.4vw] py-[1vh] text-[min(2vh,1.3vw)] font-bold text-white hover:bg-white/10"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setResult('Testando…');
-          const soundOk = await unlockSound().catch(() => false);
-          const { testVideoAndSound } = await import('../components/campaign-overlay');
-          const text = await testVideoAndSound(host.current!, videoId, soundOk);
-          setResult(text);
-          onResult?.(text);
-          setBusy(false);
-        }}
-        data-testid="button-test-video"
-      >
-        Testar vídeo e som
-      </button>
-      {result ? <p className="max-w-[60vw] text-center text-[min(1.8vh,1.2vw)] text-white/80" data-testid="video-test-result">{result}</p> : null}
-      <div ref={host} className="pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[320px]" aria-hidden />
-    </div>
-  );
-}
 
 async function beepUnlock(): Promise<boolean> {
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -243,8 +214,7 @@ export function TvPage() {
   if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--z3-graphite)]" data-testid="tv-page">
-      <div className="w-full max-w-[calc(100dvh*16/9)]">
+    <TvViewport>
         <TvStage
           roomName={today.data?.room?.name ?? room?.roomName ?? 'Sala'}
           room={room}
@@ -287,23 +257,12 @@ export function TvPage() {
                 </Suspense>
               ) : null}
               {!unlocked ? (
-                <button
-                  className="absolute right-[3vw] top-[13vh] flex w-fit items-center gap-3 rounded-lg bg-[var(--z3-cyan)] px-[1.6vw] py-[1.2vh] text-[min(2.2vh,1.4vw)] font-extrabold text-[var(--z3-graphite)]"
-                  onClick={async () => { const ok = await cues.unlock(); setUnlocked(ok || cues.audioState === 'unsupported'); requestFullscreen(); }}
-                  data-testid="button-unlock-audio"
-                  autoFocus
-                >
-                  <Volume2 size={22} /> Ativar som e tela cheia
-                </button>
-              ) : null}
-              {!unlocked ? (
-                <div className="absolute right-[3vw] top-[21vh]">
-                  <VideoSoundTest
-                    videoId={campaigns.videoId}
-                    unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
-                    onResult={(text) => campaigns.log('__test__', 'test', text)}
-                  />
-                </div>
+                <TvSetupControls
+                  onUnlock={async () => { const ok = await cues.unlock(); setUnlocked(ok || cues.audioState === 'unsupported'); requestFullscreen(); }}
+                  videoId={campaigns.videoId}
+                  unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
+                  onTestResult={(text) => campaigns.log('__test__', 'test', text)}
+                />
               ) : null}
               {status !== 'online' ? (
                 <div className="absolute left-1/2 top-[12.5vh] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">
@@ -316,7 +275,6 @@ export function TvPage() {
             </>
           }
         />
-      </div>
-    </div>
+    </TvViewport>
   );
 }

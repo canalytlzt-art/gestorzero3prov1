@@ -1,0 +1,58 @@
+import { useRef, useState } from 'react';
+import { Volume2 } from 'lucide-react';
+
+/** Teste de vídeo e som (pareamento e TV pareada): carrega o player sob demanda. */
+export function VideoSoundTest({ videoId, unlockSound, onResult }: { videoId: string | null; unlockSound: () => Promise<boolean>; onResult?: (text: string) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex flex-col items-center gap-2" data-testid="video-sound-test">
+      <button
+        className="rounded-lg border border-white/30 px-[1.4vw] py-[1vh] text-[min(2vh,1.3vw)] font-bold text-white hover:bg-white/10"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setResult('Testando…');
+          const soundOk = await unlockSound().catch(() => false);
+          const { testVideoAndSound } = await import('./campaign-overlay');
+          const text = await testVideoAndSound(host.current!, videoId, soundOk);
+          setResult(text);
+          onResult?.(text);
+          setBusy(false);
+        }}
+        data-testid="button-test-video"
+      >
+        Testar vídeo e som
+      </button>
+      {result ? <p className="max-w-[60vw] text-center text-[min(1.8vh,1.2vw)] text-white/80" data-testid="video-test-result">{result}</p> : null}
+      <div ref={host} className="pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[320px]" aria-hidden />
+    </div>
+  );
+}
+
+export interface TvSetupControlsProps {
+  onUnlock: () => void | Promise<void>;
+  videoId: string | null;
+  unlockSound: () => Promise<boolean>;
+  onTestResult?: (text: string) => void;
+}
+
+/** Botões de preparação da TV ("Ativar som e tela cheia" e "Testar vídeo e som"), até o som ser liberado. */
+export function TvSetupControls({ onUnlock, videoId, unlockSound, onTestResult }: TvSetupControlsProps) {
+  return (
+    <>
+      <button
+        className="absolute right-[3vw] top-[13vh] flex w-fit items-center gap-3 rounded-lg bg-[var(--z3-cyan)] px-[1.6vw] py-[1.2vh] text-[min(2.2vh,1.4vw)] font-extrabold text-[var(--z3-graphite)]"
+        onClick={() => void onUnlock()}
+        data-testid="button-unlock-audio"
+        autoFocus
+      >
+        <Volume2 size={22} /> Ativar som e tela cheia
+      </button>
+      <div className="absolute right-[3vw] top-[21vh]">
+        <VideoSoundTest videoId={videoId} unlockSound={unlockSound} onResult={onTestResult} />
+      </div>
+    </>
+  );
+}

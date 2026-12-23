@@ -406,3 +406,12 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     </div>
   );
 }
+
+/** Moldura da TV em tela cheia: palco 16:9 centralizado no grafite (usada pela TV e pelo laboratório da prévia). */
+export function TvViewport({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--z3-graphite)]" data-testid="tv-page">
+      <div className="w-full max-w-[calc(100dvh*16/9)]">{children}</div>
+    </div>
+  );
+}
