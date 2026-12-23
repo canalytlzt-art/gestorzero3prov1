@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   type Block,
   type ClockPosition,
@@ -110,25 +110,80 @@ const DESC_LINES = 9;
 const DESC_CHARS = 46;
 const DESC_PAGE_MS = 8000;
 
+/**
+ * Coluna da etapa sem nada cortado no meio de uma linha. Quando o conteúdo não cabe (TV em retrato com
+ * cabeçalho, faixa de botões e aviso de conexão, ou textos longos), o palco cede espaço por etapas,
+ * medindo no navegador (quebra real das linhas e rodapé "Parte x de y"):
+ *  1. menos linhas por página na descrição (pagina por linhas inteiras);
+ *  2. descrição oculta quando nem uma linha cabe;
+ *  3. título limitado a 3 e 2 linhas inteiras com reticências (o título completo segue na sequência
+ *     de etapas do rodapé);
+ *  4. RX/Scaled ocultos;
+ *  5. título em 1 linha.
+ * Recomeça do zero quando o texto ou o tamanho da coluna mudam.
+ */
+// Passos depois da descrição: título 3, título 2, sem RX/Scaled, título 1.
+const FALLBACK_STEPS = 4;
+function useStepFit(key: string) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState(0);
+  const [size, setSize] = useState('');
+  const last = useRef('');
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setSize(`${el.clientWidth}x${el.clientHeight}`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const k = `${key}|${size}`;
+    if (k !== last.current) {
+      last.current = k;
+      if (cut !== 0) {
+        setCut(0);
+        return;
+      }
+    }
+    const sec = sectionRef.current;
+    const box = boxRef.current;
+    const over = (el: HTMLElement | null) => !!el && el.scrollHeight > el.clientHeight + 1;
+    if ((over(sec) || over(box)) && cut < DESC_LINES + FALLBACK_STEPS) setCut(cut + 1);
+  });
+  const descLines = Math.max(0, DESC_LINES - cut);
+  // Depois da descrição: título 3 → 2 linhas, RX/Scaled ocultos, título 1 linha.
+  const extra = cut - DESC_LINES;
+  const titleLines = extra <= 0 ? null : extra === 1 ? 3 : extra === 2 ? 2 : extra === 3 ? 2 : 1;
+  const hideVariants = extra >= 3;
+  return { sectionRef, boxRef, descLines, titleLines, hideVariants };
+}
+
 /** Coluna esquerda: série (etapa N/M), tipo, título completo e descrição (quebra linha; longa pagina a cada 8 s). */
 function StepInfo({ block, index, total, active, nowMs }: { block: Block; index: number; total: number; active: boolean; nowMs: number }) {
-  const pages = paginateDescription(stepText(block), DESC_LINES, DESC_CHARS);
+  const text = stepText(block);
+  const title = block.name.trim() || categoryLabel(block);
+  const fit = useStepFit(`${title}|${text}|${block.variants.rx}|${block.variants.scaled}`);
+  const pages = fit.descLines > 0 ? paginateDescription(text, fit.descLines, DESC_CHARS) : [];
   const page = pages.length > 1 ? Math.floor(nowMs / DESC_PAGE_MS) % pages.length : 0;
+  const clamp = fit.titleLines ? { display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, WebkitLineClamp: fit.titleLines, overflow: 'hidden' } : undefined;
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-col gap-[1.6vh] overflow-hidden" data-testid="tv-step-info">
-      <div className="flex flex-wrap items-center gap-[0.8vw]">
+    <section ref={fit.sectionRef} className="flex h-full min-h-0 min-w-0 flex-col gap-[1.6vh] overflow-hidden" data-testid="tv-step-info" data-desc-lines={fit.descLines} data-title-lines={fit.titleLines ?? ''}>
+      <div className="flex shrink-0 flex-wrap items-center gap-[0.8vw]">
         <span className="z3-digits text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.12em] text-white/60 tv-portrait:text-[min(2.2vh,3.4vw)]" data-testid="tv-step-series">Etapa {index + 1}/{total}</span>
         <CategoryTag block={block} active={active} dark size="lg" />
         <span className="text-[min(2.4vh,1.5vw)] font-bold uppercase tracking-[0.1em] text-[var(--z3-cyan)] tv-portrait:text-[min(2.2vh,3.4vw)]">{timerSummary(block)}</span>
       </div>
-      <h2 className="break-words font-[family-name:var(--z3-font-display)] text-[min(6vh,3.6vw)] font-extrabold leading-[1.04] tracking-[-0.03em] tv-portrait:text-[min(4.4vh,6.6vw)]" data-testid="tv-step-title">{block.name.trim() || categoryLabel(block)}</h2>
-      {pages.length ? (
-        <div className="min-h-0 flex-1 overflow-hidden" data-testid="tv-description">
-          <p className="whitespace-pre-line break-words text-[min(3.6vh,2.2vw)] font-semibold leading-snug tv-portrait:text-[min(2.8vh,4.2vw)]">{pages[page]}</p>
-          {pages.length > 1 ? <p className="mt-[1vh] text-[min(1.8vh,1.1vw)] font-bold uppercase tracking-[0.14em] text-white/50" data-testid="tv-description-page">Parte {page + 1} de {pages.length}</p> : null}
-        </div>
-      ) : <div className="flex-1" />}
-      {block.variants.rx || block.variants.scaled ? (
+      <h2 className="shrink-0 break-words font-[family-name:var(--z3-font-display)] text-[min(6vh,3.6vw)] font-extrabold leading-[1.04] tracking-[-0.03em] tv-portrait:text-[min(4.4vh,6.6vw)]" style={clamp} title={title} data-testid="tv-step-title">{title}</h2>
+      <div ref={fit.boxRef} className="min-h-0 flex-1 overflow-hidden" data-testid="tv-description">
+        {pages.length ? (
+          <>
+            <p className="whitespace-pre-line break-words text-[min(3.6vh,2.2vw)] font-semibold leading-snug tv-portrait:text-[min(2.8vh,4.2vw)]">{pages[page]}</p>
+            {pages.length > 1 ? <p className="mt-[1vh] text-[min(1.8vh,1.1vw)] font-bold uppercase tracking-[0.14em] text-white/50" data-testid="tv-description-page">Parte {page + 1} de {pages.length}</p> : null}
+          </>
+        ) : null}
+      </div>
+      {!fit.hideVariants && (block.variants.rx || block.variants.scaled) ? (
         <div className="grid shrink-0 grid-cols-2 gap-[1vw] text-[min(2.4vh,1.5vw)] tv-portrait:text-[min(2vh,3vw)]">
           {block.variants.rx ? <div className="rounded-[0.7vw] border border-white/10 p-[1vh_1vw]"><b className="mr-[0.5vw] text-[var(--z3-cyan)]">RX</b>{block.variants.rx}</div> : null}
           {block.variants.scaled ? <div className="rounded-[0.7vw] border border-[var(--z3-purple)]/40 p-[1vh_1vw]"><b className="mr-[0.5vw] text-[#c4adf8]">SCALED</b>{block.variants.scaled}</div> : null}
