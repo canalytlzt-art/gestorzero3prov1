@@ -1,4 +1,4 @@
-﻿# C — Mascote 03 Corte ciano
+# C — Mascote 03 Corte ciano
 
 Branch local `canalytlzt-art/feat-timer-avatares-corte`, base `f98cb1b`, checkout `darter/gestorzero3prov1` ligado a `orca/projects/gestorzero3prov1`.
 
@@ -11,23 +11,39 @@ As poses derivam de Bonecos/v2-ciano/Estados. Os originais ficaram intactos. O 0
 
 Lançamentos compara centavos no mesmo mês e alvo. O alvo aparece na passagem de abaixo para pelo menos 100% enquanto o resumo está montado. Check-in anima após salvar contagens iguais de presenças e vagas, exceto edição já lotada ou percentual legado. Falha no formulário e consulta com erro, vazia ou demorando mais de 300 ms no Scoreboard têm poses próprias.
 
-**Pendência de dados.** O Scoreboard desta base não fornece PR nem classificação. O ponto de montagem escuta eventos confirmados e mostra a mensagem por quatro segundos, tempo de exposição escolhido para a prévia. Nenhuma regra de recorde foi inferida. Para reproduzir em /scoreboard com dados fictícios, execute uma linha por vez.
+**Pendência de dados.** A segunda verificação encontrou somente totais e agrupamentos por produto, mês, dia e semana em `lib/api-spec/openapi.yaml` (SalesScoreboard). Em `src/worker/sales.ts`, getScoreboard ordena os produtos por nome via localeCompare. Em `src/lib/sales-utils.ts`, getSalesGoalComparison compara receita líquida e alvo. Nenhum desses resultados identifica recorde pessoal ou posição anterior e atual de uma pessoa. As migrações e os tipos da API também não definem esses eventos. Por isso não há produtor automático de PR ou subida de posição nesta entrega. Vincular a uma fonte de conquistas confirmadas quando existir, com ID de evento e estado. O ponto de montagem escuta eventos confirmados e mostra a mensagem por quatro segundos, tempo de exposição escolhido para a prévia. Nenhuma regra de recorde foi inferida. Para reproduzir em /scoreboard com dados fictícios, execute uma linha por vez.
 
 ```js
 window.dispatchEvent(new CustomEvent('z3:conquista', {detail:{id:'teste-1',estado:'pr'}}))
 window.dispatchEvent(new CustomEvent('z3:conquista', {detail:{id:'teste-2',estado:'ranking'}}))
 ```
 
+## Testes pela interface do Gestor
+
+Commit `a02e09a` com o teste `src/features/mascote/gatilhos.e2e.cjs` e duas capturas. Os dois fluxos passaram em Chrome headless com perfil temporário e SQLite em memória. O teste preenche os formulários, espera a atualização das consultas e verifica os SVGs. Não dispara eventos artificiais de conquista nesses fluxos.
+
+1. [Meta atingida](C-meta.png). Com saldo inicial de R$ 11.492,20 e alvo de R$ 22.000,00, uma venda de R$ 10.507,79 deixou R$ 0,01 pendente. A tela já arredondava para 100,0%, mas o 03 permaneceu oculto. Uma segunda venda de R$ 0,01 ativou o alvo. Recarregar a página não repetiu a conquista.
+2. [Aula lotada](C-lotado.png). A criação da Turma Corte 03 com 17/18 não ativou o sinal. A edição para 18/18 mostrou a barra e a mensagem de lotação. Uma alteração posterior só no nome, mantendo 18/18, não repetiu a conquista.
+
+Para repetir, inicie uma prévia nova na raiz com `node scripts/dev/timer-demo.mjs 5197`. Em outro PowerShell na raiz, use Chrome instalado e Playwright isolado do repositório. O teste exige a faixa de dados fictícios antes de preencher cada página e regrava os dois prints.
+
+```powershell
+$tools = Join-Path $env:TEMP 'zero3-mascote-e2e'
+npm.cmd install --prefix $tools --no-save playwright-core@1.66.1
+$env:NODE_PATH = Join-Path $tools 'node_modules'
+node artifacts/zero3-pro-vendas/src/features/mascote/gatilhos.e2e.cjs 5197
+```
+
 ## Patch sugerido para o integrador do Timer/TV
 
-Em `src/features/timer/pages/tv-page.tsx`, acrescente o import e insira o segundo trecho como primeiro filho do fragmento de `overlay={<>…</>}` passado a TvStage, antes de NoticeOverlay. Preserve os demais filhos e os textos de fase. O teste de prioridade precisa estar nesta página porque o fragmento existe inclusive sem avisos.
+Revalidado no checkout desta branch, sem aplicação. Em `src/features/timer/pages/tv-page.tsx`, acrescente o import e insira o segundo trecho como primeiro filho do fragmento de `overlay={<>…</>}` passado a TvStage, antes de NoticeOverlay. Preserve os demais filhos e os textos de fase. O teste de prioridade precisa estar nesta página porque o fragmento existe inclusive sem avisos.
 
 ```tsx
 import { MascoteTimer } from '@/features/mascote/timer'
 ```
 
 ```tsx
-{pos && !avatars.active && !campaigns.active && !activeNotice && (
+{pos && !warningShown && !avatars.active && !campaigns.active && !activeNotice && (
   <div className="pointer-events-none absolute right-[3vw] top-[12vh] w-[min(9vh,7vw)]">
     <MascoteTimer pos={pos} />
   </div>
@@ -43,7 +59,7 @@ No painel do coach use o mesmo import e `{pos && <MascoteTimer pos={pos} />}` ju
 | Typecheck e build Vite do Gestor | — | passaram |
 | Mascote | — | 17/17 |
 | Motor e acesso | 108/108 | 108/108 |
-| Worker local | 44/44 | 44/44 na repetição, primeiro teste de persistência excedeu 5 s na execução concorrente |
+| Worker local | 44/44 | 44/44 na nova rodada |
 | npm run test | 258 passaram, 4 falhas, 1 pulado | mesmos números, quatro exportações XLSX sem python3 no Windows |
 
 Para os testes novos, na pasta do app em PowerShell, use `$env:PORT='5197'` e `./node_modules/.bin/vitest.cmd run --config vite.config.ts src/features/mascote/mascote.test.ts`. Vite em desenvolvimento avisa sobre importação de public com ?raw. O SVG inline foi verificado no Chrome. O build registra avisos de mapas de origem em select e label e pacotes acima de 500 kB.
@@ -53,4 +69,4 @@ Na raiz execute `node scripts/dev/timer-demo.mjs 5197`. Chrome headless isolado 
 - [Card branco, movimento reduzido, zero animações](C-card.png) em `/?mascote=card`.
 - [Fundo grafite, movimento habilitado](C-tv.png) em `/?mascote=tv`.
 
-As capturas mostram a galeria de desenvolvimento. Faltam validar a travessia da meta e a última vaga de ponta a ponta, ligar a origem dos eventos de conquista e testar o patch em TV física. Sem Cloudflare ou Clerk reais, deploy ou dados de produção.
+As capturas mostram a galeria de desenvolvimento. Faltam ligar a origem dos eventos de conquista e testar o patch em TV física. Sem Cloudflare ou Clerk reais, deploy ou dados de produção.
