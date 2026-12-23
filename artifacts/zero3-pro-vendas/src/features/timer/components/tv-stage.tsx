@@ -111,23 +111,45 @@ const DESC_CHARS = 46;
 const DESC_PAGE_MS = 8000;
 
 /**
- * Coluna da etapa sem nada cortado no meio de uma linha. Quando o conteúdo não cabe (TV em retrato com
- * cabeçalho, faixa de botões e aviso de conexão, ou textos longos), o palco cede espaço por etapas,
- * medindo no navegador (quebra real das linhas e rodapé "Parte x de y"):
- *  1. menos linhas por página na descrição (pagina por linhas inteiras);
- *  2. descrição oculta quando nem uma linha cabe;
- *  3. título limitado a 3 e 2 linhas inteiras com reticências (o título completo segue na sequência
- *     de etapas do rodapé);
- *  4. RX/Scaled ocultos;
- *  5. título em 1 linha.
- * Recomeça do zero quando o texto ou o tamanho da coluna mudam.
+ * Coluna da etapa sem nada cortado no meio de uma linha e sem nunca esconder a descrição (movimentos,
+ * cargas, RX/Scaled). Quando o conteúdo não cabe (TV em retrato com cabeçalho, faixa de botões e aviso
+ * de conexão, ou textos longos), o palco cede espaço nesta ordem, medindo no navegador (quebra real das
+ * linhas e rodapé "Parte x de y"). Em retrato:
+ *  1. título limitado a 2 e depois 1 linha inteira, com reticências (o título completo segue na
+ *     sequência de etapas do rodapé);
+ *  2. menos linhas por página na descrição, até 2 (pagina por linhas inteiras, "Parte x de y" roda a cada 8 s);
+ *  3. RX/Scaled passam a entrar nas páginas da descrição;
+ *  4. 1 linha por página;
+ *  5. modo compacto: sem a linha "Etapa N/M · tipo" (o painel de tempo e o rodapé já mostram) e com
+ *     espaçamentos menores.
+ * Em paisagem a ordem troca 1 e 2: a descrição pagina mais antes de tocar no título, que costuma caber
+ * inteiro (só uma página longa que quebra em mais linhas visuais aciona o ajuste).
+ * A descrição nunca vai a 0 linhas. Recomeça do zero quando o texto, o tamanho ou a orientação mudam.
  */
-// Passos depois da descrição: título 3, título 2, sem RX/Scaled, título 1.
-const FALLBACK_STEPS = 4;
-function useStepFit(key: string) {
+type StepFitLevel = { titleLines: 1 | 2 | null; descLines: number; mergeVariants: boolean; compact: boolean };
+const descSteps = (titleLines: 1 | 2 | null) => Array.from({ length: DESC_LINES - 1 }, (_, i): StepFitLevel => ({ titleLines, descLines: DESC_LINES - i, mergeVariants: false, compact: false }));
+const STEP_FIT_TAIL: StepFitLevel[] = [
+  { titleLines: 1, descLines: 2, mergeVariants: true, compact: false },
+  { titleLines: 1, descLines: 1, mergeVariants: true, compact: false },
+  { titleLines: 1, descLines: 1, mergeVariants: true, compact: true },
+];
+const STEP_FIT_PORTRAIT: StepFitLevel[] = [
+  { titleLines: null, descLines: DESC_LINES, mergeVariants: false, compact: false },
+  { titleLines: 2, descLines: DESC_LINES, mergeVariants: false, compact: false },
+  ...descSteps(1),
+  ...STEP_FIT_TAIL,
+];
+const STEP_FIT_LANDSCAPE: StepFitLevel[] = [
+  ...descSteps(null),
+  { titleLines: 2, descLines: 2, mergeVariants: false, compact: false },
+  { titleLines: 1, descLines: 2, mergeVariants: false, compact: false },
+  ...STEP_FIT_TAIL,
+];
+function useStepFit(key: string, portrait: boolean) {
+  const levels = portrait ? STEP_FIT_PORTRAIT : STEP_FIT_LANDSCAPE;
   const sectionRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const [cut, setCut] = useState(0);
+  const [level, setLevel] = useState(0);
   const [size, setSize] = useState('');
   const last = useRef('');
   useEffect(() => {
@@ -138,53 +160,53 @@ function useStepFit(key: string) {
     return () => ro.disconnect();
   }, []);
   useLayoutEffect(() => {
-    const k = `${key}|${size}`;
+    const k = `${key}|${size}|${portrait ? 'p' : 'l'}`;
     if (k !== last.current) {
       last.current = k;
-      if (cut !== 0) {
-        setCut(0);
+      if (level !== 0) {
+        setLevel(0);
         return;
       }
     }
     const sec = sectionRef.current;
     const box = boxRef.current;
     const over = (el: HTMLElement | null) => !!el && el.scrollHeight > el.clientHeight + 1;
-    if ((over(sec) || over(box)) && cut < DESC_LINES + FALLBACK_STEPS) setCut(cut + 1);
+    if ((over(sec) || over(box)) && level < levels.length - 1) setLevel(level + 1);
   });
-  const descLines = Math.max(0, DESC_LINES - cut);
-  // Depois da descrição: título 3 → 2 linhas, RX/Scaled ocultos, título 1 linha.
-  const extra = cut - DESC_LINES;
-  const titleLines = extra <= 0 ? null : extra === 1 ? 3 : extra === 2 ? 2 : extra === 3 ? 2 : 1;
-  const hideVariants = extra >= 3;
-  return { sectionRef, boxRef, descLines, titleLines, hideVariants };
+  return { sectionRef, boxRef, ...levels[Math.min(level, levels.length - 1)] };
 }
 
 /** Coluna esquerda: série (etapa N/M), tipo, título completo e descrição (quebra linha; longa pagina a cada 8 s). */
-function StepInfo({ block, index, total, active, nowMs }: { block: Block; index: number; total: number; active: boolean; nowMs: number }) {
-  const text = stepText(block);
+function StepInfo({ block, index, total, active, nowMs, portrait }: { block: Block; index: number; total: number; active: boolean; nowMs: number; portrait: boolean }) {
+  const base = stepText(block);
   const title = block.name.trim() || categoryLabel(block);
-  const fit = useStepFit(`${title}|${text}|${block.variants.rx}|${block.variants.scaled}`);
-  const pages = fit.descLines > 0 ? paginateDescription(text, fit.descLines, DESC_CHARS) : [];
+  const hasVariants = !!(block.variants.rx || block.variants.scaled);
+  const fit = useStepFit(`${title}|${base}|${block.variants.rx}|${block.variants.scaled}`, portrait);
+  const variantsText = [block.variants.rx ? `RX: ${block.variants.rx}` : '', block.variants.scaled ? `SCALED: ${block.variants.scaled}` : ''].filter(Boolean).join('\n');
+  const text = fit.mergeVariants && variantsText ? [base, variantsText].filter(Boolean).join('\n\n') : base;
+  const pages = paginateDescription(text, fit.descLines, DESC_CHARS);
   const page = pages.length > 1 ? Math.floor(nowMs / DESC_PAGE_MS) % pages.length : 0;
   const clamp = fit.titleLines ? { display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, WebkitLineClamp: fit.titleLines, overflow: 'hidden' } : undefined;
   return (
-    <section ref={fit.sectionRef} className="flex h-full min-h-0 min-w-0 flex-col gap-[1.6vh] overflow-hidden" data-testid="tv-step-info" data-desc-lines={fit.descLines} data-title-lines={fit.titleLines ?? ''}>
-      <div className="flex shrink-0 flex-wrap items-center gap-[0.8vw]">
-        <span className="z3-digits text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.12em] text-white/60 tv-portrait:text-[min(2.2vh,3.4vw)]" data-testid="tv-step-series">Etapa {index + 1}/{total}</span>
-        <CategoryTag block={block} active={active} dark size="lg" />
-        <span className="text-[min(2.4vh,1.5vw)] font-bold uppercase tracking-[0.1em] text-[var(--z3-cyan)] tv-portrait:text-[min(2.2vh,3.4vw)]">{timerSummary(block)}</span>
-      </div>
+    <section ref={fit.sectionRef} className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden ${fit.compact ? 'gap-[0.6vh]' : 'gap-[1.6vh]'}`} data-testid="tv-step-info" data-desc-lines={pages.length ? fit.descLines : 0} data-title-lines={fit.titleLines ?? ''} data-compact={fit.compact ? '1' : undefined}>
+      {fit.compact ? null : (
+        <div className="flex shrink-0 flex-wrap items-center gap-[0.8vw]">
+          <span className="z3-digits text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.12em] text-white/60 tv-portrait:text-[min(2.2vh,3.4vw)]" data-testid="tv-step-series">Etapa {index + 1}/{total}</span>
+          <CategoryTag block={block} active={active} dark size="lg" />
+          <span className="text-[min(2.4vh,1.5vw)] font-bold uppercase tracking-[0.1em] text-[var(--z3-cyan)] tv-portrait:text-[min(2.2vh,3.4vw)]">{timerSummary(block)}</span>
+        </div>
+      )}
       <h2 className="shrink-0 break-words font-[family-name:var(--z3-font-display)] text-[min(6vh,3.6vw)] font-extrabold leading-[1.04] tracking-[-0.03em] tv-portrait:text-[min(4.4vh,6.6vw)]" style={clamp} title={title} data-testid="tv-step-title">{title}</h2>
       <div ref={fit.boxRef} className="min-h-0 flex-1 overflow-hidden" data-testid="tv-description">
         {pages.length ? (
           <>
-            <p className="whitespace-pre-line break-words text-[min(3.6vh,2.2vw)] font-semibold leading-snug tv-portrait:text-[min(2.8vh,4.2vw)]">{pages[page]}</p>
-            {pages.length > 1 ? <p className="mt-[1vh] text-[min(1.8vh,1.1vw)] font-bold uppercase tracking-[0.14em] text-white/50" data-testid="tv-description-page">Parte {page + 1} de {pages.length}</p> : null}
+            <p className="whitespace-pre-line break-words text-[min(3.6vh,2.2vw)] font-semibold leading-snug tv-portrait:text-[min(2.8vh,4.2vw)]" data-testid="tv-description-text">{pages[page]}</p>
+            {pages.length > 1 ? <p className={`${fit.compact ? 'mt-[0.3vh]' : 'mt-[1vh]'} text-[min(1.8vh,1.1vw)] font-bold uppercase tracking-[0.14em] text-white/50`} data-testid="tv-description-page">Parte {page + 1} de {pages.length}</p> : null}
           </>
         ) : null}
       </div>
-      {!fit.hideVariants && (block.variants.rx || block.variants.scaled) ? (
-        <div className="grid shrink-0 grid-cols-2 gap-[1vw] text-[min(2.4vh,1.5vw)] tv-portrait:text-[min(2vh,3vw)]">
+      {!fit.mergeVariants && hasVariants ? (
+        <div className="grid shrink-0 grid-cols-2 gap-[1vw] text-[min(2.4vh,1.5vw)] tv-portrait:text-[min(2vh,3vw)]" data-testid="tv-variants">
           {block.variants.rx ? <div className="rounded-[0.7vw] border border-white/10 p-[1vh_1vw]"><b className="mr-[0.5vw] text-[var(--z3-cyan)]">RX</b>{block.variants.rx}</div> : null}
           {block.variants.scaled ? <div className="rounded-[0.7vw] border border-[var(--z3-purple)]/40 p-[1vh_1vw]"><b className="mr-[0.5vw] text-[#c4adf8]">SCALED</b>{block.variants.scaled}</div> : null}
         </div>
@@ -494,7 +516,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
             ))}
           </div>
         ) : shownBlock ? (
-          <StepInfo block={shownBlock} index={blocks.indexOf(shownBlock)} total={blocks.length} active={shownBlock.id === currentBlock?.id} nowMs={nowMs} />
+          <StepInfo block={shownBlock} index={blocks.indexOf(shownBlock)} total={blocks.length} active={shownBlock.id === currentBlock?.id} nowMs={nowMs} portrait={portrait} />
         ) : <div />}
         {shownNotice && !overStage ? <NoticeOverlay active={shownNotice} dock="cell" preview={preview} /> : null}
         </div>
