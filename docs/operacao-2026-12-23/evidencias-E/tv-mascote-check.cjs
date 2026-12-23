@@ -36,6 +36,8 @@ const cases = [
   ['preparacao-com-botoes-config', 'estado=preparacao&controles=1', 'aquecimento'],
   ['andamento-offline-com-botoes', 'estado=andamento&controles=1&offline=1', 'esforco'],
   ['andamento-offline', 'estado=andamento&offline=1', 'esforco'],
+  ['andamento-longo-offline-com-botoes', 'estado=andamento&longo=1&controles=1&offline=1', 'esforco'],
+  ['preparacao-longo-offline-com-botoes', 'estado=preparacao&longo=1&controles=1&offline=1', 'aquecimento'],
 ];
 const OTHERS = ['tv-time-panel', 'tv-header-actions', 'tv-transition-warning', 'tv-step-info', 'tv-sequence', 'tv-next-step', 'tv-offline'];
 
@@ -58,8 +60,9 @@ const OTHERS = ['tv-time-panel', 'tv-header-actions', 'tv-transition-warning', '
         const rect = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
         const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
         const tt = document.querySelector("[data-testid=tv-header-title]"); const trunc = tt ? tt.scrollWidth > tt.clientWidth + 1 : false;
+        const dd = document.querySelector("[data-testid=tv-description]"); const si = document.querySelector("[data-testid=tv-step-info]"); const clip = Math.max(dd ? dd.scrollHeight - dd.clientHeight : 0, si ? si.scrollHeight - si.clientHeight : 0, 0);
         const m = document.querySelector('[data-testid=tv-mascote] .z3-mascote');
-        if (!m) return { pose: null, trunc };
+        if (!m) return { pose: null, trunc, clip };
         const mr = rect(m);
         const overlaps = [];
         for (const id of OTHERS) for (const el of document.querySelectorAll(`[data-testid=${id}]`)) if (hit(mr, rect(el))) overlaps.push(id);
@@ -74,14 +77,14 @@ const OTHERS = ['tv-time-panel', 'tv-header-actions', 'tv-transition-warning', '
         const hr = rect(header);
         const inside = mr.t >= hr.t - 0.5 && mr.b <= hr.b + 0.5 && mr.l >= 0 && mr.r <= window.innerWidth + 0.5;
         const pose = [...m.classList].find((c) => c.startsWith('z3-m-'))?.slice(5) ?? '?';
-        return { pose, trunc, overlaps, inside, w: Math.round(mr.r - mr.l), h: Math.round(mr.b - mr.t) };
+        return { pose, trunc, clip, overlaps, inside, w: Math.round(mr.r - mr.l), h: Math.round(mr.b - mr.t) };
       }, OTHERS);
       const expected = pose;
-      const ok = r.pose === expected && (!r.overlaps || r.overlaps.length === 0) && (r.pose === null || r.inside);
+      const ok = r.clip <= 1 && r.pose === expected && (!r.overlaps || r.overlaps.length === 0) && (r.pose === null || r.inside);
       if (!ok) fail++;
       const file = `${w}x${h}-${name}.jpg`;
       await page.screenshot({ path: path.join(out, file), type: 'jpeg', quality: 80 });
-      rows.push(`${ok ? 'OK  ' : 'FAIL'} ${w}x${h} ${name}: esperado=${expected} obtido=${r.pose}${r.pose ? ` ${r.w}x${r.h}px no cabeçalho=${r.inside} sobreposições=${JSON.stringify(r.overlaps)}` : ''} títuloTruncado=${r.trunc}`);
+      rows.push(`${ok ? 'OK  ' : 'FAIL'} ${w}x${h} ${name}: esperado=${expected} obtido=${r.pose}${r.pose ? ` ${r.w}x${r.h}px no cabeçalho=${r.inside} sobreposições=${JSON.stringify(r.overlaps)}` : ''} títuloTruncado=${r.trunc} descriçãoCortada=${r.clip}px`);
     }
   }
   await ctx.close();
