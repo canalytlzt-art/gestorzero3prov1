@@ -4,6 +4,7 @@ import {
   type CommandResult,
   type RoomCommandInput,
   type RoomState,
+  acceptRoomState,
   roomCommandSchema,
 } from '@workspace/timer-engine';
 import { useTimer } from '../context';
@@ -90,7 +91,7 @@ export function useRoom(roomId: string | null | undefined, options: { asDisplay?
         if (message.type === 'state') {
           clock.weak(message.serverNow);
           // Nunca regride: ignora estados mais antigos que o atual.
-          if (!roomRef.current || message.room.version >= roomRef.current.version || message.room.roomId !== roomRef.current.roomId) {
+          if (acceptRoomState(roomRef.current, message.room)) {
             roomRef.current = message.room;
             setRoom(message.room);
           }
@@ -152,8 +153,11 @@ export function useRoom(roomId: string | null | undefined, options: { asDisplay?
           backend
             .sendCommand(roomId, envelope)
             .then((response) => {
-              roomRef.current = response.room;
-              setRoom(response.room);
+              // A resposta HTTP pode chegar depois de um broadcast mais novo: nunca regride.
+              if (acceptRoomState(roomRef.current, response.room)) {
+                roomRef.current = response.room;
+                setRoom(response.room);
+              }
               return response.result;
             })
             .catch((error: Error) => ({ ok: false, code: 'not_found' as const, message: error.message }))

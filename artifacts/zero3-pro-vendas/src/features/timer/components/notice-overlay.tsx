@@ -58,7 +58,18 @@ export function useNoticeDisplay(notices: Notice[], roomId: string | null, pos: 
   return active;
 }
 
-export function NoticeOverlay({ active, preview = false }: { active: ActiveNotice | null; preview?: boolean }) {
+/**
+ * Onde a faixa/painel lateral do aviso fica no palco da TV (fullscreen e modal sempre cobrem o palco):
+ * - stage: palco inteiro (prévias e telas sem coluna de tempo).
+ * - column: só a coluna da esquerda (etapa/programação). A coluna da direita — painel de tempo,
+ *   Horário de Brasília, Próxima aula e avisos — nunca é coberta. Em retrato: faixa embaixo do painel.
+ * - flow: dentro do fluxo, abaixo do cronômetro máximo (empurra, não cobre).
+ * - cell: ocupa só a célula onde é desenhado (célula da etapa no layout de duas colunas). Em retrato
+ *   a célula fica abaixo do painel de tempo, então o aviso nunca o alcança, qualquer que seja a altura do painel.
+ */
+export type NoticeDock = 'stage' | 'column' | 'flow' | 'cell';
+
+export function NoticeOverlay({ active, preview = false, dock = 'stage' }: { active: ActiveNotice | null; preview?: boolean; dock?: NoticeDock }) {
   if (!active) return null;
   const { notice, presentation } = active;
   const anim = `z3-notice-${notice.animation}`;
@@ -69,11 +80,11 @@ export function NoticeOverlay({ active, preview = false }: { active: ActiveNotic
       {notice.message ? <p className="mt-[0.6vh] whitespace-pre-line font-semibold leading-snug text-white/85">{notice.message}</p> : null}
     </>
   );
-  const common = `pointer-events-none absolute z-30 text-white ${anim}`;
-  const testId = { 'data-testid': 'tv-notice', 'data-presentation': presentation } as const;
+  const common = `pointer-events-none z-30 text-white ${anim}`;
+  const testId = { 'data-testid': 'tv-notice', 'data-presentation': presentation, 'data-dock': dock } as const;
   if (presentation === 'fullscreen') {
     return (
-      <div className={`${common} inset-0 flex flex-col items-center justify-center gap-[3vh] bg-[var(--z3-graphite)] px-[8vw] text-center`} {...testId}>
+      <div className={`${common} absolute inset-0 flex flex-col items-center justify-center gap-[3vh] bg-[var(--z3-graphite)] px-[8vw] text-center`} {...testId}>
         <BrandLogo tone="dark" height={preview ? '5vh' : '7vh'} />
         <div className="text-[min(6vh,3.8vw)] [&>p:first-child]:text-[min(2.2vh,1.4vw)]">{body}</div>
       </div>
@@ -81,22 +92,46 @@ export function NoticeOverlay({ active, preview = false }: { active: ActiveNotic
   }
   if (presentation === 'modal') {
     return (
-      <div className={`${common} inset-0 grid place-items-center bg-black/55`} {...testId}>
+      <div className={`${common} absolute inset-0 grid place-items-center bg-black/55`} {...testId}>
         <div className="w-[56vw] rounded-[1.2vw] border border-[var(--z3-purple)]/60 bg-[var(--z3-graphite-2)] p-[4vh_3vw] text-[min(4.4vh,2.8vw)] shadow-2xl">{body}</div>
       </div>
     );
   }
-  if (presentation === 'side') {
-    return (
-      <div className={`${common} bottom-[17vh] right-[2vw] top-[13vh] flex w-[28vw] flex-col justify-center rounded-[1vw] border-l-[0.4vw] border-[var(--z3-purple)] bg-[var(--z3-graphite-2)]/95 p-[3vh_1.6vw] text-[min(3.4vh,2.1vw)]`} {...testId}>
-        {body}
-      </div>
-    );
-  }
-  return (
-    <div className={`${common} inset-x-[2vw] bottom-[16vh] flex items-center gap-[2vw] rounded-[1vw] border border-[var(--z3-cyan)]/40 bg-[var(--z3-graphite-2)]/95 px-[2vw] py-[1.8vh] text-[min(3vh,1.9vw)]`} {...testId}>
+  const bandBox = 'flex items-center gap-[2vw] rounded-[1vw] border border-[var(--z3-cyan)]/40 bg-[var(--z3-graphite-2)] px-[2vw] py-[1.8vh] text-[min(3vh,1.9vw)]';
+  const band = (position: string) => (
+    <div className={`${common} ${position} ${bandBox}`} {...testId}>
       <span className="h-[5vh] w-[0.35vw] shrink-0 rounded-full bg-[var(--z3-cyan)]" aria-hidden />
       <div className="min-w-0">{body}</div>
     </div>
   );
+  if (dock === 'flow') return band('relative w-full shrink-0');
+  if (dock === 'cell') {
+    if (presentation === 'side') {
+      return (
+        <div className={`${common} absolute inset-0 flex flex-col justify-center overflow-hidden rounded-[1vw] border-l-[0.4vw] border-[var(--z3-purple)] bg-[var(--z3-graphite-2)] p-[3vh_2vw] text-[min(4vh,2.5vw)] tv-portrait:text-[min(3vh,3.4vw)]`} {...testId}>
+          {body}
+        </div>
+      );
+    }
+    return band('absolute inset-x-0 bottom-0 max-h-full overflow-hidden tv-portrait:text-[min(3vh,3.4vw)]');
+  }
+  if (dock === 'column') {
+    // Coluna esquerda do palco = 3vw de margem até 3vw + 34vw (painel) + 2,4vw (vão) da direita.
+    if (presentation === 'side') {
+      return (
+        <div className={`${common} absolute bottom-[3vh] left-[3vw] right-[39.4vw] top-[3vh] flex flex-col justify-center overflow-hidden rounded-[1vw] border-l-[0.4vw] border-[var(--z3-purple)] bg-[var(--z3-graphite-2)] p-[3vh_2vw] text-[min(4vh,2.5vw)] tv-portrait:right-[3vw] tv-portrait:top-auto tv-portrait:max-h-[40%] tv-portrait:text-[min(3vh,3.4vw)]`} {...testId}>
+          {body}
+        </div>
+      );
+    }
+    return band('absolute bottom-[3vh] left-[3vw] right-[39.4vw] max-h-[60%] overflow-hidden tv-portrait:right-[3vw] tv-portrait:text-[min(3vh,3.4vw)]');
+  }
+  if (presentation === 'side') {
+    return (
+      <div className={`${common} absolute bottom-[17vh] right-[2vw] top-[13vh] flex w-[28vw] flex-col justify-center rounded-[1vw] border-l-[0.4vw] border-[var(--z3-purple)] bg-[var(--z3-graphite-2)]/95 p-[3vh_1.6vw] text-[min(3.4vh,2.1vw)]`} {...testId}>
+        {body}
+      </div>
+    );
+  }
+  return band('absolute inset-x-[2vw] bottom-[16vh]');
 }

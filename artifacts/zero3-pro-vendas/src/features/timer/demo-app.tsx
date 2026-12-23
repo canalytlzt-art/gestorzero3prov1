@@ -3,6 +3,7 @@ import { useLocation } from 'wouter';
 import { TimerProvider } from './context';
 import type { TimerBackend } from './backend/types';
 import { TvPage } from './pages/tv-page';
+import { TvLab } from './tv-lab';
 import { TimerRoutes } from './timer-module';
 import { BrandLogo } from '@/components/brand-logo';
 
@@ -11,6 +12,10 @@ import { BrandLogo } from '@/components/brand-logo';
 export function DemoTimerApp({ backend, roleSwitcher }: { backend: TimerBackend; roleSwitcher: ReactNode }) {
   const [location] = useLocation();
   const content = useMemo(() => <TimerRoutes />, []);
+  if (location.startsWith('/demo/tv-lab')) {
+    // Laboratório de layout da TV (estados fixos, dados fictícios).
+    return <TimerProvider backend={backend} base="/demo/timer" tvPath="/demo/tv"><TvLab /></TimerProvider>;
+  }
   if (location.startsWith('/demo/tv')) {
     return (
       <TimerProvider backend={backend} base="/demo/timer" tvPath="/demo/tv">

@@ -19,7 +19,6 @@ import {
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { useRoom } from '../live/use-room';
 import { TvStage } from '../components/tv-stage';
-import { NoticeOverlay } from '../components/notice-overlay';
 // V1.6: painel de campanhas só para quem administra a TV (fora do bundle do Coach).
 // Avisos com avatares (Gabriel/Guilherme): só Gestor; o backend valida de novo.
 const AvatarNoticesPanel = lazy(() => import('../components/avatar-notices-panel').then((m) => ({ default: m.AvatarNoticesPanel })));
@@ -124,7 +123,7 @@ function NoticeForm({ initial, rooms, onSave, onCancel, saving }: { initial: Not
       </div>
       <p className="text-xs text-[var(--z3-text-3)]">Durante uma atividade, telas cheias e modais viram faixa inferior para manter o cronômetro visível. Em preparação, largada, últimos segundos e transições, o aviso é adiado.</p>
       <div className="overflow-hidden rounded-[16px]">
-        <TvStage roomName="Prévia" room={null} pos={null} nowMs={Date.now()} preview idle={{ title: 'Prévia do aviso', subtitle: 'Tela de espera', content: null }} overlay={<NoticeOverlay preview active={{ notice: n, presentation: n.presentation, key: 'preview', until: Infinity }} />} />
+        <TvStage roomName="Prévia" room={null} pos={null} nowMs={Date.now()} preview idle={{ title: 'Prévia do aviso', subtitle: 'Tela de espera', content: null }} notice={{ notice: n, presentation: n.presentation, key: 'preview', until: Infinity }} />
       </div>
       {errors.length ? <ErrorNote error={new Error(errors.join(' '))} /> : null}
       <div className="flex flex-wrap gap-2">
