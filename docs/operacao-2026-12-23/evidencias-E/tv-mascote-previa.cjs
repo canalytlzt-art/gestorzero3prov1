@@ -29,8 +29,27 @@ const base = `http://127.0.0.1:${port}`;
   });
   const noticeUp = (page) => page.getByText('Aviso Zero3 PRO', { exact: false }).count().then((n) => n > 0);
   // Espera o aviso institucional sair (o 03 some enquanto houver aviso na tela).
-  const waitNoNotice = async (page) => { for (let i = 0; i < 30 && (await noticeUp(page)); i++) await page.waitForTimeout(500); };
   const clock = (page) => page.locator('[data-testid=tv-clock]').first().textContent().catch(() => null);
+
+  // Espera por condição (não por tempo fixo): consulta a cada 100 ms até `ms`.
+  const until = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+  const shot = (page, name) => page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 80 });
+  const WORK = ['esforco', 'ultimo-round'];
+  const PREP = ['aquecimento', 'contagem'];
+  let noticeChecked = false;
+  // Espera uma das poses; se um aviso institucional aparecer no caminho, confere uma vez que o 03 some com ele.
+  const waitPose = (page, list, ms = 20000) => until(async () => {
+    if (await noticeUp(page)) {
+      if (!noticeChecked) {
+        noticeChecked = true;
+        check('aviso institucional na TV: 03 oculto', (await pose(page)) === null, `pose=${await pose(page)}`);
+        await shot(page, 'previa-3a-aviso');
+      }
+      return false;
+    }
+    return list.includes(await pose(page));
+  }, ms);
+  const setupGone = (page) => until(async () => (await page.locator('[data-testid=tv-setup-controls]').count()) === 0, 10000);
 
   const tv = await ctx.newPage();
   await tv.goto(`${base}/demo/tv`, { waitUntil: 'networkidle' });
@@ -41,54 +60,37 @@ const base = `http://127.0.0.1:${port}`;
   await coach.waitForSelector('[data-testid=button-quick-start]');
   await coach.click('[data-testid=button-quick-start]');
   await coach.waitForSelector('[data-testid=command-center]', { timeout: 15000 });
-  await tv.waitForTimeout(1500);
-  const p0 = await pose(tv);
-  check('preparação com a faixa de botões: 03 visível', p0 === 'aquecimento' || p0 === 'contagem', `pose=${p0}`);
-  await tv.screenshot({ path: path.join(out, 'previa-1-config.jpg'), type: 'jpeg', quality: 80 });
+  check('preparação com a faixa de botões: 03 visível', await waitPose(tv, PREP, 8000), `pose=${await pose(tv)}`);
+  await shot(tv, 'previa-1-config');
 
   await tv.click('[data-testid=button-unlock-audio]');
-  await tv.waitForTimeout(800);
-  const setupGone = (await tv.locator('[data-testid=tv-setup-controls]').count()) === 0;
-  check('Ativar som remove os botões', setupGone);
-  const p1 = await pose(tv);
-  check('preparação após ativar: aquecimento/contagem', p1 === 'aquecimento' || p1 === 'contagem', `pose=${p1}`);
-  await tv.screenshot({ path: path.join(out, 'previa-2-preparacao.jpg'), type: 'jpeg', quality: 80 });
+  check('Ativar som remove os botões', await setupGone(tv));
+  check('preparação após ativar: aquecimento/contagem', await waitPose(tv, PREP, 5000), `pose=${await pose(tv)}`);
+  await shot(tv, 'previa-2-preparacao');
 
-  await tv.waitForTimeout(11000);
-  if (await noticeUp(tv)) {
-    check('aviso institucional na TV: 03 oculto', (await pose(tv)) === null, `pose=${await pose(tv)}`);
-    await tv.screenshot({ path: path.join(out, 'previa-3a-aviso.jpg'), type: 'jpeg', quality: 80 });
-    await waitNoNotice(tv);
-  }
-  const p2 = await pose(tv);
-  check('trabalho: esforço', p2 === 'esforco' || p2 === 'ultimo-round', `pose=${p2} relógio=${await clock(tv)}`);
-  await tv.screenshot({ path: path.join(out, 'previa-3-trabalho.jpg'), type: 'jpeg', quality: 80 });
+  check('trabalho: esforço', await waitPose(tv, WORK, 30000), `pose=${await pose(tv)} relógio=${await clock(tv)}`);
+  await shot(tv, 'previa-3-trabalho');
+  // O relógio de trabalho precisa andar antes da pausa (condição, não tempo fixo).
+  const workStart = await clock(tv);
+  check('relógio de trabalho anda na TV', await until(async () => (await clock(tv)) !== workStart, 10000), `${workStart} → ${await clock(tv)}`);
 
   await coach.click('[data-testid=button-pause]');
-  await tv.waitForTimeout(1200);
-  await waitNoNotice(tv);
+  check('pausa no Coach chega à TV: pose pausa', await waitPose(tv, ['pausa'], 20000), `pose=${await pose(tv)}`);
   const tvPaused = await clock(tv);
-  const p3 = await pose(tv);
-  check('pausa no Coach chega à TV: pose pausa', p3 === 'pausa', `pose=${p3}`);
-  await tv.waitForTimeout(2000);
+  await tv.waitForTimeout(2000); // intencional: confere que o relógio pausado não anda
   check('TV pausada não anda', (await clock(tv)) === tvPaused, `${tvPaused} → ${await clock(tv)}`);
-  await tv.screenshot({ path: path.join(out, 'previa-4-pausa.jpg'), type: 'jpeg', quality: 80 });
+  await shot(tv, 'previa-4-pausa');
 
   await tv.reload({ waitUntil: 'networkidle' });
   await tv.waitForSelector('[data-testid=tv-stage]');
-  await tv.waitForTimeout(1200);
-  check('TV recarregada volta ao mesmo relógio pausado', (await clock(tv)) === tvPaused, `${tvPaused} vs ${await clock(tv)}`);
+  check('TV recarregada volta ao mesmo relógio pausado', await until(async () => (await clock(tv)) === tvPaused, 10000), `${tvPaused} vs ${await clock(tv)}`);
   await tv.click('[data-testid=button-unlock-audio]');
-  await tv.waitForTimeout(600);
-  await waitNoNotice(tv);
-  check('TV recarregada: pausa após ativar som', (await pose(tv)) === 'pausa', `pose=${await pose(tv)}`);
+  await setupGone(tv);
+  check('TV recarregada: pausa após ativar som', await waitPose(tv, ['pausa'], 20000), `pose=${await pose(tv)}`);
 
   await coach.click('[data-testid=button-resume], [data-testid=button-start-phase]');
-  await tv.waitForTimeout(1500);
-  await waitNoNotice(tv);
-  const p4 = await pose(tv);
-  check('retomada: volta ao esforço', p4 === 'esforco' || p4 === 'ultimo-round', `pose=${p4}`);
-  await tv.screenshot({ path: path.join(out, 'previa-5-retomada.jpg'), type: 'jpeg', quality: 80 });
+  check('retomada: volta ao esforço', await waitPose(tv, WORK, 20000), `pose=${await pose(tv)}`);
+  await shot(tv, 'previa-5-retomada');
 
   await ctx.close();
   fs.rmSync(profile, { recursive: true, force: true });

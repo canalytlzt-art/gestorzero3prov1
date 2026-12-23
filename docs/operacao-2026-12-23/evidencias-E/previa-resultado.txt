@@ -1,12 +1,15 @@
 OK   preparação com a faixa de botões: 03 visível — pose=aquecimento
 OK   Ativar som remove os botões
 OK   preparação após ativar: aquecimento/contagem — pose=aquecimento
+OK   trabalho: esforço — pose=esforco relógio=10:00
+OK   relógio de trabalho anda na TV — 10:00 → 9:59
 OK   aviso institucional na TV: 03 oculto — pose=null
-OK   trabalho: esforço — pose=esforco relógio=9:49
 OK   pausa no Coach chega à TV: pose pausa — pose=pausa
-OK   TV pausada não anda — 9:49 → 9:49
-OK   TV recarregada volta ao mesmo relógio pausado — 9:49 vs 9:49
+OK   TV pausada não anda — 9:59 → 9:59
+OK   TV recarregada volta ao mesmo relógio pausado — 9:59 vs 9:59
 OK   TV recarregada: pausa após ativar som — pose=pausa
 OK   retomada: volta ao esforço — pose=esforco
 
-10/10 ok
+11/11 ok
+
+Repetido 4 vezes no mesmo servidor sem HMR: 11/11, 11/11, 11/11, 11/11.

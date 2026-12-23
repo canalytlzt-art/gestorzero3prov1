@@ -55,14 +55,19 @@ const OTHERS = ['tv-time-panel', 'tv-header-actions', 'tv-transition-warning', '
     for (const [name, q, pose] of cases) {
       await page.goto(`http://127.0.0.1:${port}/demo/tv-lab?${q.includes("controles=") ? q : q + "&controles=0"}`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid=tv-stage]');
-      await page.waitForTimeout(250);
+      // Espera o ajuste da coluna da etapa estabilizar (atributos iguais em leituras seguidas), não um tempo fixo.
+      const fitState = () => page.evaluate(() => { const si = document.querySelector('[data-testid=tv-step-info]'); return si ? `${si.dataset.descLines}|${si.dataset.titleLines}|${si.dataset.compact ?? ''}` : '-'; });
+      for (let prev = await fitState(), i = 0; i < 40; i++) { await page.waitForTimeout(100); const cur = await fitState(); if (cur === prev) break; prev = cur; }
       const r = await page.evaluate((OTHERS) => {
         const rect = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
         const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
         const tt = document.querySelector("[data-testid=tv-header-title]"); const trunc = tt ? tt.scrollWidth > tt.clientWidth + 1 : false;
         const dd = document.querySelector("[data-testid=tv-description]"); const si = document.querySelector("[data-testid=tv-step-info]"); const clip = Math.max(dd ? dd.scrollHeight - dd.clientHeight : 0, si ? si.scrollHeight - si.clientHeight : 0, 0);
+        // Linhas de descrição realmente visíveis (altura do texto dentro da área, em linhas inteiras).
+        const dt = document.querySelector('[data-testid=tv-description-text]');
+        const descVis = si ? (dt && dd ? Math.floor(Math.min(dt.getBoundingClientRect().height, dd.clientHeight) / parseFloat(getComputedStyle(dt).lineHeight) + 0.05) : 0) : null;
         const m = document.querySelector('[data-testid=tv-mascote] .z3-mascote');
-        if (!m) return { pose: null, trunc, clip };
+        if (!m) return { pose: null, trunc, clip, descVis };
         const mr = rect(m);
         const overlaps = [];
         for (const id of OTHERS) for (const el of document.querySelectorAll(`[data-testid=${id}]`)) if (hit(mr, rect(el))) overlaps.push(id);
@@ -77,14 +82,14 @@ const OTHERS = ['tv-time-panel', 'tv-header-actions', 'tv-transition-warning', '
         const hr = rect(header);
         const inside = mr.t >= hr.t - 0.5 && mr.b <= hr.b + 0.5 && mr.l >= 0 && mr.r <= window.innerWidth + 0.5;
         const pose = [...m.classList].find((c) => c.startsWith('z3-m-'))?.slice(5) ?? '?';
-        return { pose, trunc, clip, overlaps, inside, w: Math.round(mr.r - mr.l), h: Math.round(mr.b - mr.t) };
+        return { pose, trunc, clip, descVis, overlaps, inside, w: Math.round(mr.r - mr.l), h: Math.round(mr.b - mr.t) };
       }, OTHERS);
       const expected = pose;
-      const ok = r.clip <= 1 && r.pose === expected && (!r.overlaps || r.overlaps.length === 0) && (r.pose === null || r.inside);
+      const ok = r.clip <= 1 && (r.descVis === null || r.descVis >= 1) && r.pose === expected && (!r.overlaps || r.overlaps.length === 0) && (r.pose === null || r.inside);
       if (!ok) fail++;
       const file = `${w}x${h}-${name}.jpg`;
       await page.screenshot({ path: path.join(out, file), type: 'jpeg', quality: 80 });
-      rows.push(`${ok ? 'OK  ' : 'FAIL'} ${w}x${h} ${name}: esperado=${expected} obtido=${r.pose}${r.pose ? ` ${r.w}x${r.h}px no cabeçalho=${r.inside} sobreposições=${JSON.stringify(r.overlaps)}` : ''} títuloTruncado=${r.trunc} descriçãoCortada=${r.clip}px`);
+      rows.push(`${ok ? 'OK  ' : 'FAIL'} ${w}x${h} ${name}: esperado=${expected} obtido=${r.pose}${r.pose ? ` ${r.w}x${r.h}px no cabeçalho=${r.inside} sobreposições=${JSON.stringify(r.overlaps)}` : ''} títuloTruncado=${r.trunc} descriçãoCortada=${r.clip}px descriçãoVisível=${r.descVis === null ? 'n/a' : r.descVis + ' linha(s)'}`);
     }
   }
   await ctx.close();
