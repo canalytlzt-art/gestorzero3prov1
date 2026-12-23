@@ -31,5 +31,10 @@ export default defineConfig({
   test: {
     include: ["src/worker/**/*.workers.test.ts"],
     setupFiles: ["./src/worker/workers-test-setup.mjs"],
+    // Os testes de D1/Durable Object levam 1–2 s isolados (medido com --reporter=verbose
+    // em 2026-12-23), mas no Windows passam de 5 s (padrão do vitest) quando a máquina
+    // está ocupada (outra suíte, prévia ou build ao mesmo tempo). 20 s dá folga para
+    // essa lentidão sem esconder travamento: um teste preso continua falhando.
+    testTimeout: 20_000,
   },
 });
