@@ -324,3 +324,7 @@ input[type='checkbox'].z3-toggle,
 @media (prefers-reduced-motion: reduce) {
   .z3-prep-pulse { animation: none; border-color: var(--z3-phase-prep); }
 }
+
+/* TV em tela retrato (ex.: 1080×1920): o palco da TV marca data-tv-portrait e as colunas empilham
+   (painel de tempo em cima, etapa embaixo). Só a TV em tela cheia usa; prévias seguem 16:9. */
+@custom-variant tv-portrait (&:where([data-tv-portrait], [data-tv-portrait] *));

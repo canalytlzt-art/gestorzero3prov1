@@ -14,14 +14,14 @@ import {
   roomCommandSchema,
 } from '@workspace/timer-engine';
 import { TvStage, TvViewport } from './components/tv-stage';
-import { NoticeOverlay } from './components/notice-overlay';
 import { TvSetupControls } from './components/tv-setup-controls';
 
 /**
  * Laboratório da TV (somente na prévia local, VITE_ZERO3_DEMO=1; nunca entra no build de produção).
  * Monta estados determinísticos com o motor real (applyRoomCommand) para conferir o layout em
  * qualquer resolução: /demo/tv-lab?estado=andamento&aviso=side&longo=1&controles=1
- * Estados: espera, sem-aula, preparacao, andamento, pausado, descanso, ultimo-round, concluido.
+ * Estados: espera, sem-aula, preparacao, andamento, transicao, pausado, descanso, ultimo-round,
+ * concluido e rapido (cronômetro rápido de uma etapa).
  * Dados fictícios. O relógio é fixo (23/12/2026 09:30 em Brasília) para prints repetíveis.
  */
 const BASE = Date.UTC(2026, 11, 23, 12, 30, 0);
@@ -54,6 +54,12 @@ function cmd(room: RoomState, command: RoomCommandInput, at: number, id: string)
 /** Leva a sala até o estado pedido e devolve o instante (s) em que a tela é desenhada. */
 function scenario(estado: string, long: boolean): { room: RoomState; at: number } {
   let room = initialRoom('lab-room', 'Box Principal (demo)', BASE);
+  if (estado === 'rapido') {
+    // Cronômetro rápido de uma etapa: layout de cronômetro máximo.
+    room = cmd(room, { type: 'session.loadQuick', title: 'Cronômetro rápido', blocks: [{ id: 'q', category: 'wod', name: 'EMOM 10', timer: { format: 'emom', intervalSec: 60, intervals: 10 } }], defaultPrepSec: 10 }, 0, 'load-q');
+    room = cmd(room, { type: 'clock', action: 'start' }, 0, 'start-q');
+    return { room, at: 10 + 125 };
+  }
   room = cmd(room, { type: 'session.loadQuick', title: '09:30 · CrossFit', blocks: blocks(long), defaultPrepSec: 10 }, 0, 'load');
   if (room.session) room = { ...room, session: { ...room.session, kind: 'class', coachName: 'Gabriel' } };
   if (estado === 'aguardando') return { room, at: 0 };
@@ -66,6 +72,7 @@ function scenario(estado: string, long: boolean): { room: RoomState; at: number 
     room = cmd(room, { type: 'session.rounds', blockId: 'wod', delta: 3 }, 200, 'rounds');
     return { room, at: 12 + 263 };
   }
+  if (estado === 'transicao') return { room, at: 12 + 715 }; // últimos segundos do WOD: faixa “Próxima etapa”
   if (estado === 'pausado') return { room: cmd(room, { type: 'clock', action: 'pause' }, 12 + 400, 'pause'), at: 12 + 430 };
   room = cmd(room, { type: 'clock', action: 'stepNext' }, 20, 'to-tab');
   room = cmd(room, { type: 'clock', action: 'resume' }, 21, 'go-tab');
@@ -106,12 +113,9 @@ export function TvLab() {
         nextClass="18:00 · CrossFit"
         announcements={notices}
         institutional="Zero3 PRO · treine com intenção."
-        overlay={
-          <>
-            {noticeShown ? <NoticeOverlay active={{ notice: noticeShown, presentation: noticeShown.presentation, key: 'lab', until: Infinity }} /> : null}
-            {controls ? <TvSetupControls onUnlock={() => undefined} videoId={null} unlockSound={async () => false} /> : null}
-          </>
-        }
+        fit
+        notice={noticeShown ? { notice: noticeShown, presentation: noticeShown.presentation, key: 'lab', until: Infinity } : null}
+        headerActions={controls ? <TvSetupControls onUnlock={() => undefined} videoId={null} unlockSound={async () => false} /> : null}
       />
     </TvViewport>
   );

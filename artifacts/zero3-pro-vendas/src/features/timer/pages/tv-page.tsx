@@ -5,7 +5,7 @@ import { Maximize2, WifiOff } from 'lucide-react';
 import { normalizeNotices, position, transitionWarning, tvPanel, zonedParts } from '@workspace/timer-engine';
 import { useCampaigns } from '../live/use-campaigns';
 import { useAvatarNotices } from '../live/use-avatar-notices';
-import { NoticeOverlay, useNoticeDisplay } from '../components/notice-overlay';
+import { useNoticeDisplay } from '../components/notice-overlay';
 import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { useCuePlayer, useWakeLock } from '../audio/use-cue-player';
@@ -216,6 +216,18 @@ export function TvPage() {
   return (
     <TvViewport>
         <TvStage
+          fit
+          notice={campaigns.active || avatars.active ? null : activeNotice}
+          headerActions={
+            !unlocked ? (
+              <TvSetupControls
+                onUnlock={async () => { const ok = await cues.unlock(); setUnlocked(ok || cues.audioState === 'unsupported'); requestFullscreen(); }}
+                videoId={campaigns.videoId}
+                unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
+                onTestResult={(text) => campaigns.log('__test__', 'test', text)}
+              />
+            ) : null
+          }
           roomName={today.data?.room?.name ?? room?.roomName ?? 'Sala'}
           room={room}
           pos={pos}
@@ -228,7 +240,6 @@ export function TvPage() {
           flash={cues.flash}
           overlay={
             <>
-              {campaigns.active || avatars.active ? null : <NoticeOverlay active={activeNotice} />}
               {avatars.active && !campaigns.active ? (
                 <Suspense fallback={null}>
                   <AvatarOverlay
@@ -255,14 +266,6 @@ export function TvPage() {
                     ) : null}
                   />
                 </Suspense>
-              ) : null}
-              {!unlocked ? (
-                <TvSetupControls
-                  onUnlock={async () => { const ok = await cues.unlock(); setUnlocked(ok || cues.audioState === 'unsupported'); requestFullscreen(); }}
-                  videoId={campaigns.videoId}
-                  unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
-                  onTestResult={(text) => campaigns.log('__test__', 'test', text)}
-                />
               ) : null}
               {status !== 'online' ? (
                 <div className="absolute left-1/2 top-[12.5vh] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">
