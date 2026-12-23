@@ -719,7 +719,8 @@ function ScoreboardContent() {
   );
 }
 
-const PreviaMascote = lazy(() => import('@/features/mascote/previa'));
+// Galeria do mascote só na prévia local: fora do gate o build de produção emitiria previa-*.js.
+const PreviaMascote = import.meta.env.DEV && import.meta.env.VITE_ZERO3_DEMO === '1' ? lazy(() => import('@/features/mascote/previa')) : null;
 
 function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
   const [location, setLocation] = useLocation();
@@ -804,7 +805,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
             </div>
             <div className="flex items-center gap-2 text-xs font-medium text-[#797d87]"><CalendarDays size={15} className="text-[#207380]" /> Acompanhe o ritmo do time</div>
           </div>
-          {import.meta.env.DEV && import.meta.env.VITE_ZERO3_DEMO === '1' && new URLSearchParams(window.location.search).has('mascote')
+          {PreviaMascote && new URLSearchParams(window.location.search).has('mascote')
             ? <Suspense><PreviaMascote /></Suspense>
             : tab === 'timer'
             ? <Suspense fallback={<div className="rounded-[22px] border border-[#e1e4e8] bg-[#ffffff] px-5 py-8 text-sm font-semibold text-[#6b7280]" role="status">Carregando Timer…</div>}><TimerModule /></Suspense>
