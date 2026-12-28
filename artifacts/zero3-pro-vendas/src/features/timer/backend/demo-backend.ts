@@ -57,6 +57,11 @@ import {
   type Template,
   type TimerBackend,
   type TimerSettings,
+  type Student,
+  type StudentGroup,
+  type StudentWorkout,
+  type WorkoutAssignment,
+  type WorkoutStatus,
 } from './types';
 
 /**
@@ -76,6 +81,9 @@ interface DemoClass extends ClassItem {
 }
 
 interface DemoDb {
+  students?: Student[];
+  studentGroups?: StudentGroup[];
+  workouts?: Array<Omit<WorkoutAssignment, 'recipients'> & { recipients: Array<{ studentId: string; doneAt: string | null; comment: string | null }> }>;
   displayLinks?: Record<string, { version: number; active: boolean; updatedAt: string }>;
   avatarEnabled?: boolean;
   avatarNotices?: AvatarNotice[];
@@ -364,8 +372,126 @@ export function createDemoTimerBackend(): TimerBackend {
 
   const visible = (programs: Program[]) => (can(role(), 'timer.view_drafts') ? programs : programs.filter((p) => isProgramVisible(p, Date.now())));
 
+  // ---- alunos (demonstração): a "aluna logada" do app do aluno é sempre a primeira aluna fictícia.
+  const demoToday = () => zonedParts(Date.now()).date;
+  const wStatus = (date: string, doneAt: string | null): WorkoutStatus => (doneAt ? 'done' : date < demoToday() ? 'missed' : 'pending');
+  const studentsDb = () => {
+    const db = load();
+    if (db.students) return db;
+    const students: Student[] = [
+      { id: 'stu-bia', displayName: 'Bia Souza (demo)', email: 'bia@exemplo.invalid', active: true, linked: true, groupIds: ['grp-rx'], createdAt: new Date().toISOString() },
+      { id: 'stu-caio', displayName: 'Caio Lima (demo)', email: 'caio@exemplo.invalid', active: true, linked: false, groupIds: ['grp-rx', 'grp-ini'], createdAt: new Date().toISOString() },
+      { id: 'stu-duda', displayName: 'Duda Reis (demo)', email: 'duda@exemplo.invalid', active: true, linked: true, groupIds: ['grp-ini'], createdAt: new Date().toISOString() },
+    ];
+    const studentGroups: StudentGroup[] = [
+      { id: 'grp-rx', name: 'RX', active: true, studentIds: ['stu-bia', 'stu-caio'] },
+      { id: 'grp-ini', name: 'Iniciantes', active: true, studentIds: ['stu-caio', 'stu-duda'] },
+    ];
+    const content = db.templates[0]?.content ? publicProgramContent(db.templates[0].content) : null;
+    const mk = (d: number, title: string, targetType: 'student' | 'group', targetId: string, targetName: string, ids: string[], done: string[]) => ({
+      id: uid('wod'), date: addDays(demoToday(), d), title, notes: d === 0 ? 'Aqueça bem os ombros antes.' : '', content, targetType, targetId, targetName,
+      status: 'active' as const, createdByName: 'Coach Ana (demo)', createdAt: new Date().toISOString(),
+      recipients: ids.map((studentId) => ({ studentId, doneAt: done.includes(studentId) ? new Date().toISOString() : null, comment: null })),
+    });
+    const workouts = [
+      mk(0, 'WOD do dia', 'group', 'grp-rx', 'RX', ['stu-bia', 'stu-caio'], []),
+      mk(-1, 'Força + condicionamento', 'group', 'grp-rx', 'RX', ['stu-bia', 'stu-caio'], ['stu-bia']),
+      mk(-2, 'Mobilidade', 'student', 'stu-bia', 'Bia Souza (demo)', ['stu-bia'], []),
+      mk(-1, 'Técnica de agachamento', 'group', 'grp-ini', 'Iniciantes', ['stu-caio', 'stu-duda'], ['stu-duda']),
+    ];
+    const next = { ...db, students, studentGroups, workouts };
+    save(next);
+    return next;
+  };
+  const studentsWithGroups = (db: DemoDb) => (db.students ?? []).map((s) => ({ ...s, groupIds: (db.studentGroups ?? []).filter((g) => g.studentIds.includes(s.id)).map((g) => g.id) }));
+  const viewWorkouts = (db: DemoDb): WorkoutAssignment[] => (db.workouts ?? []).map((w) => ({
+    ...w, recipients: w.recipients.map((r) => ({ ...r, name: db.students?.find((s) => s.id === r.studentId)?.displayName ?? '—', status: wStatus(w.date, r.doneAt) })),
+  }));
+  const studentView = (db: DemoDb, studentId: string): StudentWorkout[] => (db.workouts ?? [])
+    .filter((w) => w.status === 'active')
+    .flatMap((w) => w.recipients.filter((r) => r.studentId === studentId).map((r) => ({
+      id: w.id, date: w.date, title: w.title, notes: w.notes, content: w.content, targetName: w.targetName, createdByName: w.createdByName,
+      status: wStatus(w.date, r.doneAt), doneAt: r.doneAt, comment: r.comment, canMark: w.date === demoToday(),
+    })))
+    .sort((a, b) => b.date.localeCompare(a.date));
+
   return {
     kind: 'demo',
+    listStudents: async () => {
+      require('students.manage');
+      return delay(studentsWithGroups(studentsDb()));
+    },
+    saveStudent: async ({ id, groupIds, ...input }) => {
+      require('students.manage');
+      const db = studentsDb();
+      const email = input.email.trim().toLowerCase();
+      if ((db.students ?? []).some((s) => s.email === email && s.id !== id)) fail(409, 'Já existe um aluno com este e-mail.', 'student_email_taken');
+      const sid = id ?? uid('stu');
+      const prev = db.students?.find((s) => s.id === sid);
+      const student: Student = { id: sid, displayName: input.displayName.trim(), email, active: input.active, linked: prev?.linked && prev.email === email ? true : false, groupIds, createdAt: prev?.createdAt ?? new Date().toISOString() };
+      const studentGroups = (db.studentGroups ?? []).map((g) => ({ ...g, studentIds: groupIds.includes(g.id) ? [...new Set([...g.studentIds, sid])] : g.studentIds.filter((x) => x !== sid) }));
+      const next = { ...db, studentGroups, students: prev ? db.students!.map((s) => (s.id === sid ? student : s)) : [...(db.students ?? []), student] };
+      save(next);
+      return delay(studentsWithGroups(next).find((s) => s.id === sid)!);
+    },
+    listStudentGroups: async () => {
+      require('students.manage');
+      return delay(studentsDb().studentGroups ?? []);
+    },
+    saveStudentGroup: async ({ id, ...input }) => {
+      require('students.manage');
+      const db = studentsDb();
+      const group: StudentGroup = { id: id ?? uid('grp'), name: input.name.trim(), active: input.active, studentIds: [...new Set(input.studentIds)] };
+      save({ ...db, studentGroups: id ? (db.studentGroups ?? []).map((g) => (g.id === id ? group : g)) : [...(db.studentGroups ?? []), group] });
+      return delay(group);
+    },
+    listWorkouts: async (from, to) => {
+      require('students.manage');
+      return delay(viewWorkouts(studentsDb()).filter((w) => w.date >= from && w.date <= to).sort((a, b) => b.date.localeCompare(a.date)));
+    },
+    createWorkout: async (input) => {
+      require('students.manage');
+      const db = studentsDb();
+      let ids: string[];
+      let targetName: string;
+      if (input.targetType === 'student') {
+        const s = db.students?.find((x) => x.id === input.targetId && x.active) ?? fail(404, 'Aluno não encontrado ou inativo.', 'student_not_found');
+        ids = [s.id];
+        targetName = s.displayName;
+      } else {
+        const g = db.studentGroups?.find((x) => x.id === input.targetId && x.active) ?? fail(404, 'Grupo não encontrado ou inativo.', 'group_not_found');
+        ids = g.studentIds.filter((x) => db.students?.find((s) => s.id === x)?.active);
+        if (!ids.length) fail(400, 'O grupo não tem alunos ativos.', 'group_empty');
+        targetName = g.name;
+      }
+      const w = { ...input, id: uid('wod'), content: input.content ? publicProgramContent(input.content) : null, targetName, status: 'active' as const, createdByName: actor().name, createdAt: new Date().toISOString(), recipients: ids.map((studentId) => ({ studentId, doneAt: null, comment: null })) };
+      const next = { ...db, workouts: [w, ...(db.workouts ?? [])] };
+      save(next);
+      return delay(viewWorkouts(next).find((x) => x.id === w.id)!);
+    },
+    cancelWorkout: async (id) => {
+      require('students.manage');
+      const db = studentsDb();
+      save({ ...db, workouts: (db.workouts ?? []).map((w) => (w.id === id ? { ...w, status: 'cancelled' as const } : w)) });
+    },
+    studentMe: async () => {
+      const db = studentsDb();
+      const s = db.students![0]!;
+      return delay({ id: s.id, name: s.displayName, email: s.email, groups: (db.studentGroups ?? []).filter((g) => g.studentIds.includes(s.id)).map((g) => g.name), today: demoToday() });
+    },
+    studentWorkouts: async (from, to) => {
+      const db = studentsDb();
+      return delay(studentView(db, db.students![0]!.id).filter((w) => w.date >= from && w.date <= to));
+    },
+    markStudentWorkout: async (id, done, comment) => {
+      const db = studentsDb();
+      const sid = db.students![0]!.id;
+      const w = db.workouts?.find((x) => x.id === id) ?? fail(404, 'Treino não encontrado.', 'workout_not_found');
+      if (w.date !== demoToday()) fail(409, 'Só dá para marcar o treino no próprio dia.', 'workout_day_closed');
+      const next = { ...db, workouts: db.workouts!.map((x) => (x.id !== id ? x : { ...x, recipients: x.recipients.map((r) => (r.studentId === sid ? { ...r, doneAt: done ? new Date().toISOString() : null, comment: done ? comment : null } : r)) })) };
+      save(next);
+      return delay(studentView(next, sid).find((x) => x.id === id)!);
+    },
     me: () => delay({ role: role(), name: actor().name, memberId: memberIdForRole[role()], email: null, permissions: permissionsFor(role()), rooms: DEMO_ROOMS }),
     listMembers: () => delay(load().members),
     saveMember: async (input) => {

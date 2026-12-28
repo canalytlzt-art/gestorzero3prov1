@@ -160,6 +160,18 @@ export function createHttpTimerBackend(): TimerBackend {
     deleteAbsence: async (id) => {
       await request('DELETE', `/timer/absences/${id}`);
     },
+    listStudents: () => request('GET', '/timer/students'),
+    saveStudent: ({ id, ...input }) => (id ? request('PATCH', `/timer/students/${id}`, input) : request('POST', '/timer/students', input)),
+    listStudentGroups: () => request('GET', '/timer/student-groups'),
+    saveStudentGroup: ({ id, ...input }) => (id ? request('PATCH', `/timer/student-groups/${id}`, input) : request('POST', '/timer/student-groups', input)),
+    listWorkouts: (from, to) => request('GET', `/timer/workouts${q({ from, to })}`),
+    createWorkout: (input) => request('POST', '/timer/workouts', input),
+    cancelWorkout: async (id) => {
+      await request('POST', `/timer/workouts/${id}/cancel`);
+    },
+    studentMe: () => request('GET', '/timer/student/me'),
+    studentWorkouts: (from, to) => request('GET', `/timer/student/workouts${q({ from, to })}`),
+    markStudentWorkout: (id, done, comment) => request('POST', `/timer/student/workouts/${id}/done`, { done, comment }),
     listAccessRequests: (status) => request('GET', `/timer/access-requests${q({ status })}`),
     approveAccessRequest: (id, input) => request('POST', `/timer/access-requests/${encodeURIComponent(id)}/approve`, input),
     dismissAccessRequest: async (id) => {

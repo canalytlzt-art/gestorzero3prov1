@@ -1,0 +1,294 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Send, Users } from 'lucide-react';
+import { addDays, zonedParts, type ProgramContent } from '@workspace/timer-engine';
+import { useTimer } from '../context';
+import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '../components/ui';
+import { SegmentedControl, StatTile } from '../components/ds';
+import type { Student, StudentGroup, WorkoutAssignment, WorkoutStatus } from '../backend/types';
+
+const fmtDate = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
+export const STATUS_LABEL: Record<WorkoutStatus, string> = { done: 'Fez', missed: 'Não fez', pending: 'Pendente' };
+export const STATUS_CLASS: Record<WorkoutStatus, string> = {
+  done: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  missed: 'bg-red-50 text-red-700 border-red-200',
+  pending: 'bg-[var(--z3-surface-2,#f3f5f8)] text-[var(--z3-text-2)] border-[var(--z3-border)]',
+};
+
+/** Alunos, grupos e treinos enviados pelos professores (o aluno vê no app dele). */
+export function StudentsPage() {
+  const { backend } = useTimer();
+  const [tab, setTab] = useState<'treinos' | 'alunos' | 'grupos'>('treinos');
+  const students = useQuery({ queryKey: ['timer', backend.kind, 'students'], queryFn: () => backend.listStudents() });
+  const groups = useQuery({ queryKey: ['timer', backend.kind, 'student-groups'], queryFn: () => backend.listStudentGroups() });
+  return (
+    <div data-testid="students-page">
+      <PageHeader eyebrow="timer · alunos" title="Alunos e treinos">
+        Cadastre o aluno pelo e-mail: ao entrar no Gestor com esse e-mail ele vê só o app do aluno, com o treino do dia e o calendário.
+        Quem não marcar o treino no dia aparece aqui como <b>Não fez</b>.
+      </PageHeader>
+      <div className="mb-4">
+        <SegmentedControl<"treinos" | "alunos" | "grupos"> label="Seção" value={tab} onChange={setTab} options={[{ value: 'treinos', label: 'Treinos enviados' }, { value: 'alunos', label: 'Alunos' }, { value: 'grupos', label: 'Grupos' }]} />
+      </div>
+      <ErrorNote error={students.error ?? groups.error} />
+      {tab === 'treinos' ? <WorkoutsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
+      {tab === 'alunos' ? <StudentsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
+      {tab === 'grupos' ? <GroupsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
+    </div>
+  );
+}
+
+function WorkoutsTab({ students, groups }: { students: Student[]; groups: StudentGroup[] }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const today = zonedParts(Date.now()).date;
+  const from = addDays(today, -14);
+  const to = addDays(today, 14);
+  const workouts = useQuery({ queryKey: ['timer', backend.kind, 'workouts', from, to], queryFn: () => backend.listWorkouts(from, to) });
+  const cancel = useMutation({ mutationFn: (id: string) => backend.cancelWorkout(id), onSuccess: () => qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'workouts'] }) });
+  const active = (workouts.data ?? []).filter((w) => w.status === 'active');
+  const recs = active.flatMap((w) => w.recipients);
+  return (
+    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+      <SendWorkoutCard students={students} groups={groups} />
+      <div>
+        <div className="mb-3 grid grid-cols-3 gap-2">
+          <StatTile label="Fizeram" value={String(recs.filter((r) => r.status === 'done').length)} tone="cyan" testId="stat-workouts-done" />
+          <StatTile label="Não fizeram" value={String(recs.filter((r) => r.status === 'missed').length)} tone="danger" testId="stat-workouts-missed" />
+          <StatTile label="Pendentes" value={String(recs.filter((r) => r.status === 'pending').length)} testId="stat-workouts-pending" />
+        </div>
+        <ErrorNote error={workouts.error ?? cancel.error} />
+        {active.length === 0 && !workouts.isLoading ? <EmptyState icon={<Send size={20} />} title="Nenhum treino enviado nos últimos 14 dias" /> : null}
+        <div className="space-y-2" data-testid="workouts-list">
+          {active.map((w) => <WorkoutRow key={w.id} w={w} today={today} onCancel={() => cancel.mutate(w.id)} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WorkoutRow({ w, today, onCancel }: { w: WorkoutAssignment; today: string; onCancel: () => void }) {
+  const [open, setOpen] = useState(false);
+  const done = w.recipients.filter((r) => r.status === 'done').length;
+  return (
+    <Card className="!p-3" data-testid="workout-row">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${w.date === today ? 'bg-[var(--z3-cyan)] text-white' : 'bg-[var(--z3-surface-2,#f3f5f8)]'}`}>{w.date === today ? 'Hoje' : fmtDate(w.date)}</span>
+        <button className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)}>
+          <p className="truncate text-sm font-extrabold">{w.title}</p>
+          <p className="text-xs text-[var(--z3-text-3)]">{w.targetType === 'group' ? 'Grupo' : 'Aluno'}: {w.targetName} · {done}/{w.recipients.length} fizeram{w.createdByName ? ` · por ${w.createdByName}` : ''}</p>
+        </button>
+        {w.date >= today ? <ConfirmButton onConfirm={onCancel} confirmLabel="Cancelar envio?" testId="button-cancel-workout">Cancelar</ConfirmButton> : null}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {w.recipients.map((r) => (
+          <span key={r.studentId} className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${STATUS_CLASS[r.status]}`} title={r.comment ?? undefined} data-testid={`recipient-${r.status}`}>
+            {r.name.split(' ')[0]} · {STATUS_LABEL[r.status]}{r.comment ? ' 💬' : ''}
+          </span>
+        ))}
+      </div>
+      {open ? <WorkoutBody notes={w.notes} content={w.content} /> : null}
+    </Card>
+  );
+}
+
+/** Mesmo conteúdo que aparece na aula (etapas e movimentos), sem cronômetro. */
+export function WorkoutBody({ notes, content }: { notes: string; content: ProgramContent | null }) {
+  return (
+    <div className="mt-3 space-y-2 text-sm">
+      {notes ? <p className="whitespace-pre-wrap rounded-xl bg-[var(--z3-surface-2,#f3f5f8)] p-3">{notes}</p> : null}
+      {(content?.blocks ?? []).map((b, i) => (
+        <div key={b.id} className="rounded-xl border border-[var(--z3-border)] p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--z3-cyan-ink)]">{String(i + 1).padStart(2, '0')} · {b.customCategory || b.category}</p>
+          <p className="font-extrabold">{b.name || 'Etapa'}</p>
+          {b.description ? <p className="mt-1 whitespace-pre-wrap text-[var(--z3-text-2)]">{b.description}</p> : null}
+          {b.movements.length ? (
+            <ul className="mt-1 list-disc pl-5">
+              {b.movements.map((m) => <li key={m.id}>{[m.reps, m.name, m.load].filter(Boolean).join(' ')}</li>)}
+            </ul>
+          ) : null}
+          {b.variants.rx || b.variants.scaled || b.variants.beginner ? (
+            <p className="mt-1 text-xs text-[var(--z3-text-3)]">{[b.variants.rx && `RX: ${b.variants.rx}`, b.variants.scaled && `Scaled: ${b.variants.scaled}`, b.variants.beginner && `Iniciante: ${b.variants.beginner}`].filter(Boolean).join(' · ')}</p>
+          ) : null}
+        </div>
+      ))}
+      {content?.publicNotes ? <p className="whitespace-pre-wrap text-xs text-[var(--z3-text-3)]">{content.publicNotes}</p> : null}
+    </div>
+  );
+}
+
+function SendWorkoutCard({ students, groups }: { students: Student[]; groups: StudentGroup[] }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const today = zonedParts(Date.now()).date;
+  const [date, setDate] = useState(today);
+  const [title, setTitle] = useState('');
+  const [notes, setNotes] = useState('');
+  const [target, setTarget] = useState('');
+  const [source, setSource] = useState<'texto' | 'programa' | 'modelo'>('programa');
+  const [templateId, setTemplateId] = useState('');
+  const [ok, setOk] = useState<string | null>(null);
+  const programs = useQuery({ queryKey: ['timer', backend.kind, 'programs', date, date], queryFn: () => backend.listPrograms(date, date), enabled: source === 'programa' });
+  const templates = useQuery({ queryKey: ['timer', backend.kind, 'templates'], queryFn: () => backend.listTemplates(), enabled: source === 'modelo', retry: false });
+  const dayProgram = (programs.data ?? []).find((p) => p.status === 'published' && p.kind === 'main') ?? (programs.data ?? []).find((p) => p.status === 'published');
+  const content: ProgramContent | null = source === 'programa' ? dayProgram?.content ?? null : source === 'modelo' ? (templates.data ?? []).find((t) => t.id === templateId)?.content ?? null : null;
+  const [type, id] = target.split(':') as ['student' | 'group', string];
+  const send = useMutation({
+    mutationFn: () => backend.createWorkout({ date, title: title.trim() || (source === 'programa' ? dayProgram?.title ?? '' : ''), notes, content, targetType: type, targetId: id }),
+    onSuccess: (w) => {
+      setOk(`Enviado para ${w.targetName} (${w.recipients.length} aluno${w.recipients.length === 1 ? '' : 's'}).`);
+      setTitle('');
+      setNotes('');
+      qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'workouts'] });
+    },
+  });
+  const missing = !target ? 'Escolha o aluno ou o grupo.' : source === 'programa' && !dayProgram ? 'Não há programação publicada nesta data.' : source === 'modelo' && !content ? 'Escolha um modelo.' : source === 'texto' && !notes.trim() ? 'Escreva o treino.' : null;
+  return (
+    <Card data-testid="send-workout">
+      <p className="mb-3 text-sm font-extrabold">Enviar treino</p>
+      <div className="space-y-3">
+        <Field label="Para quem">
+          <select className="z3-input" value={target} onChange={(e) => setTarget(e.target.value)} data-testid="workout-target">
+            <option value="">Escolha…</option>
+            <optgroup label="Grupos">{groups.filter((g) => g.active).map((g) => <option key={g.id} value={`group:${g.id}`}>{g.name} ({g.studentIds.length})</option>)}</optgroup>
+            <optgroup label="Alunos">{students.filter((s) => s.active).map((s) => <option key={s.id} value={`student:${s.id}`}>{s.displayName}</option>)}</optgroup>
+          </select>
+        </Field>
+        <Field label="Data do treino" hint="O aluno marca como feito até o fim deste dia.">
+          <input type="date" className="z3-input" value={date} min={addDays(today, -1)} onChange={(e) => setDate(e.target.value)} data-testid="workout-date" />
+        </Field>
+        <Field label="Treino">
+          <SegmentedControl<"texto" | "programa" | "modelo"> label="Origem do treino" value={source} onChange={setSource} options={[{ value: 'programa', label: 'Do dia (aula)' }, { value: 'modelo', label: 'Biblioteca' }, { value: 'texto', label: 'Escrever' }]} />
+        </Field>
+        {source === 'programa' ? <p className="text-xs text-[var(--z3-text-3)]" data-testid="workout-day-program">{dayProgram ? `Programação publicada: ${dayProgram.title} (${dayProgram.content.blocks.length} etapas). O aluno vê como aparece na aula, sem as notas da equipe.` : 'Não há programação publicada nesta data.'}</p> : null}
+        {source === 'modelo' ? (
+          <select className="z3-input" value={templateId} onChange={(e) => setTemplateId(e.target.value)} data-testid="workout-template">
+            <option value="">Escolha um modelo…</option>
+            {(templates.data ?? []).filter((t) => t.kind !== 'quick_timer').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        ) : null}
+        <Field label="Título">
+          <input className="z3-input" value={title} maxLength={80} placeholder={source === 'programa' ? dayProgram?.title ?? 'WOD do dia' : 'Ex.: WOD do dia'} onChange={(e) => setTitle(e.target.value)} data-testid="workout-title" />
+        </Field>
+        <Field label={source === 'texto' ? 'Treino' : 'Observações para o aluno (opcional)'}>
+          <textarea className="z3-input min-h-24" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder={source === 'texto' ? 'Ex.: 5 rounds: 10 burpees, 15 air squats, 200 m corrida' : ''} data-testid="workout-notes" />
+        </Field>
+        <ErrorNote error={send.error} />
+        {ok ? <p className="text-xs font-semibold text-emerald-700" role="status">{ok}</p> : null}
+        <button className="z3-btn z3-btn-primary w-full" disabled={!!missing || send.isPending || (!title.trim() && source !== 'programa')} onClick={() => { setOk(null); send.mutate(); }} data-testid="button-send-workout">
+          <Send size={15} /> {missing ?? (!title.trim() && source !== 'programa' ? 'Informe o título' : 'Enviar treino')}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+function StudentsTab({ students, groups }: { students: Student[]; groups: StudentGroup[] }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const [edit, setEdit] = useState<Partial<Student> & { groupIds: string[] }>({ groupIds: [] });
+  const [query, setQuery] = useState('');
+  const save = useMutation({
+    mutationFn: () => backend.saveStudent({ id: edit.id, displayName: edit.displayName ?? '', email: edit.email ?? '', active: edit.active ?? true, groupIds: edit.groupIds }),
+    onSuccess: () => {
+      setEdit({ groupIds: [] });
+      qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'students'] });
+      qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'student-groups'] });
+    },
+  });
+  const shown = useMemo(() => students.filter((s) => `${s.displayName} ${s.email}`.toLowerCase().includes(query.toLowerCase())), [students, query]);
+  return (
+    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+      <Card data-testid="student-form">
+        <p className="mb-3 text-sm font-extrabold">{edit.id ? 'Editar aluno' : 'Cadastrar aluno'}</p>
+        <div className="space-y-3">
+          <Field label="Nome"><input className="z3-input" value={edit.displayName ?? ''} maxLength={80} onChange={(e) => setEdit({ ...edit, displayName: e.target.value })} data-testid="student-name" /></Field>
+          <Field label="E-mail" hint="O aluno entra no Gestor com este e-mail (verificado) e vê só o app do aluno."><input type="email" className="z3-input" value={edit.email ?? ''} maxLength={160} onChange={(e) => setEdit({ ...edit, email: e.target.value })} data-testid="student-email" /></Field>
+          <Field label="Grupos">
+            <div className="flex flex-wrap gap-1.5">
+              {groups.filter((g) => g.active).map((g) => {
+                const on = edit.groupIds.includes(g.id);
+                return <button key={g.id} type="button" className="z3-chip" aria-pressed={on} onClick={() => setEdit({ ...edit, groupIds: on ? edit.groupIds.filter((x) => x !== g.id) : [...edit.groupIds, g.id] })}>{g.name}</button>;
+              })}
+              {groups.length === 0 ? <span className="text-xs text-[var(--z3-text-3)]">Crie grupos na aba Grupos.</span> : null}
+            </div>
+          </Field>
+          {edit.id ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.active ?? true} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Ativo (desmarque para tirar o acesso)</label> : null}
+          <ErrorNote error={save.error} />
+          <div className="flex gap-2">
+            <button className="z3-btn z3-btn-primary flex-1" disabled={!edit.displayName?.trim() || !edit.email?.trim() || save.isPending} onClick={() => save.mutate()} data-testid="button-save-student"><Plus size={15} /> {edit.id ? 'Salvar' : 'Cadastrar'}</button>
+            {edit.id ? <button className="z3-btn" onClick={() => setEdit({ groupIds: [] })}>Cancelar</button> : null}
+          </div>
+        </div>
+      </Card>
+      <Card>
+        <input className="z3-input mb-3" placeholder="Buscar aluno" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {shown.length === 0 ? <EmptyState icon={<Users size={20} />} title="Nenhum aluno cadastrado" /> : null}
+        <ul className="divide-y divide-[var(--z3-border)]" data-testid="students-list">
+          {shown.map((s) => (
+            <li key={s.id} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <p className={`truncate text-sm font-bold ${s.active ? '' : 'text-[var(--z3-text-3)] line-through'}`}>{s.displayName}</p>
+                <p className="truncate text-xs text-[var(--z3-text-3)]">{s.email} · {s.linked ? 'conta ativa' : 'ainda não entrou'}{s.groupIds.length ? ` · ${s.groupIds.map((g) => groups.find((x) => x.id === g)?.name).filter(Boolean).join(', ')}` : ''}</p>
+              </div>
+              <button className="z3-btn !min-h-8 !text-xs" onClick={() => setEdit({ ...s })}>Editar</button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+function GroupsTab({ students, groups }: { students: Student[]; groups: StudentGroup[] }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const [edit, setEdit] = useState<{ id?: string; name: string; active: boolean; studentIds: string[] }>({ name: '', active: true, studentIds: [] });
+  const save = useMutation({
+    mutationFn: () => backend.saveStudentGroup(edit),
+    onSuccess: () => {
+      setEdit({ name: '', active: true, studentIds: [] });
+      qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'student-groups'] });
+      qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'students'] });
+    },
+  });
+  return (
+    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+      <Card data-testid="group-form">
+        <p className="mb-3 text-sm font-extrabold">{edit.id ? 'Editar grupo' : 'Novo grupo'}</p>
+        <div className="space-y-3">
+          <Field label="Nome do grupo"><input className="z3-input" value={edit.name} maxLength={60} placeholder="Ex.: Iniciantes, RX, Turma 06:00" onChange={(e) => setEdit({ ...edit, name: e.target.value })} data-testid="group-name" /></Field>
+          <Field label="Alunos do grupo">
+            <div className="max-h-64 space-y-1 overflow-y-auto">
+              {students.filter((s) => s.active).map((s) => (
+                <label key={s.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={edit.studentIds.includes(s.id)} onChange={(e) => setEdit({ ...edit, studentIds: e.target.checked ? [...edit.studentIds, s.id] : edit.studentIds.filter((x) => x !== s.id) })} /> {s.displayName}
+                </label>
+              ))}
+            </div>
+          </Field>
+          {edit.id ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Grupo ativo</label> : null}
+          <ErrorNote error={save.error} />
+          <div className="flex gap-2">
+            <button className="z3-btn z3-btn-primary flex-1" disabled={!edit.name.trim() || save.isPending} onClick={() => save.mutate()} data-testid="button-save-group"><Plus size={15} /> {edit.id ? 'Salvar' : 'Criar grupo'}</button>
+            {edit.id ? <button className="z3-btn" onClick={() => setEdit({ name: '', active: true, studentIds: [] })}>Cancelar</button> : null}
+          </div>
+        </div>
+      </Card>
+      <Card>
+        {groups.length === 0 ? <EmptyState icon={<Users size={20} />} title="Nenhum grupo criado" /> : null}
+        <ul className="divide-y divide-[var(--z3-border)]">
+          {groups.map((g) => (
+            <li key={g.id} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <p className={`text-sm font-bold ${g.active ? '' : 'text-[var(--z3-text-3)] line-through'}`}>{g.name}</p>
+                <p className="truncate text-xs text-[var(--z3-text-3)]">{g.studentIds.length} aluno(s): {g.studentIds.map((id) => students.find((s) => s.id === id)?.displayName.split(' ')[0]).filter(Boolean).join(', ')}</p>
+              </div>
+              <button className="z3-btn !min-h-8 !text-xs" onClick={() => setEdit({ id: g.id, name: g.name, active: g.active, studentIds: g.studentIds })}>Editar</button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}

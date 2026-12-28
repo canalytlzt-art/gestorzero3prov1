@@ -19,12 +19,16 @@ import { ProfessorsPage } from './pages/professors';
 import { NoticesPage } from './pages/notices';
 import { CONFIG_AREAS, ConfigHubPage, SupportPage } from './pages/support';
 import { EmptyState, ErrorNote } from './components/ui';
+import { StudentsPage } from './pages/students';
+import { StudentApp } from './pages/student-app';
+import { useClerk } from '@clerk/react';
 
 const NAV: Array<{ path: string; label: string; permission?: TimerPermission; testId: string; also?: string[] }> = [
   { path: '', label: 'Visão geral', testId: 'timer-nav-overview' },
   { path: '/calendario', label: 'Calendário', testId: 'timer-nav-calendar' },
   { path: '/treinos', label: 'Gestão de treinos', permission: 'program.edit', testId: 'timer-nav-trainings', also: ['/semana', '/programa'] },
   { path: '/professores', label: 'Gestão de professores', permission: 'class.assign', testId: 'timer-nav-professors' },
+  { path: '/alunos', label: 'Alunos', permission: 'students.manage', testId: 'timer-nav-students' },
   { path: '/comando', label: 'Coach', permission: 'session.control', testId: 'timer-nav-command' },
   { path: '/rapido', label: 'Cronômetro rápido', permission: 'session.control', testId: 'timer-nav-quick' },
   { path: '/suporte', label: 'Suporte', testId: 'timer-nav-support' },
@@ -37,6 +41,7 @@ const ROUTE_PERMS: Array<[string, TimerPermission]> = [
   ['/semana', 'program.edit'],
   ['/programa', 'program.edit'],
   ['/professores', 'class.assign'],
+  ['/alunos', 'students.manage'],
   ['/comando', 'session.control'],
   ['/rapido', 'session.control'],
   ['/admin', 'members.manage'],
@@ -98,6 +103,7 @@ export function TimerRoutes() {
         <Route path={`${base}/programa/:id`}>{(params) => <ProgramEditorPage key={params.id} id={params.id} />}</Route>
         <Route path={`${base}/aula/:id`}>{(params) => <ClassPage key={params.id} id={params.id} />}</Route>
         <Route path={`${base}/professores`}><ProfessorsPage /></Route>
+        <Route path={`${base}/alunos`}><StudentsPage /></Route>
         <Route path={`${base}/comando`}><CommandCenterPage /></Route>
         <Route path={`${base}/rapido`}><QuickTimerPage /></Route>
         <Route path={`${base}/suporte`}><SupportPage /></Route>
@@ -147,6 +153,11 @@ export function TimerOnlyGate({ children, fallback }: { children: ReactNode; fal
   const me = useQuery({ queryKey: timerKeys.me('http'), queryFn: () => backend.me(), retry: false });
   if (me.isLoading) return <div className="grid min-h-[100dvh] place-items-center text-sm text-[var(--z3-text-3)]">Verificando acesso ao Timer…</div>;
   const code = me.error instanceof TimerApiError ? me.error.code : undefined;
+  // Conta de aluno: só o app do aluno (perfil, treino do dia e calendário).
+  if (code === 'timer_student') return <StudentAppWithSignOut backend={backend} />;
+  if (code === 'student_inactive') {
+    return <div className="grid min-h-[100dvh] place-items-center p-6" data-testid="student-inactive"><div className="max-w-md rounded-3xl border border-[var(--z3-border)] bg-white p-6 text-center shadow-sm"><p className="text-lg font-extrabold">Acesso de aluno desativado</p><p className="mt-2 text-sm text-[var(--z3-text-2)]">{me.error!.message}</p></div></div>;
+  }
   if (code === 'timer_access_pending' || code === 'timer_access_blocked' || code === 'timer_access_deleted') {
     return (
       <div className="grid min-h-[100dvh] place-items-center p-6" data-testid={`timer-access-${code.replace('timer_access_', '')}`}>
@@ -159,4 +170,10 @@ export function TimerOnlyGate({ children, fallback }: { children: ReactNode; fal
   }
   if (me.error || !me.data) return <>{fallback}</>;
   return <>{children}</>;
+}
+
+function StudentAppWithSignOut({ backend }: { backend: TimerBackend }) {
+  const { signOut } = useClerk();
+  const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+  return <StudentApp backend={backend} onSignOut={() => void signOut({ redirectUrl: basePath || '/' })} />;
 }

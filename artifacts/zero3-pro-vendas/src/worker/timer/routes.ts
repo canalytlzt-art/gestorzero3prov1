@@ -39,6 +39,7 @@ import {
   sha256Hex,
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
+import { handleStudentRequest, routeStudentsStaff, saveStudent } from "./students";
 import { buildBriefingPdf } from "./briefing";
 import { type LinkProblem, ensureDisplayLink, getDisplayLink, issueLinkSession, LINK_SESSION_TTL_SEC, linkKeyAvailable, linkPath, resolveLinkSession, revokeLinkSockets, rotateDisplayLink, setDisplayLinkActive, verifyLinkToken } from "./display-links";
 import { avatarLog, avatarNoticesEnabled, createAvatarNotice, createAvatarSend, displayedKeys, getAvatarNotice, listAvatarNotices, liveAvatarNotices, logAvatar, pendingAvatarSends, setAvatarNoticeStatus, updateAvatarNotice } from "./avatar-notices-store";
@@ -440,6 +441,9 @@ export async function handleTimerRequest(request: Request, env: WorkerEnv, auth:
   if (path !== "/timer" && !path.startsWith("/timer/")) return null;
   const actor = await resolveTimerActor(env, auth);
   if (!actor) {
+    // Aluno (cadastrado pelo e-mail no Gestor): só as rotas do app do aluno.
+    const studentResponse = await handleStudentRequest(request, env, auth, path);
+    if (studentResponse) return studentResponse;
     const linked = await memberByClerk(env, auth.userId);
     if (linked?.access_status === "blocked") return apiError(403, "Seu acesso ao Timer está bloqueado. Fale com o administrador.", "timer_access_blocked");
     if (linked?.access_status === "deleted") return apiError(403, "Seu acesso ao Timer foi encerrado.", "timer_access_deleted");
@@ -472,6 +476,9 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   if (!can(actor.role, "timer.view")) {
     return apiError(403, "Seu perfil não tem permissão para esta ação do Timer.", "timer_forbidden");
   }
+
+  const studentsResponse = await routeStudentsStaff(request, env, actor, path, () => deny("students.manage"));
+  if (studentsResponse) return studentsResponse;
 
   if (path === "/timer/me" && method === "GET") {
     const rooms = (await listRooms(env)).filter((r) => r.active);
@@ -527,8 +534,17 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     const denied = deny("members.manage");
     if (denied) return denied;
     if (seg[3] === "approve") {
-      const input = await body(request, z.object({ role: z.enum(["coach", "head_coach"]), displayName: z.string().trim().max(80).nullable().optional() }));
-      const result = await approveAccessRequest(env, seg[2], input, actor.userId);
+      const input = await body(request, z.object({ role: z.enum(["coach", "head_coach", "student"]), displayName: z.string().trim().max(80).nullable().optional() }));
+      if (input.role === "student") {
+        // Cadastro pendente aprovado como aluno: vira aluno pelo e-mail verificado da conta.
+        const req = (await listAccessRequests(env, "pending")).find((r) => r.clerkUserId === seg[2]);
+        if (!req?.email) return apiError(400, "Este cadastro não tem e-mail verificado. Cadastre o aluno pelo e-mail em Alunos.", "student_email_required");
+        const student = await saveStudent(env, { displayName: (input.displayName ?? "").trim() || req.fullName || req.username || req.email.split("@")[0]!, email: req.email, active: true, groupIds: [] }, actor.userId);
+        await dismissAccessRequest(env, seg[2], actor.userId);
+        await audit(env, { actorId: actor.userId, actorName: actor.name, action: "student.approve", summary: `Cadastro aprovado como aluno: ${student.displayName}`, after: { id: student.id } });
+        return json({ memberId: student.id, displayName: student.displayName, role: "student" });
+      }
+      const result = await approveAccessRequest(env, seg[2], { ...input, role: input.role }, actor.userId);
       await audit(env, { actorId: actor.userId, actorName: actor.name, action: "member.approve", summary: `Acesso aprovado: ${result.displayName} (${input.role === "head_coach" ? "Head Coach" : "Coach"})`, after: result });
       return json(result);
     }

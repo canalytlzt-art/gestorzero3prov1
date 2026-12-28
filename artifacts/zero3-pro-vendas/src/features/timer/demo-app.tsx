@@ -6,12 +6,17 @@ import { TvPage } from './pages/tv-page';
 import { TvLab } from './tv-lab';
 import { TimerRoutes } from './timer-module';
 import { BrandLogo } from '@/components/brand-logo';
+import { StudentApp } from './pages/student-app';
 
 /** Casca da prévia local (somente demonstração; nunca entra no build de produção). */
 
 export function DemoTimerApp({ backend, roleSwitcher }: { backend: TimerBackend; roleSwitcher: ReactNode }) {
   const [location] = useLocation();
   const content = useMemo(() => <TimerRoutes />, []);
+  if (location.startsWith('/demo/aluno')) {
+    // App do aluno (prévia): a "aluna logada" é a primeira aluna fictícia.
+    return <div className="relative"><StudentApp backend={backend} /><div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold uppercase text-black">Demonstração · dados fictícios</div></div>;
+  }
   if (location.startsWith('/demo/tv-lab')) {
     // Laboratório de layout da TV (estados fixos, dados fictícios).
     return <TimerProvider backend={backend} base="/demo/timer" tvPath="/demo/tv"><TvLab /></TimerProvider>;

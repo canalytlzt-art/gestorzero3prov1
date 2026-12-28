@@ -14,7 +14,7 @@ export function PendingAccessCard() {
   const { backend } = useTimer();
   const qc = useQueryClient();
   const requests = useQuery({ queryKey: accessKey(backend.kind), queryFn: () => backend.listAccessRequests('pending'), refetchInterval: 30_000 });
-  const [roles, setRoles] = useState<Record<string, Member['role']>>({});
+  const [roles, setRoles] = useState<Record<string, Member['role'] | 'student'>>({});
   const [names, setNames] = useState<Record<string, string>>({});
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: accessKey(backend.kind) });
@@ -45,8 +45,9 @@ export function PendingAccessCard() {
                   <input className="z3-input mt-1 !min-h-9 w-48" placeholder={r.fullName ?? r.username ?? ''} value={names[r.clerkUserId] ?? ''} onChange={(e) => setNames({ ...names, [r.clerkUserId]: e.target.value })} />
                 </label>
                 <label className="text-xs font-semibold">Cargo
-                  <select className="z3-input mt-1 !min-h-9" value={roles[r.clerkUserId] ?? 'coach'} onChange={(e) => setRoles({ ...roles, [r.clerkUserId]: e.target.value as Member['role'] })} data-testid="pending-role">
+                  <select className="z3-input mt-1 !min-h-9" value={roles[r.clerkUserId] ?? 'coach'} onChange={(e) => setRoles({ ...roles, [r.clerkUserId]: e.target.value as Member['role'] | 'student' })} data-testid="pending-role">
                     {(['coach', 'head_coach'] as const).map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
+                    <option value="student">Aluno</option>
                   </select>
                 </label>
                 <button className="z3-btn z3-btn-primary !min-h-9" disabled={approve.isPending} onClick={() => approve.mutate(r)} data-testid="button-approve-access"><Check size={15} /> Aprovar e liberar acesso</button>

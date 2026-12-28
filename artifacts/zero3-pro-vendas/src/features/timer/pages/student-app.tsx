@@ -1,0 +1,156 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
+import { zonedParts } from '@workspace/timer-engine';
+import { BrandLogo } from '@/components/brand-logo';
+import type { StudentWorkout, TimerBackend } from '../backend/types';
+import { ErrorNote } from '../components/ui';
+import { STATUS_CLASS, STATUS_LABEL, WorkoutBody } from './students';
+
+const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const fmtLong = (d: string) => {
+  const [y, m, day] = d.split('-').map(Number);
+  return `${day} de ${MONTHS[m! - 1]}${y !== Number(zonedParts(Date.now()).date.slice(0, 4)) ? ` de ${y}` : ''}`;
+};
+const lastDay = (ym: string) => {
+  const [y, m] = ym.split('-').map(Number);
+  return `${ym}-${String(new Date(Date.UTC(y!, m!, 0)).getUTCDate()).padStart(2, '0')}`;
+};
+const shiftMonth = (ym: string, delta: number) => {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(Date.UTC(y!, m! - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+const DOT: Record<StudentWorkout['status'], string> = { done: 'bg-emerald-500', missed: 'bg-red-500', pending: 'bg-[var(--z3-cyan)]' };
+
+/**
+ * App do aluno (uma tela): perfil, treino do dia como aparece na aula (sem cronômetro) e
+ * calendário com os treinos anteriores. Marca como feito só no próprio dia.
+ */
+export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSignOut?: () => void }) {
+  const qc = useQueryClient();
+  const today = zonedParts(Date.now()).date;
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [selected, setSelected] = useState(today);
+  const me = useQuery({ queryKey: ['student', backend.kind, 'me'], queryFn: () => backend.studentMe() });
+  const from = `${month}-01`;
+  const to = lastDay(month) > today ? (from > today ? from : today) : lastDay(month);
+  const list = useQuery({ queryKey: ['student', backend.kind, 'workouts', from, to], queryFn: () => backend.studentWorkouts(from, to) });
+  const todayList = useQuery({ queryKey: ['student', backend.kind, 'workouts', today, today], queryFn: () => backend.studentWorkouts(today, today) });
+  const byDay = useMemo(() => {
+    const map = new Map<string, StudentWorkout[]>();
+    for (const w of list.data ?? []) map.set(w.date, [...(map.get(w.date) ?? []), w]);
+    return map;
+  }, [list.data]);
+  const all = list.data ?? [];
+  const firstWeekday = new Date(`${from}T12:00:00Z`).getUTCDay();
+  const days = Array.from({ length: Number(lastDay(month).slice(8)) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  const dayList = selected === today ? todayList.data ?? [] : byDay.get(selected) ?? [];
+
+  return (
+    <div className="min-h-[100dvh] bg-[var(--z3-bg,#f3f5f8)] text-[var(--z3-text)]" data-testid="student-app">
+      <header className="bg-[var(--z3-graphite,#15171d)] px-4 pb-5 pt-4 text-white">
+        <div className="mx-auto flex max-w-xl items-center justify-between">
+          <BrandLogo tone="dark" height={22} />
+          {onSignOut ? <button onClick={onSignOut} className="grid h-9 w-9 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Sair da conta" data-testid="student-sign-out"><LogOut size={16} /></button> : null}
+        </div>
+        <div className="mx-auto mt-4 flex max-w-xl items-center gap-3">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--z3-cyan,#04bedf)] text-lg font-extrabold text-[#15171d]">{(me.data?.name ?? '?').slice(0, 1).toUpperCase()}</span>
+          <div className="min-w-0">
+            <p className="truncate text-lg font-extrabold" data-testid="student-name">{me.data?.name ?? 'Carregando…'}</p>
+            <p className="truncate text-xs text-white/60">{me.data?.groups.length ? me.data.groups.join(' · ') : 'Aluno Zero3 PRO'}</p>
+          </div>
+        </div>
+        <div className="mx-auto mt-4 grid max-w-xl grid-cols-3 gap-2 text-center">
+          {(['done', 'missed', 'pending'] as const).map((s) => (
+            <div key={s} className="rounded-xl bg-white/10 px-2 py-2">
+              <p className="text-xl font-extrabold">{all.filter((w) => w.status === s).length}</p>
+              <p className="text-[11px] text-white/60">{s === 'done' ? 'Feitos no mês' : s === 'missed' ? 'Não feitos' : 'A fazer'}</p>
+            </div>
+          ))}
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-xl space-y-4 px-4 py-5">
+        <ErrorNote error={me.error ?? list.error ?? todayList.error} />
+        <section>
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--z3-cyan-ink,#0a7f95)]">{selected === today ? 'WOD de hoje' : fmtLong(selected)}</p>
+          {dayList.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--z3-border)] bg-white p-5 text-center text-sm text-[var(--z3-text-3)]" data-testid="student-no-workout">
+              {selected === today ? 'Nenhum treino enviado para hoje.' : 'Nenhum treino neste dia.'}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {dayList.map((w) => <WorkoutCard key={w.id} w={w} backend={backend} onSaved={() => qc.invalidateQueries({ queryKey: ['student', backend.kind, 'workouts'] })} />)}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-[var(--z3-border)] bg-white p-4" data-testid="student-calendar">
+          <div className="mb-3 flex items-center justify-between">
+            <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-[var(--z3-bg,#f3f5f8)]" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mês anterior"><ChevronLeft size={18} /></button>
+            <p className="text-sm font-extrabold capitalize">{MONTHS[Number(month.slice(5)) - 1]} {month.slice(0, 4)}</p>
+            <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-[var(--z3-bg,#f3f5f8)] disabled:opacity-30" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Próximo mês"><ChevronRight size={18} /></button>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[var(--z3-text-3)]">{WEEK.map((d, i) => <span key={i}>{d}</span>)}</div>
+          <div className="mt-1 grid grid-cols-7 gap-1">
+            {Array.from({ length: firstWeekday }, (_, i) => <span key={`e${i}`} />)}
+            {days.map((d) => {
+              const ws = byDay.get(d) ?? [];
+              const future = d > today;
+              return (
+                <button
+                  key={d}
+                  disabled={future}
+                  onClick={() => setSelected(d)}
+                  className={`flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-semibold transition ${d === selected ? 'bg-[var(--z3-graphite,#15171d)] text-white' : d === today ? 'border border-[var(--z3-cyan,#04bedf)]' : 'hover:bg-[var(--z3-bg,#f3f5f8)]'} ${future ? 'opacity-30' : ''}`}
+                  data-testid={`student-day-${d}`}
+                  aria-label={`${fmtLong(d)}${ws.length ? `: ${ws.map((w) => STATUS_LABEL[w.status]).join(', ')}` : ''}`}
+                >
+                  {Number(d.slice(8))}
+                  <span className="mt-0.5 flex h-1.5 gap-0.5">{ws.slice(0, 3).map((w) => <span key={w.id} className={`h-1.5 w-1.5 rounded-full ${DOT[w.status]}`} />)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex justify-center gap-3 text-[11px] text-[var(--z3-text-3)]">
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Fez</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" /> Não fez</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[var(--z3-cyan,#04bedf)]" /> Hoje</span>
+          </div>
+        </section>
+        {selected !== today ? <button className="z3-btn w-full" onClick={() => { setSelected(today); setMonth(today.slice(0, 7)); }}>Voltar para hoje</button> : null}
+      </main>
+    </div>
+  );
+}
+
+function WorkoutCard({ w, backend, onSaved }: { w: StudentWorkout; backend: TimerBackend; onSaved: () => void }) {
+  const [comment, setComment] = useState(w.comment ?? '');
+  const mark = useMutation({ mutationFn: (done: boolean) => backend.markStudentWorkout(w.id, done, comment.trim() || null), onSuccess: onSaved });
+  return (
+    <article className="rounded-2xl border border-[var(--z3-border)] bg-white p-4" data-testid="student-workout">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-extrabold">{w.title}</p>
+          <p className="text-xs text-[var(--z3-text-3)]">{w.createdByName ? `${w.createdByName} · ` : ''}{w.targetName}</p>
+        </div>
+        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[w.status]}`} data-testid="student-workout-status">{STATUS_LABEL[w.status]}</span>
+      </div>
+      <WorkoutBody notes={w.notes} content={w.content} />
+      {w.canMark ? (
+        <div className="mt-3 space-y-2">
+          {w.status !== 'done' ? <input className="z3-input" placeholder="Comentário (opcional): carga, tempo, como foi…" value={comment} maxLength={400} onChange={(e) => setComment(e.target.value)} /> : w.comment ? <p className="text-xs text-[var(--z3-text-2)]">💬 {w.comment}</p> : null}
+          <ErrorNote error={mark.error} />
+          {w.status === 'done' ? (
+            <button className="z3-btn w-full" disabled={mark.isPending} onClick={() => mark.mutate(false)} data-testid="button-unmark-workout">Desmarcar</button>
+          ) : (
+            <button className="z3-btn z3-btn-primary w-full" disabled={mark.isPending} onClick={() => mark.mutate(true)} data-testid="button-mark-workout"><Check size={16} /> Marcar como concluído</button>
+          )}
+        </div>
+      ) : w.comment ? <p className="mt-2 text-xs text-[var(--z3-text-2)]">💬 {w.comment}</p> : null}
+    </article>
+  );
+}
+

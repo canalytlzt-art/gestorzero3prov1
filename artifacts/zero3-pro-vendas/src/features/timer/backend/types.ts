@@ -268,13 +268,40 @@ export interface CommandResponse {
  *  - HttpTimerBackend: Worker + Durable Object (produção/teste);
  *  - DemoTimerBackend: prévia local com dados fictícios (somente com VITE_ZERO3_DEMO=1).
  */
+/** Alunos e treinos enviados pelos professores (app do aluno). */
+export type WorkoutStatus = 'pending' | 'done' | 'missed';
+export interface Student { id: string; displayName: string; email: string; active: boolean; linked: boolean; groupIds: string[]; createdAt: string }
+export interface StudentGroup { id: string; name: string; active: boolean; studentIds: string[] }
+export interface WorkoutRecipient { studentId: string; name: string; status: WorkoutStatus; doneAt: string | null; comment: string | null }
+export interface WorkoutAssignment {
+  id: string; date: string; title: string; notes: string; content: ProgramContent | null;
+  targetType: 'student' | 'group'; targetId: string; targetName: string; status: 'active' | 'cancelled';
+  createdByName: string | null; createdAt: string; recipients: WorkoutRecipient[];
+}
+export interface StudentMe { id: string; name: string; email: string; groups: string[]; today: string }
+export interface StudentWorkout {
+  id: string; date: string; title: string; notes: string; content: ProgramContent | null; targetName: string;
+  createdByName: string | null; status: WorkoutStatus; doneAt: string | null; comment: string | null; canMark: boolean;
+}
+export type WorkoutInput = { date: string; title: string; notes: string; content: ProgramContent | null; targetType: 'student' | 'group'; targetId: string };
+
 export interface TimerBackend {
+  listStudents(): Promise<Student[]>;
+  saveStudent(input: { id?: string; displayName: string; email: string; active: boolean; groupIds: string[] }): Promise<Student>;
+  listStudentGroups(): Promise<StudentGroup[]>;
+  saveStudentGroup(input: { id?: string; name: string; active: boolean; studentIds: string[] }): Promise<StudentGroup>;
+  listWorkouts(from: string, to: string): Promise<WorkoutAssignment[]>;
+  createWorkout(input: WorkoutInput): Promise<WorkoutAssignment>;
+  cancelWorkout(id: string): Promise<void>;
+  studentMe(): Promise<StudentMe>;
+  studentWorkouts(from: string, to: string): Promise<StudentWorkout[]>;
+  markStudentWorkout(id: string, done: boolean, comment: string | null): Promise<StudentWorkout>;
   readonly kind: 'http' | 'demo';
   me(): Promise<TimerMe>;
   listMembers(): Promise<Member[]>;
   saveMember(input: Omit<Member, 'id'> & { id?: string }): Promise<Member>;
   listAccessRequests(status?: 'pending' | 'all'): Promise<AccessRequest[]>;
-  approveAccessRequest(clerkUserId: string, input: { role: Member['role']; displayName?: string | null }): Promise<{ memberId: string; displayName: string; role: Member['role'] }>;
+  approveAccessRequest(clerkUserId: string, input: { role: Member['role'] | 'student'; displayName?: string | null }): Promise<{ memberId: string; displayName: string; role: Member['role'] | 'student' }>;
   dismissAccessRequest(clerkUserId: string): Promise<void>;
   setMemberAccess(memberId: string, status: 'active' | 'blocked' | 'deleted', confirm?: string): Promise<{ memberId: string; status: string; future: FutureClasses | null }>;
   moveClass(input: { classId?: string | null; slotId?: string | null; date: string; toDate: string; toStartTime?: string; toRoomId?: string; toDurationMin?: number }): Promise<{ from: ClassItem; to: ClassItem }>;

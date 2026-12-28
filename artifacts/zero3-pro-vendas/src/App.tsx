@@ -757,6 +757,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
     { label: 'Calendário', path: '/timer/calendario', testId: 'nav-timer-calendar' },
     { label: 'Gestão de treinos', path: '/timer/treinos', testId: 'nav-timer-trainings', permission: 'program.edit', match: (l: string) => ['/timer/treinos', '/timer/semana', '/timer/programa'].some((p) => l.startsWith(p)) },
     { label: 'Gestão de professores', path: '/timer/professores', testId: 'nav-timer-professors', permission: 'class.assign' },
+    { label: 'Alunos', path: '/timer/alunos', testId: 'nav-timer-students', permission: 'students.manage' },
     { label: 'Coach', path: '/timer/comando', testId: 'nav-timer-coach', permission: 'session.control' },
     { label: 'Cronômetro rápido', path: '/timer/rapido', testId: 'nav-timer-quick', permission: 'session.control' },
     { label: 'TV', path: '/tv', testId: 'nav-timer-tv' },

@@ -31,6 +31,7 @@ export const TIMER_PERMISSIONS = [
   "settings.manage", // configurações administrativas, visuais e de áudio padrão
   "display.read", // leitura pela TV
   "briefing.download", // V1.6: briefing diário em PDF (somente Gestor/admin)
+  "students.manage", // alunos, grupos e treinos enviados aos alunos
 ] as const;
 export type TimerPermission = (typeof TIMER_PERMISSIONS)[number];
 
@@ -48,8 +49,9 @@ const MATRIX: Record<TimerRole, readonly TimerPermission[]> = {
     "session.override",
     "library.manage",
     "library.use",
+    "students.manage",
   ],
-  coach: ["timer.view", "class.edit_own", "session.control", "library.use"],
+  coach: ["timer.view", "class.edit_own", "session.control", "library.use", "students.manage"],
   display: ["display.read"],
 };
 
