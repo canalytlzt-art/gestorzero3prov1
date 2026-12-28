@@ -1,16 +1,19 @@
-/*
- * Abertura do Gestor Zero3 PRO (landing pública).
- * A arte fica por baixo de uma camada grafite; na primeira visita da sessão, uma faixa de chama
- * azul atravessa o hero da esquerda para a direita e "queima" a camada (máscara + transform).
- * Tudo é decorativo: pointer-events: none, sem som, sem clarão; com movimento reduzido não roda.
- */
-
-.z3-hero-art {
-  object-fit: cover;
-  object-position: 70% 50%;
+/* Enquadramento único para a foto e o SVG: a chama acompanha a arte em qualquer recorte. */
+.z3-neon-art {
+  container-type: size;
+  background: radial-gradient(ellipse at 65% 60%, color-mix(in srgb, var(--z3-cyan) 14%, var(--z3-graphite)), var(--z3-graphite) 72%);
+}
+.z3-neon-frame {
+  top: 50%;
+  left: var(--z3-art-position, 70%);
+  width: max(100cqw, calc(100cqh * 1672 / 941));
+  aspect-ratio: 1672 / 941;
+  bottom: auto;
+  transform: translate(calc(-1 * var(--z3-art-position, 70%)), -50%);
 }
 @media (min-width: 768px) {
-  .z3-hero-art { object-position: right center; }
+  .z3-neon-frame { --z3-art-position: 100%; }
+  .z3-neon-login .z3-neon-frame { --z3-art-position: 67%; }
 }
 
 /* Leitura: grafite à esquerda no desktop; no celular, escurece embaixo, onde ficam título e botão. */
@@ -24,43 +27,37 @@
   }
 }
 
-/* Camada grafite queimada: transparente à esquerda da borda, sólida à direita. */
-.z3-burn-cover {
-  background: var(--z3-graphite);
-  /* Máscara com o dobro da largura: a borda vai de 0 a 100% do hero durante a animação. */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0 46%, rgb(0 0 0 / .6) 49%, #000 54% 100%);
-  mask-image: linear-gradient(90deg, transparent 0 46%, rgb(0 0 0 / .6) 49%, #000 54% 100%);
-  -webkit-mask-size: 200% 100%;
-  mask-size: 200% 100%;
-  -webkit-mask-repeat: no-repeat;
+.z3-neon-fill {
+  mask-image: linear-gradient(to bottom, transparent 45%, black 52%);
+  mask-size: 100% 220%;
   mask-repeat: no-repeat;
-  animation: z3-burn-mask var(--z3-burn-ms, 900ms) cubic-bezier(.45, .05, .35, 1) both;
+  animation: z3-neon-ignite 2.5s cubic-bezier(.24, .58, .3, 1) both;
 }
-@keyframes z3-burn-mask {
-  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; opacity: 1; }
-  85% { opacity: 1; }
-  to { -webkit-mask-position: 0% 0; mask-position: 0% 0; opacity: 0; }
+@keyframes z3-neon-ignite {
+  from { mask-position: 0 0; }
+  to { mask-position: 0 100%; }
 }
-
-/* Faixa de chama que acompanha a borda (mesma duração e curva da máscara). */
-.z3-burn-flame {
-  animation: z3-burn-sweep var(--z3-burn-ms, 900ms) cubic-bezier(.45, .05, .35, 1) both;
+.z3-neon-wisp {
+  transform-box: fill-box;
+  transform-origin: 65% 95%;
+  animation: z3-neon-flicker 1.05s ease-in-out var(--z3-wisp-delay) 4 alternate both;
 }
-@keyframes z3-burn-sweep {
-  from { transform: translateX(0%); opacity: 1; }
-  85% { opacity: 1; }
-  to { transform: translateX(100%); opacity: 0; }
+@keyframes z3-neon-flicker {
+  0% { transform: skewX(6deg) scale(.8, .9); opacity: .3; }
+  48% { transform: skewX(-7deg) scale(1.1, 1.07); opacity: .75; }
+  100% { transform: skewX(2deg); opacity: .46; }
 }
-
-.z3-ember {
-  animation: z3-ember-rise 700ms ease-out both;
+.z3-neon-ember {
+  animation: z3-neon-rise 1.35s ease-out both;
 }
-@keyframes z3-ember-rise {
-  from { transform: translate(0, 0); opacity: 0; }
-  20% { opacity: 1; }
-  to { transform: translate(var(--dx, 24px), var(--dy, -60px)); opacity: 0; }
+@keyframes z3-neon-rise {
+  from { transform: translate(0, 4px) scale(1); opacity: 0; }
+  24% { opacity: .9; }
+  to { transform: translate(var(--z3-drift), -78px) scale(.9); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .z3-burn-cover, .z3-burn-flame { display: none; }
+  .z3-neon-fill { animation: none; mask-image: none; }
+  .z3-neon-wisp { animation: none; opacity: .46; }
+  .z3-neon-ember { display: none; }
 }

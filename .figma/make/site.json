@@ -1,0 +1,10 @@
+{
+  "description": "The app’s purpose and intended users aren’t specified; the request describes setup and deployment checks rather than its functionality.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
