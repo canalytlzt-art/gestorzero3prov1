@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { OccupancyRecord } from '@workspace/api-client-react';
 import { buildOccupancyChartAnalytics } from './occupancy-chart-data';
+import { compactCents, extremeTone, findChartExtremes } from './chart-highlights';
+import { buildOperationInsights } from './operation-dashboard';
 
 function record(
   id: string,
@@ -366,4 +368,123 @@ test('quarter aggregator share uses summed attendance, not the mean of monthly p
   assert.equal(analytics.totals.aggregatorPresences, 1230);
   assert.equal(analytics.totals.aggregatorSharePercentage, 1230 / 2100 * 100);
   assert.notEqual(analytics.totals.aggregatorSharePercentage, (1000 / 1100 * 100 + 23) / 2);
+});
+
+test('aggregator breakdown sums TotalPass, Gympass and ClassPass and keeps total-only records as unspecified', () => {
+  const analytics = buildOccupancyChartAnalytics([
+    {
+      ...record('detailed', 'daily', '2026-12-01', 'crossfit', 'CrossFit', 50, null, '06:00'),
+      presences: 10, capacity: 20, aggregatorPresences: 6, totalPassPresences: 3, gympassPresences: 2, classPassPresences: 1,
+    },
+    { ...record('total-only', 'daily', '2026-12-02', 'crossfit', 'CrossFit', 50, null, '06:00'), presences: 8, capacity: 16, aggregatorPresences: 4 },
+    { ...record('unknown', 'daily', '2026-12-08', 'crossfit', 'CrossFit', 50, null, '07:00'), presences: 5, capacity: 10, aggregatorPresences: null },
+  ], { viewMode: 'daily', selectedMonths: ['2026-12'] });
+
+  assert.deepEqual(analytics.totals.aggregatorBreakdown, { totalPass: 3, gympass: 2, classPass: 1, unspecified: 4, detailedClassCount: 1 });
+  assert.deepEqual(analytics.aggregatorsByMonth[0]?.breakdown, { totalPass: 3, gympass: 2, classPass: 1, unspecified: 4, detailedClassCount: 1 });
+  assert.deepEqual(
+    analytics.studentOrigin.rows.map(({ key, presences }) => ({ key, presences })),
+    [
+      { key: 'house', presences: 8 },
+      { key: 'totalPass', presences: 3 },
+      { key: 'gympass', presences: 2 },
+      { key: 'classPass', presences: 1 },
+      { key: 'aggregatorUnspecified', presences: 4 },
+      { key: 'unknown', presences: 5 },
+    ],
+  );
+  assert.equal(analytics.studentOrigin.totalPresences, 23);
+  assert.equal(analytics.studentOrigin.rows.reduce((sum, row) => sum + row.presences, 0), 23);
+  // Terças 01 e 08 são dois dias de aula distintos; quarta 02 é um.
+  assert.deepEqual(analytics.byWeekday.map(({ label, dayCount, recordCount }) => ({ label, dayCount, recordCount })), [
+    { label: 'Terça', dayCount: 2, recordCount: 2 },
+    { label: 'Quarta', dayCount: 1, recordCount: 1 },
+  ]);
+  assert.deepEqual(analytics.byHour.map(({ label, dayCount }) => ({ label, dayCount })), [
+    { label: '06:00', dayCount: 2 },
+    { label: '07:00', dayCount: 1 },
+  ]);
+});
+
+test('legacy records without breakdown keep the previous aggregator totals unchanged', () => {
+  const analytics = buildOccupancyChartAnalytics([
+    { ...record('legacy-a', 'daily', '2026-10-01', 'crossfit', 'CrossFit', 50), presences: 10, capacity: 20, aggregatorPresences: 4 },
+  ], { viewMode: 'daily', selectedMonths: ['2026-10'] });
+  assert.equal(analytics.totals.aggregatorPresences, 4);
+  assert.equal(analytics.totals.aggregatorSharePercentage, 40);
+  assert.deepEqual(analytics.totals.aggregatorBreakdown, { totalPass: 0, gympass: 0, classPass: 0, unspecified: 4, detailedClassCount: 0 });
+});
+
+test('chart extremes highlight the highest and lowest bars only when values differ', () => {
+  const rows = [{ key: 'seg', value: 80 }, { key: 'ter', value: 95 }, { key: 'qua', value: 40 }, { key: 'qui', value: null }, { key: 'sex', value: 40 }];
+  const extremes = findChartExtremes(rows, (row) => row.key, (row) => row.value);
+  assert.deepEqual([...extremes.maxKeys], ['ter']);
+  assert.deepEqual([...extremes.minKeys].sort(), ['qua', 'sex']);
+  assert.equal(extremeTone(extremes, 'ter'), 'best');
+  assert.equal(extremeTone(extremes, 'sex'), 'worst');
+  assert.equal(extremeTone(extremes, 'seg'), null);
+  assert.equal(findChartExtremes([{ key: 'a', value: 50 }, { key: 'b', value: 50 }], (row) => row.key, (row) => row.value).maxKeys.size, 0);
+  assert.equal(findChartExtremes([{ key: 'a', value: 50 }], (row) => row.key, (row) => row.value).maxKeys.size, 0);
+  assert.equal(compactCents(1_234_500), 'R$ 12,3 mil');
+  assert.equal(compactCents(-50_000), '−R$ 500');
+});
+
+test('operation dashboard ranks days, explains origin and suggests rule-based actions', () => {
+  const measured = (id: string, date: string, time: string, presences: number, capacity: number, extra: Partial<OccupancyRecord> = {}) => ({
+    ...record(id, 'daily', date, 'crossfit', 'CrossFit', presences / capacity * 100, null, time),
+    presences,
+    capacity,
+    ...extra,
+  });
+  const records = [
+    // Terças cheias às 18:00 (95%), sábados vazios às 08:00 (30%).
+    measured('t1', '2026-12-01', '18:00', 19, 20, { aggregatorPresences: 10, totalPassPresences: 6, gympassPresences: 3, classPassPresences: 1 }),
+    measured('t2', '2026-12-08', '18:00', 19, 20, { aggregatorPresences: 9, totalPassPresences: 5, gympassPresences: 3, classPassPresences: 1 }),
+    measured('s1', '2026-12-05', '08:00', 6, 20, { aggregatorPresences: 2 }),
+    measured('s2', '2026-12-12', '08:00', 6, 20, { aggregatorPresences: null }),
+    measured('q1', '2026-12-03', '12:00', 14, 20, { aggregatorPresences: 7, totalPassPresences: 2, gympassPresences: 4, classPassPresences: 1 }),
+  ];
+  const analytics = buildOccupancyChartAnalytics(records, { viewMode: 'daily', selectedMonths: ['2026-12'] });
+  const scoreboard = {
+    totals: { saleCount: 3, quantity: 3, salesCents: 100_000, refundCents: 10_000, netCents: 90_000 },
+    products: [
+      { productId: 'p1', productName: 'Plano Mensal', modalityId: 'm1', modalityName: 'CrossFit', saleCount: 2, quantity: 2, salesCents: 80_000, refundCents: 10_000, netCents: 70_000 },
+      { productId: 'p2', productName: 'Avulsa', modalityId: null, modalityName: null, saleCount: 1, quantity: 1, salesCents: 20_000, refundCents: 0, netCents: 20_000 },
+    ],
+    months: [],
+    days: [{ date: '2026-12-01', weekday: 2, saleCount: 3, quantity: 3, salesCents: 100_000, refundCents: 10_000, netCents: 90_000 }],
+    weeks: [],
+  };
+  const insights = buildOperationInsights(analytics, scoreboard);
+
+  assert.deepEqual(insights.bestDays.map((day) => day.date), ['2026-12-01', '2026-12-08', '2026-12-03']);
+  assert.deepEqual(insights.worstDays.map((day) => day.date), ['2026-12-05', '2026-12-12', '2026-12-03']);
+  assert.equal(insights.bestHour?.label, '18:00');
+  assert.equal(insights.bestHour?.dayCount, 2);
+  assert.equal(insights.worstHour?.label, '08:00');
+  assert.equal(insights.worstWeekday?.label, 'Sábado');
+  assert.equal(insights.origin.leadingPlatform?.label, 'TotalPass');
+  // 28 agregadores em 58 presenças com origem informada (64 − 6 sem informação).
+  assert.equal(insights.origin.aggregatorShare, 28 / 58 * 100);
+  assert.equal(insights.revenue?.netCents, 90_000);
+  assert.equal(insights.revenue?.refundShare, 10);
+  assert.deepEqual(insights.revenue?.byProduct.map((row) => [row.name, row.netCents]), [['Plano Mensal', 70_000], ['Avulsa', 20_000]]);
+  assert.deepEqual(insights.actions.map((action) => action.id).sort(), [
+    'aggregator-heavy',
+    'hour-empty',
+    'hour-full',
+    'product-concentration',
+    'refunds',
+    'weekday-empty',
+    'weekday-full',
+  ]);
+});
+
+test('operation dashboard stays calm without data and never invents a best day from one record', () => {
+  const analytics = buildOccupancyChartAnalytics([], { viewMode: 'daily', selectedMonths: ['2026-12'] });
+  const insights = buildOperationInsights(analytics, null);
+  assert.deepEqual(insights.bestDays, []);
+  assert.equal(insights.bestHour, null);
+  assert.equal(insights.revenue, null);
+  assert.deepEqual(insights.actions.map((action) => action.id), ['no-checkins']);
 });

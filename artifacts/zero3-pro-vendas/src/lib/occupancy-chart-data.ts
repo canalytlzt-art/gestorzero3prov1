@@ -1,5 +1,11 @@
 import type { OccupancyRecord } from '@workspace/api-client-react';
 import { getIsoWeekday, getWeekdayName } from './occupancy-calendar';
+import {
+  buildStudentOrigin,
+  sumAggregatorBreakdown,
+  type AggregatorBreakdownTotals,
+  type StudentOrigin,
+} from './aggregator-breakdown';
 
 export type OccupancyChartViewMode = 'daily' | 'monthly' | 'quarterly';
 
@@ -66,6 +72,8 @@ export type OccupancyChartGroup = {
   percentage: number;
   source: OccupancyChartSource;
   recordCount: number;
+  /** Dias de aula distintos (datas civis) que entraram no grupo. */
+  dayCount: number;
   presences: number | null;
   capacity: number | null;
 };
@@ -81,6 +89,8 @@ export type OccupancyChartTotals = {
   aggregatorInformedClassCount: number;
   aggregatorSharePercentage: number | null;
   otherPresences: number | null;
+  /** Soma de TotalPass, Gympass e ClassPass; agregadores só com total ficam em `unspecified`. */
+  aggregatorBreakdown: AggregatorBreakdownTotals;
 };
 
 export type OccupancyAggregatorMonth = {
@@ -90,6 +100,9 @@ export type OccupancyAggregatorMonth = {
   aggregatorInformedClassCount: number;
   measuredClassCount: number;
   sharePercentage: number | null;
+  breakdown: AggregatorBreakdownTotals;
+  /** Casa x plataformas no mês (presenças em aulas). */
+  origin: StudentOrigin;
 };
 
 export type OccupancyChartAnalytics = {
@@ -101,12 +114,14 @@ export type OccupancyChartAnalytics = {
   aggregatorsByMonth: OccupancyAggregatorMonth[];
   byHour: OccupancyChartGroup[];
   byWeekday: OccupancyChartGroup[];
+  /** Origem das presenças medidas (casa x plataformas), sem duplicar mensal e diário. */
+  studentOrigin: StudentOrigin;
 };
 
 type ChartRecord = Pick<
   OccupancyRecord,
   'id' | 'kind' | 'period' | 'month' | 'modalityId' | 'modalityName' | 'percentage' | 'className' | 'presences' | 'capacity' | 'aggregatorPresences' | 'startTime'
->;
+> & Partial<Pick<OccupancyRecord, 'totalPassPresences' | 'gympassPresences' | 'classPassPresences'>>;
 
 function average(values: number[]) {
   return values.reduce((total, value) => total + value, 0) / values.length;
@@ -270,6 +285,10 @@ function stableUnique(records: ChartRecord[]) {
   });
 }
 
+function distinctDays(records: ChartRecord[]) {
+  return new Set(records.map((record) => record.period)).size;
+}
+
 function summarizeRecords(records: ChartRecord[], key: string, label: string): OccupancyChartGroup | null {
   const measured = records.filter(isMeasured);
   if (measured.length) {
@@ -280,6 +299,7 @@ function summarizeRecords(records: ChartRecord[], key: string, label: string): O
       percentage: totals.capacity > 0 ? (totals.presences / totals.capacity) * 100 : 0,
       source: 'weighted',
       recordCount: measured.length,
+      dayCount: distinctDays(measured),
       presences: totals.presences,
       capacity: totals.capacity,
     };
@@ -291,6 +311,7 @@ function summarizeRecords(records: ChartRecord[], key: string, label: string): O
     percentage: average(records.map((record) => record.percentage)),
     source: records.length === 1 ? 'reported' : 'average',
     recordCount: records.length,
+    dayCount: distinctDays(records),
     presences: null,
     capacity: null,
   };
@@ -619,6 +640,8 @@ export function buildOccupancyChartAnalytics(
         sharePercentage: complete
           ? totalPresencesForMonth > 0 ? (aggregatorPresences ?? 0) / totalPresencesForMonth * 100 : 0
           : null,
+        breakdown: sumAggregatorBreakdown(monthRecords),
+        origin: buildStudentOrigin(monthRecords),
       };
     });
   const totals: OccupancyChartTotals = {
@@ -634,6 +657,7 @@ export function buildOccupancyChartAnalytics(
       ? totalPresences > 0 ? aggregatorTotal / totalPresences * 100 : 0
       : null,
     otherPresences: completeAggregatorCoverage ? totalPresences - aggregatorTotal : null,
+    aggregatorBreakdown: sumAggregatorBreakdown(selectedMeasured),
   };
 
   const dailyRecords = relevant.filter((record) => record.kind === 'daily');
@@ -661,5 +685,15 @@ export function buildOccupancyChartAnalytics(
     .map(([weekday, groupedRecords]) => summarizeRecords(groupedRecords, String(weekday), getWeekdayName(groupedRecords[0]?.period ?? '', 'short') ?? String(weekday)))
     .filter((group): group is OccupancyChartGroup => group !== null);
 
-  return { supportRows, evolution, comparison, donut, totals, aggregatorsByMonth, byHour, byWeekday };
+  return {
+    supportRows,
+    evolution,
+    comparison,
+    donut,
+    totals,
+    aggregatorsByMonth,
+    byHour,
+    byWeekday,
+    studentOrigin: buildStudentOrigin(selectedMeasured),
+  };
 }

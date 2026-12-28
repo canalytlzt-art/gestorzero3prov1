@@ -46,10 +46,12 @@ export default function ActiveContractsDashboard({
   onOccupancy,
   onFinancial,
   onComplete,
+  onDashboard,
 }: {
   onOccupancy: () => void;
   onFinancial: () => void;
   onComplete: () => void;
+  onDashboard?: () => void;
 }) {
   const queryKey = getGetActiveContractsQueryKey();
   const contractsQuery = useGetActiveContracts({
@@ -78,6 +80,7 @@ export default function ActiveContractsDashboard({
           <p className="mt-2 text-xs text-[#7b808b]">Saldos mensais informados pela administração, independentes das vendas.</p>
         </div>
         <nav className="flex flex-wrap items-center gap-1 self-start rounded-full bg-[#f3f4f5] p-1 sm:self-auto" aria-label="Painéis de gestão">
+{onDashboard && <button type="button" onClick={onDashboard} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" data-testid="switch-contracts-dashboard">Dashboard</button>}
           <button type="button" onClick={onOccupancy} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" data-testid="switch-contracts-occupancy">Check-in</button>
           <button type="button" onClick={onFinancial} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" data-testid="switch-contracts-financial">Faturamento</button>
           <span className="rounded-full bg-[#e5f3f5] px-3 py-2 text-xs font-bold text-[#1c6470]" aria-current="page" data-testid="switch-contracts-active">Contratos ativos</span>

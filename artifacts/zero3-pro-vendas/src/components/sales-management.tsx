@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type InputHTMLAttributes } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type InputHTMLAttributes } from 'react';
+import { Link } from 'wouter';
 import { useUser } from '@clerk/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArchiveRestore, CalendarDays, Check, ChevronDown, CircleHelp, ClipboardList, Download, Edit3, FileSpreadsheet, Filter, History, PackagePlus, Plus, Power, RefreshCw, RotateCcw, Save, Search, Upload, UsersRound, X } from 'lucide-react';
+import { ArchiveRestore, CalendarDays, Check, ChevronDown, CircleHelp, ClipboardList, Columns3, Download, Edit3, FileSpreadsheet, Filter, History, List, PackagePlus, Plus, Power, RefreshCw, RotateCcw, Save, Search, Upload, UsersRound, X } from 'lucide-react';
 import {
   getGetProductsQueryKey,
   getGetOccupancyModalitiesQueryKey,
@@ -52,6 +53,7 @@ import { mapSalesImportRow, parseImportDate, parseSalesSpreadsheet, type SalesIm
 import { findPossibleSaleDuplicates, findSalesImportDuplicateNotices, saleDuplicateFieldLabels } from '@/lib/sales-duplicates';
 import type { SaleDuplicateField } from '@/lib/sales-duplicates';
 import { classifySaleSector } from '@/lib/sales-channel-report';
+import { activeRefundSaleIds, buildSalesKanban, customerDisplayName, customerHref, groupSalesByMonth, matchesSalesSearch, type SalesKanbanColumn, type SalesKanbanMode } from '@/lib/sales-customers';
 import { ImportSourceDetails } from './import-source-details';
 import ActiveContractsDialog from './active-contracts-dialog';
 
@@ -322,6 +324,10 @@ export default function SalesManagement() {
   const [historyYear, setHistoryYear] = useState(getSaoPauloMonthKey().slice(0, 4));
   const [historyQuarter, setHistoryQuarter] = useState(String(Math.ceil(Number(getSaoPauloMonthKey().slice(5, 7)) / 3)));
   const [historyWeekdays, setHistoryWeekdays] = useState<number[]>([]);
+  const [historySearch, setHistorySearch] = useState('');
+  const deferredHistorySearch = useDeferredValue(historySearch);
+  const [historyView, setHistoryView] = useState<'list' | 'kanban'>('list');
+  const [kanbanMode, setKanbanMode] = useState<SalesKanbanMode>('status');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'cancelled'>('active');
@@ -491,9 +497,19 @@ export default function SalesManagement() {
       .filter((sale) => filterCadastroStatus === 'all'
         || (filterCadastroStatus === 'needs-review'
           ? getSaleVerificationIssues(sale).length > 0
-          : getSaleVerificationIssues(sale).length === 0)),
-    [historySales, invalidHistoryRange, invalidHistoryYear, historyPeriodMode, historyMonthFilter, historyWeekdays, fromDate, toDate, filterProduct, filterModalityId, filterStatus, filterCadastroStatus, products],
+          : getSaleVerificationIssues(sale).length === 0))
+      .filter((sale) => matchesSalesSearch(sale, deferredHistorySearch)),
+    [historySales, invalidHistoryRange, invalidHistoryYear, historyPeriodMode, historyMonthFilter, historyWeekdays, fromDate, toDate, filterProduct, filterModalityId, filterStatus, filterCadastroStatus, products, deferredHistorySearch],
   );
+  const salesByMonth = useMemo(() => groupSalesByMonth(filteredSales), [filteredSales]);
+  const refundedSaleIds = useMemo(() => activeRefundSaleIds(refunds), [refunds]);
+  const kanbanColumns = useMemo(() => historyView === 'kanban'
+    ? buildSalesKanban(filteredSales, kanbanMode, {
+      needsReview: (sale) => getSaleVerificationIssues(sale).length > 0,
+      sectorOf: (sale) => classifySaleSector(sale),
+      refundedSaleIds,
+    })
+    : [], [historyView, filteredSales, kanbanMode, refundedSaleIds]);
   const visiblePendingDrafts = useMemo(() => (pendingDrafts ?? [])
     .filter((draft) => filterCadastroStatus !== 'complete')
     .filter((draft) => {
@@ -1332,6 +1348,13 @@ export default function SalesManagement() {
           <div className="mb-4 rounded-[17px] bg-[#f7f8f9] p-3.5">
             <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.1em] text-[#797e8b]"><Filter size={12} /> Filtrar lançamentos</div>
             <div className="grid grid-cols-2 gap-2.5">
+              <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Buscar cliente ou produto
+                <span className="relative mt-1 block">
+                  <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8c9099]" aria-hidden="true" />
+                  <input type="search" value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Nome do cliente, plano ou observação" data-testid="input-history-search" className="h-10 w-full rounded-lg border border-[#e3e5e8] bg-white pl-8 pr-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]" />
+                </span>
+                <span className="mt-1 block text-[9px] font-normal leading-4 text-[#898e9a]">Ignora acentos e maiúsculas. Clique no nome de um cliente para ver todas as compras dele.</span>
+              </label>
               <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Período
                 <select value={historyPeriodMode} onChange={(event) => setHistoryPeriodMode(event.target.value as ScoreboardPeriodMode)} data-testid="select-history-period-mode" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]">
                   <option value="current">Mês atual</option><option value="single">Mês específico</option><option value="multiple">Vários meses</option><option value="quarter">Trimestre</option><option value="year">Ano</option><option value="range">Intervalo personalizado</option><option value="all">Todo o histórico</option>
@@ -1396,7 +1419,7 @@ export default function SalesManagement() {
                   return <label key={weekday} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}><input type="checkbox" checked={selected} onChange={() => setHistoryWeekdays((items) => selected ? items.filter((item) => item !== weekday) : [...items, weekday].sort())} className="accent-[#1a717e]" data-testid={`filter-history-weekday-${weekday}`} />{getWeekdayNameForIsoDay(weekday)}</label>;
                 })}</div>
               </fieldset>
-              <button type="button" onClick={() => { setHistoryPeriodMode('all'); setFromDate(''); setToDate(''); setHistoryWeekdays([]); setFilterProduct(''); setFilterModalityId('all'); setFilterStatus('all'); setFilterCadastroStatus('all'); }} className="col-span-2 justify-self-start rounded-lg px-2 py-1.5 text-[10px] font-semibold text-[#6d7483] hover:bg-white" data-testid="button-clear-history-filters">Limpar filtros</button>
+              <button type="button" onClick={() => { setHistorySearch(''); setHistoryPeriodMode('all'); setFromDate(''); setToDate(''); setHistoryWeekdays([]); setFilterProduct(''); setFilterModalityId('all'); setFilterStatus('all'); setFilterCadastroStatus('all'); }} className="col-span-2 justify-self-start rounded-lg px-2 py-1.5 text-[10px] font-semibold text-[#6d7483] hover:bg-white" data-testid="button-clear-history-filters">Limpar filtros</button>
             </div>
             {invalidHistoryRange && <p className="mt-2 text-[10px] font-semibold text-[#a24f45]" role="alert" data-testid="status-history-date-range">{!fromDate || !toDate ? 'Informe as datas inicial e final.' : 'A data inicial deve ser anterior ou igual à data final.'}</p>}
             {invalidHistoryYear && <p className="mt-2 text-[10px] font-semibold text-[#a24f45]" role="alert" data-testid="status-history-year">Informe um ano válido entre 1000 e 9999.</p>}
@@ -1437,10 +1460,30 @@ export default function SalesManagement() {
           </section>
           {isHistoryLoading ? <div className="space-y-3" aria-label="Carregando histórico" data-testid="status-sales-loading"><div className="skeleton h-16 rounded-2xl" /><div className="skeleton h-16 rounded-2xl" /><div className="skeleton h-16 rounded-2xl" /></div>
             : isHistoryError ? <div className="grid min-h-[220px] place-items-center rounded-2xl border border-dashed border-[#e3e4e8] bg-[#fafcfc] p-6 text-center" data-testid="status-sales-error"><div><CircleHelp className="mx-auto text-[#a6584b]" size={23} /><p className="mt-3 font-bold">Não foi possível carregar</p><p className="mt-1 text-sm text-[#7b808b]">Confira sua conexão e tente novamente.</p><button onClick={() => void refetchHistory()} className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#dbdde2] bg-white px-4 py-2 text-xs font-bold text-[#565c69] hover:bg-[#f6fafa]" data-testid="button-retry-sales"><RefreshCw size={13} /> Tentar novamente</button></div></div>
-            : filteredSales.length ? <div className="space-y-2" data-testid="list-sales">
-              {filteredSales.map((sale) => <SaleRow key={sale.id} sale={sale} onEdit={() => startEditing(sale)} onHistory={() => setHistorySale(sale)} onCancel={() => { setFeedback(null); setCancellationError(''); setCancellationConflict(false); setCancellationReason(''); setCancellationStep(false); setCancelling(sale); }} busy={busy} />)}
-              <p className="px-1 pt-2 text-[10px] font-medium text-[#8c9099]" data-testid="text-sales-count">{filteredSales.length} {filteredSales.length === 1 ? 'lançamento' : 'lançamentos'} exibidos</p>
-            </div> : <div className="grid min-h-[220px] place-items-center rounded-2xl border border-dashed border-[#e3e4e8] bg-[#fafcfc] p-6 text-center" data-testid="status-sales-empty"><div><div className="mx-auto grid h-12 w-12 place-items-center rounded-[17px] bg-[#eaf6f8] text-[#1a717e]"><ClipboardList size={21} /></div><h3 className="mt-4 font-bold tracking-[-.02em]">{(historySales?.length ?? 0) ? 'Nenhuma venda neste filtro' : 'Seu histórico começa aqui'}</h3><p className="mx-auto mt-1.5 max-w-[270px] text-xs leading-5 text-[#80848e]">{(historySales?.length ?? 0) ? 'Ajuste as datas, o produto ou a situação para encontrar lançamentos.' : 'Registre a primeira venda para acompanhar tudo por aqui.'}</p></div></div>}
+            : filteredSales.length ? <div className="space-y-3" data-testid="list-sales">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#eeeff1] bg-[#fafbfc] px-3 py-2">
+                <div className="inline-flex rounded-lg border border-[#e3e5e8] bg-white p-0.5" role="group" aria-label="Forma de exibição">
+                  <button type="button" onClick={() => setHistoryView('list')} aria-pressed={historyView === 'list'} className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[11px] font-bold ${historyView === 'list' ? 'bg-[var(--z3-purple)] text-white' : 'text-[#5f6470] hover:bg-[#f3f4f6]'}`} data-testid="button-history-view-list"><List size={13} /> Lista por mês</button>
+                  <button type="button" onClick={() => setHistoryView('kanban')} aria-pressed={historyView === 'kanban'} className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[11px] font-bold ${historyView === 'kanban' ? 'bg-[var(--z3-purple)] text-white' : 'text-[#5f6470] hover:bg-[#f3f4f6]'}`} data-testid="button-history-view-kanban"><Columns3 size={13} /> Kanban</button>
+                </div>
+                {historyView === 'kanban' && <label className="flex items-center gap-2 text-[10px] font-semibold text-[#7b7f89]">Colunas por
+                  <select value={kanbanMode} onChange={(event) => setKanbanMode(event.target.value as SalesKanbanMode)} data-testid="select-history-kanban-mode" className="h-8 rounded-lg border border-[#e3e5e8] bg-white px-2 text-[11px] text-[#3f444e] outline-none focus:border-[#217684]">
+                    <option value="status">Situação</option><option value="month">Mês</option><option value="sector">Setor / modalidade</option>
+                  </select>
+                </label>}
+                <Link href="/clientes" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold text-[var(--z3-cyan-ink)] hover:bg-[var(--z3-cyan-soft)]" data-testid="link-history-customers"><UsersRound size={13} /> Ver clientes</Link>
+              </div>
+              {historyView === 'kanban'
+                ? <SalesKanbanBoard columns={kanbanColumns} mode={kanbanMode} statusFilter={filterStatus} onEdit={startEditing} onHistory={setHistorySale} busy={busy} />
+                : salesByMonth.map((group) => <section key={group.month} className="space-y-2" aria-label={`Vendas de ${formatMonthKey(group.month)}`} data-testid={`group-sales-month-${group.month}`}>
+                  <header className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-[var(--z3-cyan-soft)] px-3 py-2">
+                    <h3 className="text-xs font-extrabold capitalize text-[var(--z3-cyan-ink)]">{formatMonthKey(group.month)}</h3>
+                    <p className="text-[10px] font-semibold text-[#4a5160]" data-testid={`text-sales-month-summary-${group.month}`}>{group.activeCount} {group.activeCount === 1 ? 'venda ativa' : 'vendas ativas'} · <span className="tabular-nums">{formatCents(group.activeTotalCents)}</span>{group.cancelledCount ? ` · ${group.cancelledCount} cancelada(s)` : ''}</p>
+                  </header>
+                  {group.sales.map((sale) => <SaleRow key={sale.id} sale={sale} onEdit={() => startEditing(sale)} onHistory={() => setHistorySale(sale)} onCancel={() => { setFeedback(null); setCancellationError(''); setCancellationConflict(false); setCancellationReason(''); setCancellationStep(false); setCancelling(sale); }} busy={busy} />)}
+                </section>)}
+              <p className="px-1 pt-2 text-[10px] font-medium text-[#8c9099]" data-testid="text-sales-count">{filteredSales.length} {filteredSales.length === 1 ? 'lançamento' : 'lançamentos'} exibidos{salesByMonth.length > 1 ? ` em ${salesByMonth.length} meses` : ''}</p>
+            </div> : <div className="grid min-h-[220px] place-items-center rounded-2xl border border-dashed border-[#e3e4e8] bg-[#fafcfc] p-6 text-center" data-testid="status-sales-empty"><div><div className="mx-auto grid h-12 w-12 place-items-center rounded-[17px] bg-[#eaf6f8] text-[#1a717e]"><ClipboardList size={21} /></div><h3 className="mt-4 font-bold tracking-[-.02em]">{(historySales?.length ?? 0) ? 'Nenhuma venda neste filtro' : 'Seu histórico começa aqui'}</h3><p className="mx-auto mt-1.5 max-w-[270px] text-xs leading-5 text-[#80848e]">{(historySales?.length ?? 0) ? 'Ajuste a busca, as datas, o produto ou a situação para encontrar lançamentos.' : 'Registre a primeira venda para acompanhar tudo por aqui.'}</p></div></div>}
           </div>
         </details>
       </section>
@@ -2017,6 +2060,59 @@ export default function SalesManagement() {
   );
 }
 
+const kanbanTone: Record<SalesKanbanColumn['tone'], { header: string; dot: string }> = {
+  cyan: { header: 'bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]', dot: 'bg-[var(--z3-cyan)]' },
+  purple: { header: 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-ink)]', dot: 'bg-[var(--z3-purple)]' },
+  warning: { header: 'bg-[#fdf3e3] text-[#7a5212]', dot: 'bg-[var(--z3-warning)]' },
+  neutral: { header: 'bg-[#eef0f3] text-[#4a5160]', dot: 'bg-[#9aa3b2]' },
+};
+
+/** Kanban somente de leitura: mover cartões não muda a venda; ações usam os fluxos existentes. */
+function SalesKanbanBoard({ columns, mode, statusFilter, onEdit, onHistory, busy }: {
+  columns: SalesKanbanColumn<Sale>[];
+  mode: SalesKanbanMode;
+  statusFilter: 'all' | 'active' | 'cancelled';
+  onEdit: (sale: Sale) => void;
+  onHistory: (sale: Sale) => void;
+  busy: boolean;
+}) {
+  const CARD_LIMIT = 60;
+  return <div className="space-y-2">
+    {mode === 'status' && statusFilter !== 'all' && <p className="text-[10px] font-medium text-[#7b7f89]" data-testid="text-kanban-status-filter">O filtro “Situação” está em {statusFilter === 'active' ? 'Ativas' : 'Canceladas'}; escolha “Todas as situações” para ver todas as colunas preenchidas.</p>}
+    <div className="flex snap-x gap-3 overflow-x-auto pb-2" data-testid="board-sales-kanban">
+      {columns.map((column) => {
+        const tone = kanbanTone[column.tone];
+        const title = mode === 'month' ? formatMonthKey(column.label) : column.label;
+        return <section key={column.key} className="flex w-[272px] shrink-0 snap-start flex-col rounded-2xl border border-[#eeeff1] bg-[#fafbfc]" aria-label={title} data-testid={`column-kanban-${column.key}`}>
+          <header className={`rounded-t-2xl px-3 py-2.5 ${tone.header}`}>
+            <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-1.5 text-xs font-extrabold capitalize"><span className={`h-2 w-2 rounded-full ${tone.dot}`} aria-hidden="true" />{title}</h3><span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-bold tabular-nums">{column.sales.length}</span></div>
+            <p className="mt-1 text-[10px] font-semibold tabular-nums">{formatCents(column.activeTotalCents)}</p>
+            {mode === 'status' && <p className="mt-0.5 text-[9px] font-medium opacity-80">{column.hint}</p>}
+          </header>
+          <div className="flex max-h-[560px] flex-col gap-2 overflow-y-auto p-2">
+            {column.sales.length === 0 && <p className="px-1 py-3 text-center text-[10px] text-[#9aa1ae]">Nada aqui neste filtro.</p>}
+            {column.sales.slice(0, CARD_LIMIT).map((sale) => <article key={sale.id} className="rounded-xl border border-[#e8eaed] bg-white p-2.5" data-testid={`card-kanban-sale-${sale.id}`}>
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[10px] font-medium text-[#6b7280]">{formatDate(sale.saleDate, { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                <span className={`text-xs font-extrabold tabular-nums ${sale.status === 'cancelled' ? 'text-[#7b7e86] line-through' : 'text-[#2e3139]'}`}>{formatCents(sale.totalCents)}</span>
+              </div>
+              <p className="mt-1 break-words text-[11px] font-bold text-[#343840] [overflow-wrap:anywhere]">{sale.productName}</p>
+              {sale.customerName?.trim()
+                ? <Link href={customerHref(sale.customerName)} className="mt-0.5 block break-words text-[11px] font-semibold text-[var(--z3-cyan-ink)] underline decoration-[var(--z3-cyan)]/40 underline-offset-2 [overflow-wrap:anywhere]">{customerDisplayName(sale.customerName)}</Link>
+                : <p className="mt-0.5 text-[10px] text-[#9aa1ae]">Cliente não informado</p>}
+              <div className="mt-2 flex items-center justify-end gap-1">
+                <button type="button" onClick={() => onHistory(sale)} aria-label={`Ver histórico da venda ${sale.productName}`} className="grid h-8 w-8 place-items-center rounded-lg text-[#6d7586] hover:bg-[#ecf6f8]"><History size={13} /></button>
+                {sale.status !== 'cancelled' && <button type="button" onClick={() => onEdit(sale)} disabled={busy} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-bold text-[#6a6e79] hover:bg-[#eaf6f8] disabled:opacity-40"><Edit3 size={12} /> Editar</button>}
+              </div>
+            </article>)}
+            {column.sales.length > CARD_LIMIT && <p className="px-1 py-2 text-center text-[10px] font-medium text-[#7b7f89]">+{column.sales.length - CARD_LIMIT} lançamento(s). Use a busca ou o filtro de mês para refinar.</p>}
+          </div>
+        </section>;
+      })}
+    </div>
+  </div>;
+}
+
 function SaleRow({ sale, onEdit, onHistory, onCancel, busy }: { sale: Sale; onEdit: () => void; onHistory: () => void; onCancel: () => void; busy: boolean }) {
   const cancelled = sale.status === 'cancelled';
   const verificationIssues = getSaleVerificationIssues(sale);
@@ -2048,7 +2144,9 @@ function SaleRow({ sale, onEdit, onHistory, onCancel, busy }: { sale: Sale; onEd
       </div>
       <div className="col-span-2 min-w-0">
         <span className={labelClass}>Cliente</span>
-        <p className="break-words [overflow-wrap:anywhere] text-[11px] font-medium text-[#1a5d68]" data-testid={`text-sale-customer-name-${sale.id}`}>{sale.customerName || 'Não informado'}</p>
+        {sale.customerName?.trim()
+          ? <Link href={customerHref(sale.customerName)} className="break-words [overflow-wrap:anywhere] text-[11px] font-semibold text-[var(--z3-cyan-ink)] underline decoration-[var(--z3-cyan)]/40 underline-offset-2 hover:decoration-[var(--z3-cyan)]" title="Ver todas as compras deste cliente" data-testid={`text-sale-customer-name-${sale.id}`}>{customerDisplayName(sale.customerName)}</Link>
+          : <p className="break-words [overflow-wrap:anywhere] text-[11px] font-medium text-[#1a5d68]" data-testid={`text-sale-customer-name-${sale.id}`}>Não informado</p>}
       </div>
       <div className="min-w-0">
         <span className={labelClass}>Quantidade</span>

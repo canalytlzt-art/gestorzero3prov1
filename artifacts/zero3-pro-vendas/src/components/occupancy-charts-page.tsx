@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CalendarDays, ChartNoAxesCombined, ChevronDown, CircleAlert, Clock3, RefreshCw, SlidersHorizontal, WalletCards } from 'lucide-react';
 import ActiveContractsDashboard from './active-contracts-dashboard';
 import CompleteManagementDashboard from './complete-management-dashboard';
+import OperationDashboard from './operation-dashboard';
 import {
   getGetProductsQueryKey,
   getGetSalesGoalsQueryKey,
@@ -37,7 +38,9 @@ import {
   type OccupancyChartViewMode,
   type OccupancyPeriodMode,
 } from '@/lib/occupancy-filter-store';
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { compactCents, extremeTone, findChartExtremes, HIGHLIGHT_COLORS, type ChartExtremes } from '@/lib/chart-highlights';
+import { ExtremesLegend, topLabel, twoLineTick } from './chart-bits';
 
 type ViewMode = OccupancyChartViewMode;
 
@@ -49,6 +52,15 @@ const palette = {
   border: '#e5e7ea',
   surface: '#fdfdfe',
 };
+
+const originColors = {
+  house: '#1d6a76',
+  totalPass: '#04bedf',
+  gympass: '#8455ea',
+  classPass: '#d18b57',
+  aggregatorUnspecified: '#9aa3b2',
+  unknown: '#dfe2e7',
+} as const;
 
 const fieldClass = 'mt-1.5 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-sm font-medium text-[#3f444e] outline-none transition focus:border-[#217684] focus:ring-2 focus:ring-[#217684]/15';
 const labelClass = 'block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]';
@@ -88,6 +100,21 @@ function percentAxisMax(values: Array<number | null | undefined>) {
 
 function percentAxisTicks(max: number) {
   return [...new Set([0, 25, 50, 75, 100, max])].filter((tick) => tick <= max);
+}
+
+/** Cor da coluna: maior em ciano, menor em roxo, demais no tom base mais suave. */
+function extremeCell(extremes: ChartExtremes, key: string, base: string) {
+  const tone = extremeTone(extremes, key);
+  return <Cell key={key} fill={tone ? HIGHLIGHT_COLORS[tone] : base} fillOpacity={tone ? 1 : 0.6} />;
+}
+
+function extremeText<T>(rows: readonly T[], keys: Set<string>, keyOf: (row: T) => string, text: (row: T) => string) {
+  const matches = rows.filter((row) => keys.has(keyOf(row)));
+  return matches.length ? matches.map(text).join(', ') : undefined;
+}
+
+function daysLabel(dayCount: number) {
+  return `${dayCount} ${dayCount === 1 ? 'dia' : 'dias'}`;
 }
 
 function sourceLabel(source: OccupancyChartSupportRow['source']) {
@@ -138,7 +165,7 @@ type ShareBy = 'modality' | 'product';
 
 const financeColors = ['#1d6a76', '#825ad7', '#4d8d7b', '#d18b57', '#7e8595', '#6c9cb5', '#c16e78', '#b3a46b'];
 
-function FinancialCharts({ onOccupancy, onContracts, onComplete }: { onOccupancy: () => void; onContracts: () => void; onComplete: () => void }) {
+function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: { onOccupancy: () => void; onContracts: () => void; onComplete: () => void; onDashboard: () => void }) {
   const currentMonth = getSaoPauloMonthKey();
   const [periodMode, setPeriodMode] = useState<FinancialPeriodMode>('current');
   const [singleMonth, setSingleMonth] = useState(currentMonth);
@@ -199,6 +226,8 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete }: { onOccupancy
   const productModalityConflict = Boolean(productId && modalityId && selectedProduct && selectedProduct.modalityId !== modalityId);
   const shareData = shareBy === 'modality' ? analytics?.salesShareByModality ?? [] : analytics?.salesShareByProduct ?? [];
   const shareTotal = shareData.reduce((sum, item) => sum + item.salesCents, 0);
+  const modalityExtremes = findChartExtremes(analytics?.byModality ?? [], (row) => row.name, (row) => row.salesCents);
+  const productExtremes = findChartExtremes(analytics?.byProduct ?? [], (row) => row.name, (row) => row.salesCents);
   const allMonths = useMemo(() => {
     const rowMonths = report?.months.map((row) => row.month) ?? [];
     const scopeGoals = (goalsQuery.data ?? []).filter((goal) => productId ? goal.productId === productId : goal.productId === null);
@@ -273,7 +302,8 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete }: { onOccupancy
           <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] text-[#31343c] sm:text-[2.6rem]">Faturamento<span className="ml-1 text-[#825ad7]">.</span></h1>
           <p className="mt-2 text-xs text-[#7b808b]">Leitura financeira baseada nas vendas e nos estornos registrados.</p>
         </div>
-        <div className="flex items-center gap-2 self-start rounded-full bg-[#f3f4f5] p-1 sm:self-auto" aria-label="Área de gráficos">
+        <div className="flex flex-wrap items-center gap-2 self-start rounded-full bg-[#f3f4f5] p-1 sm:self-auto" aria-label="Área de gráficos">
+          <button type="button" onClick={onDashboard} className="rounded-full px-4 py-2 text-xs font-semibold text-[#6d7483] hover:bg-white" data-testid="switch-graficos-dashboard">Dashboard</button>
           <button type="button" onClick={onOccupancy} className="rounded-full px-4 py-2 text-xs font-semibold text-[#6d7483] hover:bg-white" data-testid="switch-graficos-ocupacao">Check-in</button>
           <span className="rounded-full bg-[#e5f3f5] px-4 py-2 text-xs font-bold text-[#1c6470]" aria-current="page" data-testid="switch-graficos-faturamento">Faturamento</span>
           <button type="button" onClick={onContracts} className="rounded-full px-4 py-2 text-xs font-semibold text-[#6d7483] hover:bg-white" data-testid="switch-graficos-contratos">Contratos ativos</button>
@@ -357,13 +387,15 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete }: { onOccupancy
               <article className={chartBox} data-testid="chart-financial-modality" data-pdf-panel="financial-modality">
                 <PdfPrintHeader title="Faturamento por modalidade" period={exportPeriod} filters={exportFilters} />
                   <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="vendas brutas" title="Por modalidade" detail="R$ registrados no período" /><DownloadPdfButton scope="financial-modality" title="Faturamento por modalidade" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
-                {analytics.byModality.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por modalidade, em reais" config={{ sales: { label: 'Vendas brutas', color: '#1d6a76' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byModality} margin={{ top: 8, right: 12, bottom: 8, left: 8 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="name" interval="preserveStartEnd" tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" fill="#1d6a76" radius={[6, 6, 0, 0]} maxBarSize={42} /></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há vendas brutas registradas por modalidade." />}
-                <PdfPrintTable headers={['Modalidade', 'Faturamento bruto']} rows={analytics.byModality.map((row) => [row.name, money(row.salesCents)])} summary={['Total', money(analytics.totals.salesCents)]} />
+                {analytics.byModality.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por modalidade, em reais" config={{ sales: { label: 'Vendas brutas', color: '#1d6a76' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byModality} margin={{ top: 24, right: 12, bottom: 8, left: 8 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="name" interval="preserveStartEnd" tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" radius={[6, 6, 0, 0]} maxBarSize={42}>{analytics.byModality.map((row) => extremeCell(modalityExtremes, row.name, '#1d6a76'))}<LabelList dataKey="salesCents" content={topLabel((index) => { const row = analytics.byModality[index]; return row ? `${compactCents(row.salesCents)} · ${analytics.totals.salesCents > 0 ? formatPercent(row.salesCents / analytics.totals.salesCents * 100) : '—'}` : null; }, { fontSize: 9 })} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há vendas brutas registradas por modalidade." />}
+                <ExtremesLegend extremes={modalityExtremes} unit="venda" best={extremeText(analytics.byModality, modalityExtremes.maxKeys, (row) => row.name, (row) => row.name)} worst={extremeText(analytics.byModality, modalityExtremes.minKeys, (row) => row.name, (row) => row.name)} />
+                <PdfPrintTable headers={['Modalidade', 'Faturamento bruto', '% do bruto']} rows={analytics.byModality.map((row) => [row.name, money(row.salesCents), analytics.totals.salesCents > 0 ? formatPercent(row.salesCents / analytics.totals.salesCents * 100) : '—'])} summary={['Total', money(analytics.totals.salesCents), '100%']} />
               </article>
               <article className={chartBox} data-testid="chart-financial-product" data-pdf-panel="financial-product">
                 <PdfPrintHeader title="Faturamento por produto" period={exportPeriod} filters={exportFilters} />
                 <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="vendas brutas" title="Por produto" detail="R$ registrados no período" /><DownloadPdfButton scope="financial-product" title="Faturamento por produto" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
-                {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por produto, em reais" config={{ sales: { label: 'Vendas brutas', color: '#1d6a76' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} margin={{ top: 8, right: 12, bottom: 70, left: 8 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="name" interval="preserveStartEnd" angle={-32} textAnchor="end" height={78} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" fill="#1d6a76" radius={[6, 6, 0, 0]} maxBarSize={42} /></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há produtos com vendas registradas." />}
+                {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por produto, em reais" config={{ sales: { label: 'Vendas brutas', color: '#1d6a76' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} margin={{ top: 22, right: 12, bottom: 70, left: 8 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="name" interval="preserveStartEnd" angle={-32} textAnchor="end" height={78} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" radius={[6, 6, 0, 0]} maxBarSize={42}>{analytics.byProduct.map((row) => extremeCell(productExtremes, row.name, '#1d6a76'))}<LabelList dataKey="salesCents" content={topLabel((index) => { const row = analytics.byProduct[index]; return row && (analytics.byProduct.length <= 8 || extremeTone(productExtremes, row.name)) ? compactCents(row.salesCents) : null; }, { fontSize: 9 })} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há produtos com vendas registradas." />}
+                <ExtremesLegend extremes={productExtremes} unit="venda" best={extremeText(analytics.byProduct, productExtremes.maxKeys, (row) => row.name, (row) => row.name)} worst={extremeText(analytics.byProduct, productExtremes.minKeys, (row) => row.name, (row) => row.name)} />
                 <PdfPrintTable headers={['Produto', 'Faturamento bruto']} rows={analytics.byProduct.map((row) => [row.name, money(row.salesCents)])} summary={['Total', money(analytics.totals.salesCents)]} />
               </article>
             </section>
@@ -375,7 +407,7 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete }: { onOccupancy
                 <div className="mb-3 flex flex-wrap gap-1 rounded-full bg-[#f1f2f4] p-1" role="group" aria-label="Granularidade da evolução financeira" data-testid="group-financial-timeline" data-pdf-hide-on-export>
                   {(['daily', 'weekly', 'monthly'] as const).map((mode) => <button key={mode} type="button" aria-pressed={timelineMode === mode} onClick={() => setTimelineMode(mode)} className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${timelineMode === mode ? 'bg-[#1c6470] text-white' : 'text-[#686D79]'}`} data-testid={`button-financial-timeline-${mode}`}>{mode === 'daily' ? 'Diária' : mode === 'weekly' ? 'Semanal' : 'Mensal'}</button>)}
                 </div>
-                {timelineRows.length ? <ChartContainer role="img" aria-label={`Vendas, estornos e líquido por período ${timelineMode === 'daily' ? 'diário' : timelineMode === 'weekly' ? 'semanal' : 'mensal'}, em reais`} config={{ salesCents: { label: 'Vendas', color: '#1d6a76' }, refundCents: { label: 'Estornos', color: '#d18b57' }, netCents: { label: 'Líquido', color: '#5a33af' } }} className="dashboard-pdf-chart h-[310px] w-full"><BarChart data={timelineRows} margin={{ top: 6, right: 8, bottom: 4, left: 6 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="periodKey" interval="preserveStartEnd" tickFormatter={(value) => financialPeriodLabel(String(value), timelineMode)} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip labelFormatter={(label) => financialPeriodLabel(String(label), timelineMode)} formatter={(value, name) => [money(Number(value)), String(name)]} /><Bar dataKey="salesCents" name="Vendas" fill="#1d6a76" radius={[4, 4, 0, 0]} /><Bar dataKey="refundCents" name="Estornos" fill="#d18b57" radius={[4, 4, 0, 0]} /><Bar dataKey="netCents" name="Líquido" fill="#5a33af" radius={[4, 4, 0, 0]} /></BarChart></ChartContainer> : <ChartEmpty title={`Sem dados ${timelineMode === 'daily' ? 'diários' : timelineMode === 'weekly' ? 'semanais' : 'mensais'}`} detail="O Scoreboard não retornou movimentações nesta granularidade e neste recorte." />}
+                {timelineRows.length ? <ChartContainer role="img" aria-label={`Vendas, estornos e líquido por período ${timelineMode === 'daily' ? 'diário' : timelineMode === 'weekly' ? 'semanal' : 'mensal'}, em reais`} config={{ salesCents: { label: 'Vendas', color: '#1d6a76' }, refundCents: { label: 'Estornos', color: '#d18b57' }, netCents: { label: 'Líquido', color: '#5a33af' } }} className="dashboard-pdf-chart h-[310px] w-full"><BarChart data={timelineRows} margin={{ top: 18, right: 8, bottom: 4, left: 6 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="periodKey" interval="preserveStartEnd" tickFormatter={(value) => financialPeriodLabel(String(value), timelineMode)} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip labelFormatter={(label) => financialPeriodLabel(String(label), timelineMode)} formatter={(value, name) => [money(Number(value)), String(name)]} /><Bar dataKey="salesCents" name="Vendas" fill="#1d6a76" radius={[4, 4, 0, 0]} /><Bar dataKey="refundCents" name="Estornos" fill="#d18b57" radius={[4, 4, 0, 0]} /><Bar dataKey="netCents" name="Líquido" fill="#5a33af" radius={[4, 4, 0, 0]}>{timelineRows.length <= 12 && <LabelList dataKey="netCents" content={topLabel((index) => { const row = timelineRows[index]; return row ? compactCents(row.netCents) : null; }, { fill: '#5a33af', fontSize: 9 })} />}</Bar><Legend verticalAlign="top" height={24} iconType="square" wrapperStyle={{ fontSize: 10 }} /></BarChart></ChartContainer> : <ChartEmpty title={`Sem dados ${timelineMode === 'daily' ? 'diários' : timelineMode === 'weekly' ? 'semanais' : 'mensais'}`} detail="O Scoreboard não retornou movimentações nesta granularidade e neste recorte." />}
                 <PdfPrintTable headers={['Período', 'Vendas', 'Estornos', 'Líquido', 'Unidades']} rows={timelineRows.map((row) => [financialPeriodLabel(row.periodKey, timelineMode), money(row.salesCents), money(row.refundCents), money(row.netCents), row.quantity.toLocaleString('pt-BR')])} summary={['Total', money(analytics.totals.salesCents), money(analytics.totals.refundCents), money(analytics.totals.netCents), analytics.totals.quantity.toLocaleString('pt-BR')]} />
                 </div>
               </article>
@@ -389,7 +421,7 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete }: { onOccupancy
             <article className={chartBox} data-testid="chart-financial-quantity" data-pdf-panel="financial-quantity">
               <PdfPrintHeader title="Unidades vendidas por produto" period={exportPeriod} filters={exportFilters} />
               <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="volume vendido" title="Unidades por produto" detail="Soma das quantidades registradas, não contagem de vendas" /><DownloadPdfButton scope="financial-quantity" title="Unidades por produto" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
-              {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Quantidade total de unidades vendidas por produto" config={{ quantity: { label: 'Unidades', color: '#5a33af' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 8 }}><CartesianGrid horizontal={false} stroke="#e7f2f3" /><XAxis type="number" tickFormatter={(value) => Number(value).toLocaleString('pt-BR')} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis type="category" dataKey="name" width={150} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => [`${Number(value).toLocaleString('pt-BR')} unidades`, 'Quantidade']} labelStyle={{ color: palette.ink }} /><Bar dataKey="quantity" name="Unidades" fill="#5a33af" radius={[0, 6, 6, 0]} maxBarSize={22} /></BarChart></ChartContainer> : <ChartEmpty title="Sem unidades neste recorte" detail="Não há quantidades registradas por produto." />}
+              {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Quantidade total de unidades vendidas por produto" config={{ quantity: { label: 'Unidades', color: '#5a33af' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 8 }}><CartesianGrid horizontal={false} stroke="#e7f2f3" /><XAxis type="number" tickFormatter={(value) => Number(value).toLocaleString('pt-BR')} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis type="category" dataKey="name" width={150} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => [`${Number(value).toLocaleString('pt-BR')} unidades`, 'Quantidade']} labelStyle={{ color: palette.ink }} /><Bar dataKey="quantity" name="Unidades" fill="#5a33af" radius={[0, 6, 6, 0]} maxBarSize={22}><LabelList dataKey="quantity" position="right" fontSize={10} fontWeight={700} fill="#31343c" formatter={(value: unknown) => Number(value).toLocaleString('pt-BR')} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem unidades neste recorte" detail="Não há quantidades registradas por produto." />}
               <PdfPrintTable headers={['Produto', 'Unidades vendidas']} rows={analytics.byProduct.map((row) => [row.name, row.quantity.toLocaleString('pt-BR')])} summary={['Total', analytics.totals.quantity.toLocaleString('pt-BR')]} />
             </article>
             {productModalityConflict ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-unavailable">Meta não comparada: o produto não pertence à modalidade selecionada.</p> : modalityId && !productId ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-unavailable">Meta não exibida: o recorte por modalidade não corresponde a uma meta mensal geral ou por produto.</p> : productId && !selectedProduct ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-unavailable">Meta não exibida: o produto selecionado não está disponível para comparação.</p> : comparison?.status === 'partial-range' ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-partial-range">Meta mensal não aplicada: o recorte contém parte de meses ou filtra dias da semana.</p> : comparison?.status === 'partial' ? <p className="rounded-xl bg-[#eef0f4] px-4 py-3 text-xs text-[#765c31]" data-testid="status-financial-goal-partial">Cobertura parcial da meta: configurada para {comparison.configuredGoalCount} de {comparison.monthCount} meses. O combinado não é apresentado.</p> : comparison?.status === 'complete' ? <section className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[#d7cbf0] bg-[#f2eefa] px-5 py-4" data-testid="panel-financial-goal-comparison"><div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#512E9E]">meta mensal · cobertura completa</p><p className="mt-1 text-lg font-extrabold text-[#331d63]" data-testid="text-financial-goal-target">{formatCents(comparison.targetCents)} <span className="text-xs font-medium text-[#676D7D]">de meta</span></p></div><div className="text-right"><p className="text-xs font-semibold text-[#515663]" data-testid="text-financial-goal-achievement">{(Number(comparison.achievementTenthsPercent) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% atingido</p><p className="mt-1 text-[10px] text-[#676D7D]" data-testid="text-financial-goal-actual">Realizado líquido: {money(analytics.totals.netCents)}</p><p className="mt-1 text-[10px] font-semibold text-[#515663]" data-testid="text-financial-goal-difference">{BigInt(analytics.totals.netCents) >= comparison.targetCents ? `Excedente: ${formatCents(BigInt(analytics.totals.netCents) - comparison.targetCents)}` : `Falta: ${formatCents(comparison.targetCents - BigInt(analytics.totals.netCents))}`}</p></div></section> : null}
@@ -399,7 +431,8 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete }: { onOccupancy
 }
 
 export default function OccupancyChartsPage() {
-  const [activeTab, setActiveTab] = useState<'occupancy' | 'financial' | 'contracts' | 'complete'>('occupancy');
+  // Dashboard é a entrada da área de gráficos: leitura rápida do mês.
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'occupancy' | 'financial' | 'contracts' | 'complete'>('dashboard');
   const filters = useOccupancyFilterState();
   const [monthToAdd, setMonthToAdd] = useState(currentOccupancyMonth());
   const viewMode = filters.viewMode;
@@ -483,6 +516,16 @@ export default function OccupancyChartsPage() {
   const evolutionMax = percentAxisMax(evolutionData.map((item) => item.value));
   const hourMax = percentAxisMax(analytics.byHour.map((item) => item.percentage));
   const weekdayMax = percentAxisMax(analytics.byWeekday.map((item) => item.percentage));
+  const comparisonExtremes = findChartExtremes(comparisonData, (row) => row.modalityId, (row) => row.percentage);
+  const hourExtremes = findChartExtremes(analytics.byHour, (row) => row.key, (row) => row.percentage);
+  const weekdayExtremes = findChartExtremes(analytics.byWeekday, (row) => row.key, (row) => row.percentage);
+  const evolutionExtremes = findChartExtremes(evolutionData, (row) => row.period, (row) => row.value);
+  const breakdown = analytics.totals.aggregatorBreakdown;
+  const hasBreakdown = breakdown.detailedClassCount > 0;
+  const originByMonth = analytics.aggregatorsByMonth.map((month) => {
+    const value = (key: string) => month.origin.rows.find((row) => row.key === key)?.presences ?? 0;
+    return { month: month.month, label: formatMonthKey(month.month), house: value('house'), totalPass: value('totalPass'), gympass: value('gympass'), classPass: value('classPass'), unspecified: value('aggregatorUnspecified'), unknown: value('unknown'), total: month.totalPresences };
+  });
   const anyError = modalitiesQuery.isError || recordsQuery.isError || filterOptionsQuery.isError;
   const initialLoading = modalitiesQuery.isLoading || filterOptionsQuery.isLoading || (!filterInvalid && recordsQuery.isLoading);
   const occupancyPdfExportDisabled = initialLoading || isRefreshing || anyError;
@@ -498,17 +541,21 @@ export default function OccupancyChartsPage() {
     updateOccupancyFilters({ months: [...filters.months, monthToAdd].sort() });
   };
 
+  if (activeTab === 'dashboard') {
+    return <OperationDashboard onOccupancy={() => setActiveTab('occupancy')} onFinancial={() => setActiveTab('financial')} onContracts={() => setActiveTab('contracts')} onComplete={() => setActiveTab('complete')} />;
+  }
   if (activeTab === 'financial') {
-    return <FinancialCharts onOccupancy={() => setActiveTab('occupancy')} onContracts={() => setActiveTab('contracts')} onComplete={() => setActiveTab('complete')} />;
+    return <FinancialCharts onOccupancy={() => setActiveTab('occupancy')} onContracts={() => setActiveTab('contracts')} onComplete={() => setActiveTab('complete')} onDashboard={() => setActiveTab('dashboard')} />;
   }
   if (activeTab === 'contracts') {
-    return <ActiveContractsDashboard onOccupancy={() => setActiveTab('occupancy')} onFinancial={() => setActiveTab('financial')} onComplete={() => setActiveTab('complete')} />;
+    return <ActiveContractsDashboard onOccupancy={() => setActiveTab('occupancy')} onFinancial={() => setActiveTab('financial')} onComplete={() => setActiveTab('complete')} onDashboard={() => setActiveTab('dashboard')} />;
   }
   if (activeTab === 'complete') {
     return <CompleteManagementDashboard
       onOccupancy={() => setActiveTab('occupancy')}
       onFinancial={() => setActiveTab('financial')}
       onContracts={() => setActiveTab('contracts')}
+      onDashboard={() => setActiveTab('dashboard')}
     />;
   }
 
@@ -520,7 +567,8 @@ export default function OccupancyChartsPage() {
           <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] text-[#31343c] sm:text-[2.6rem]">Check-in e Ocupação<span className="ml-1 text-[#825ad7]">.</span></h1>
           <p className="mt-2 text-xs text-[#7b808b]">Percentuais registrados por período, turma e modalidade.</p>
         </div>
-        <div className="flex items-center gap-2 self-start rounded-full bg-[#f3f4f5] p-1 sm:self-auto" aria-label="Área de gráficos">
+        <div className="flex flex-wrap items-center gap-2 self-start rounded-full bg-[#f3f4f5] p-1 sm:self-auto" aria-label="Área de gráficos">
+          <button type="button" onClick={() => setActiveTab('dashboard')} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" data-testid="switch-graficos-dashboard">Dashboard</button>
           <span className="rounded-full bg-[#e5f3f5] px-4 py-2 text-xs font-bold text-[#1c6470]" aria-current="page" data-testid="switch-graficos-ocupacao">Check-in</span>
           <button type="button" onClick={() => setActiveTab('financial')} className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" aria-label="Abrir gráficos de faturamento" data-testid="switch-graficos-faturamento">
             Faturamento
@@ -684,6 +732,37 @@ export default function OccupancyChartsPage() {
               <p className="mt-1 text-[10px] text-[#7b808b]">A comparação depende de uma meta cadastrada</p>
             </article>
           </div>
+          <div className="mt-5 rounded-2xl border border-[#ecedef] bg-white p-4" data-testid="panel-occupancy-aggregator-platforms">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-extrabold text-[#3f444e]">De onde vêm as presenças</h3>
+              <span className="text-[10px] text-[#7b808b]">{hasBreakdown ? `TotalPass, Gympass e ClassPass detalhados em ${formatCount(breakdown.detailedClassCount)} aula(s)` : 'Preencha TotalPass, Gympass e ClassPass no check-in para detalhar'}</span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              {analytics.studentOrigin.rows.map((row) => <article key={row.key} className="rounded-xl border border-[#eef0f3] px-3 py-2.5" data-testid={`metric-occupancy-origin-${row.key}`}>
+                <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.08em] text-[#5f6470]"><i className="h-2 w-2 rounded-sm" style={{ backgroundColor: originColors[row.key] }} />{row.label}</p>
+                <p className="mt-1 text-lg font-extrabold tabular-nums text-[#31343c]">{formatCount(row.presences)}</p>
+                <p className="text-[10px] tabular-nums text-[#7b808b]">{formatPercent(row.share)} das presenças</p>
+              </article>)}
+            </div>
+            {originByMonth.length > 0 && <ChartContainer role="img" aria-label="Presenças por origem em cada mês: casa, TotalPass, Gympass, ClassPass e sem detalhe" config={{ house: { label: 'Alunos da casa', color: originColors.house } }} className="mt-4 h-[240px] w-full">
+              <BarChart data={originByMonth} margin={{ top: 8, right: 8, bottom: 4, left: -12 }}>
+                <CartesianGrid vertical={false} stroke="#eef0f3" />
+                <XAxis dataKey="label" tick={{ fill: palette.ink, fontSize: 10 }} tickLine={false} axisLine={false} />
+                <YAxis tickFormatter={(value) => Number(value).toLocaleString('pt-BR')} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
+                <Tooltip formatter={(value, name) => [`${formatCount(Number(value))} presenças`, String(name)]} />
+                <Legend verticalAlign="top" height={26} iconType="square" wrapperStyle={{ fontSize: 10 }} />
+                <Bar dataKey="house" name="Alunos da casa" stackId="origin" fill={originColors.house} />
+                <Bar dataKey="totalPass" name="TotalPass" stackId="origin" fill={originColors.totalPass} />
+                <Bar dataKey="gympass" name="Gympass" stackId="origin" fill={originColors.gympass} />
+                <Bar dataKey="classPass" name="ClassPass" stackId="origin" fill={originColors.classPass} />
+                <Bar dataKey="unspecified" name="Agregador sem detalhe" stackId="origin" fill={originColors.aggregatorUnspecified} />
+                <Bar dataKey="unknown" name="Sem informação" stackId="origin" fill={originColors.unknown} radius={[4, 4, 0, 0]}>
+                  <LabelList dataKey="total" content={topLabel((index) => { const row = originByMonth[index]; return row ? formatCount(row.total) : null; })} />
+                </Bar>
+              </BarChart>
+            </ChartContainer>}
+            <p className="mt-2 text-[10px] leading-4 text-[#7b808b]">Alunos da casa = presenças − agregadores nas aulas com o total informado. Aulas sem dado de agregador ficam em “Sem informação”, nunca como casa.</p>
+          </div>
           <div className="mt-5 rounded-2xl border border-[#ecedef] bg-[#fafcfc] p-4" data-testid="panel-occupancy-aggregator-monthly">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-extrabold text-[#3f444e]">Comparativo mensal</h3>
@@ -701,6 +780,7 @@ export default function OccupancyChartsPage() {
                     </div>
                     <span className="text-[10px] tabular-nums text-[#686D79]">
                       {month.aggregatorPresences === null ? 'Não informado' : `${formatCount(month.aggregatorPresences)} agregadores`}
+                      {month.breakdown.detailedClassCount > 0 ? ` (TotalPass ${formatCount(month.breakdown.totalPass)} · Gympass ${formatCount(month.breakdown.gympass)} · ClassPass ${formatCount(month.breakdown.classPass)}${month.breakdown.unspecified ? ` · sem detalhe ${formatCount(month.breakdown.unspecified)}` : ''})` : ''}
                       {' · '}{formatCount(month.totalPresences)} presenças
                       {' · '}{month.sharePercentage === null ? `cobertura ${month.aggregatorInformedClassCount}/${month.measuredClassCount}` : formatPercent(month.sharePercentage)}
                     </span>
@@ -710,8 +790,8 @@ export default function OccupancyChartsPage() {
             ) : <p className="text-xs text-[#7b808b]">Nenhuma aula medida neste recorte.</p>}
           </div>
           <PdfPrintTable
-            headers={['Mês', 'Agregadores', 'Presenças totais', 'Participação', 'Aulas informadas']}
-            rows={analytics.aggregatorsByMonth.map((row) => [formatMonthKey(row.month), row.aggregatorPresences == null ? 'Não informado' : formatCount(row.aggregatorPresences), formatCount(row.totalPresences), formatPercent(row.sharePercentage), `${formatCount(row.aggregatorInformedClassCount)} de ${formatCount(row.measuredClassCount)}`])}
+            headers={['Mês', 'Agregadores', 'TotalPass', 'Gympass', 'ClassPass', 'Sem detalhe', 'Presenças totais', 'Participação', 'Aulas informadas']}
+            rows={analytics.aggregatorsByMonth.map((row) => [formatMonthKey(row.month), row.aggregatorPresences == null ? 'Não informado' : formatCount(row.aggregatorPresences), formatCount(row.breakdown.totalPass), formatCount(row.breakdown.gympass), formatCount(row.breakdown.classPass), formatCount(row.breakdown.unspecified), formatCount(row.totalPresences), formatPercent(row.sharePercentage), `${formatCount(row.aggregatorInformedClassCount)} de ${formatCount(row.measuredClassCount)}`])}
           />
         </section>
         {analytics.totals.legacyRecordCount > 0 && <p className="rounded-xl bg-[#f2f8f9] px-4 py-2.5 text-[10px] leading-4 text-[#686D79]" role="status" data-testid="status-occupancy-legacy-count">{formatCount(analytics.totals.legacyRecordCount)} registro(s) legado(s) sem presenças/vagas permanecem fora do cálculo ponderado.</p>}
@@ -756,14 +836,18 @@ export default function OccupancyChartsPage() {
             <PdfPrintHeader title="Comparativo de ocupação por modalidade" period={occupancyExportPeriod} filters={occupancyExportFilters} />
             <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="mesmo período selecionado" title="Comparativo por modalidade" detail={comparisonMax > 100 ? `Escala até ${formatPercent(comparisonMax)}` : 'Escala de 0 a 100%'} /><DownloadPdfButton scope="occupancy-comparison" title="Comparativo por modalidade" period={occupancyExportPeriod} compact disabled={occupancyPdfExportDisabled} /></div>
             {comparisonData.length ? <ChartContainer role="img" aria-label={`Percentuais de ocupação comparados por modalidade, escala de zero a ${formatPercent(comparisonMax)}`} config={{ percentage: { label: 'Ocupação', color: palette.purple } }} className="h-[270px] w-full">
-              <BarChart data={comparisonData} margin={{ top: 8, right: 10, bottom: 38, left: 0 }}>
+              <BarChart data={comparisonData} margin={{ top: 22, right: 10, bottom: 38, left: 0 }}>
                 <CartesianGrid vertical={false} stroke="#e7f2f3" />
                 <XAxis dataKey="label" interval={0} angle={-20} textAnchor="end" height={62} tick={{ fill: palette.ink, fontSize: 10 }} tickLine={false} axisLine={false} />
                 <YAxis type="number" domain={[0, comparisonMax]} ticks={percentAxisTicks(comparisonMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
-                <Bar dataKey="percentage" name="Ocupação" radius={[6, 6, 0, 0]} maxBarSize={34} fill={palette.purple} />
+                <Bar dataKey="percentage" name="Ocupação" radius={[6, 6, 0, 0]} maxBarSize={34} fill={palette.purple}>
+                  {comparisonData.map((row) => extremeCell(comparisonExtremes, row.modalityId, palette.purple))}
+                  <LabelList dataKey="percentage" content={topLabel((index) => { const row = comparisonData[index]; return row ? formatPercent(row.percentage) : null; })} />
+                </Bar>
               </BarChart>
             </ChartContainer> : <ChartEmpty title="Sem comparação disponível" detail="Não há modalidades com percentuais registrados neste recorte." />}
+            <ExtremesLegend extremes={comparisonExtremes} best={extremeText(comparisonData, comparisonExtremes.maxKeys, (row) => row.modalityId, (row) => `${row.modalityName} (${formatPercent(row.percentage)})`)} worst={extremeText(comparisonData, comparisonExtremes.minKeys, (row) => row.modalityId, (row) => `${row.modalityName} (${formatPercent(row.percentage)})`)} />
             <p className="mt-1 text-[10px] leading-4 text-[#7b808b]" data-testid="text-comparison-coverage">Aulas com presenças e vagas são ponderadas pelos totais; percentuais legados permanecem separados. Períodos sem registro não contam como 0%.</p>
             <PdfPrintTable headers={['Modalidade', 'Ocupação', 'Períodos cobertos']} rows={comparisonData.map((row) => [row.modalityName, formatPercent(row.percentage), `${formatCount(row.coveredPeriods)} de ${formatCount(row.availablePeriods)}`])} />
           </section>
@@ -775,17 +859,21 @@ export default function OccupancyChartsPage() {
             <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="horário inicial · ordem cronológica" title="Ocupação por horário" detail="Aulas diárias com horário registrado" /><DownloadPdfButton scope="occupancy-hour" title="Ocupação por horário" period={occupancyExportPeriod} compact disabled={occupancyPdfExportDisabled} /></div>
             {analytics.byHour.length ? <>
               <ChartContainer role="img" aria-label="Ocupação calculada por horário inicial, em ordem cronológica" config={{ percentage: { label: 'Ocupação', color: palette.purple } }} className="dashboard-pdf-chart h-[270px] w-full">
-                <BarChart data={analytics.byHour} margin={{ top: 10, right: 12, bottom: 4, left: -18 }}>
+                <BarChart data={analytics.byHour} margin={{ top: 24, right: 12, bottom: 4, left: -18 }}>
                   <CartesianGrid vertical={false} stroke="#e7f2f3" />
-                  <XAxis dataKey="label" tick={{ fill: palette.ink, fontSize: 10 }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="label" interval={0} height={36} tick={twoLineTick((index) => { const row = analytics.byHour[index]; return row ? daysLabel(row.dayCount) : null; })} tickLine={false} axisLine={false} />
                   <YAxis type="number" domain={[0, hourMax]} ticks={percentAxisTicks(hourMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                   <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
-                  <Bar dataKey="percentage" name="Ocupação" radius={[6, 6, 0, 0]} maxBarSize={38} fill={palette.purple} />
+                  <Bar dataKey="percentage" name="Ocupação" radius={[6, 6, 0, 0]} maxBarSize={38} fill={palette.purple}>
+                    {analytics.byHour.map((row) => extremeCell(hourExtremes, row.key, palette.purple))}
+                    <LabelList dataKey="percentage" content={topLabel((index) => { const row = analytics.byHour[index]; return row ? formatPercent(row.percentage) : null; })} />
+                  </Bar>
                 </BarChart>
               </ChartContainer>
+              <ExtremesLegend extremes={hourExtremes} best={extremeText(analytics.byHour, hourExtremes.maxKeys, (row) => row.key, (row) => `${row.label} (${formatPercent(row.percentage)})`)} worst={extremeText(analytics.byHour, hourExtremes.minKeys, (row) => row.key, (row) => `${row.label} (${formatPercent(row.percentage)})`)} />
               <p className="mt-1 text-[10px] leading-4 text-[#7b808b]">Só entram aulas diárias com horário de início. Resumos mensais não são atribuídos a um horário; percentuais legados não se misturam às medições.</p>
             </> : <ChartEmpty title="Sem aulas com horário inicial" detail="Não há registros diários com horário no recorte atual." />}
-            <PdfPrintTable headers={['Horário', 'Aulas', 'Presenças', 'Vagas', 'Ocupação']} rows={analytics.byHour.map((row) => [row.label, formatCount(row.recordCount), formatCount(row.presences), formatCount(row.capacity), formatPercent(row.percentage)])} />
+            <PdfPrintTable headers={['Horário', 'Dias de aula', 'Aulas', 'Presenças', 'Vagas', 'Ocupação']} rows={analytics.byHour.map((row) => [row.label, formatCount(row.dayCount), formatCount(row.recordCount), formatCount(row.presences), formatCount(row.capacity), formatPercent(row.percentage)])} />
           </article>
 
           <article className="rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-4 shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)] sm:p-5" data-testid="card-occupancy-by-weekday" data-pdf-panel="occupancy-weekday">
@@ -793,22 +881,27 @@ export default function OccupancyChartsPage() {
             <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="segunda a domingo" title="Ocupação por dia da semana" detail="Aulas diárias do recorte aplicado" /><DownloadPdfButton scope="occupancy-weekday" title="Ocupação por dia da semana" period={occupancyExportPeriod} compact disabled={occupancyPdfExportDisabled} /></div>
             {analytics.byWeekday.length ? <>
               <ChartContainer role="img" aria-label="Ocupação calculada por dia da semana, de segunda a domingo" config={{ percentage: { label: 'Ocupação', color: palette.purple } }} className="dashboard-pdf-chart h-[270px] w-full">
-                <BarChart data={analytics.byWeekday} margin={{ top: 10, right: 12, bottom: 4, left: -18 }}>
+                <BarChart data={analytics.byWeekday} margin={{ top: 24, right: 12, bottom: 4, left: -18 }}>
                   <CartesianGrid vertical={false} stroke="#e7f2f3" />
-                  <XAxis dataKey="label" tick={{ fill: palette.ink, fontSize: 10 }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="label" interval={0} height={36} tick={twoLineTick((index) => { const row = analytics.byWeekday[index]; return row ? daysLabel(row.dayCount) : null; })} tickLine={false} axisLine={false} />
                   <YAxis type="number" domain={[0, weekdayMax]} ticks={percentAxisTicks(weekdayMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                   <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
-                  <Bar dataKey="percentage" name="Ocupação" radius={[6, 6, 0, 0]} maxBarSize={38} fill={palette.purple} />
+                  <Bar dataKey="percentage" name="Ocupação" radius={[6, 6, 0, 0]} maxBarSize={38} fill={palette.purple}>
+                    {analytics.byWeekday.map((row) => extremeCell(weekdayExtremes, row.key, palette.purple))}
+                    <LabelList dataKey="percentage" content={topLabel((index) => { const row = analytics.byWeekday[index]; return row ? formatPercent(row.percentage) : null; })} />
+                  </Bar>
                 </BarChart>
               </ChartContainer>
+              <ExtremesLegend extremes={weekdayExtremes} best={extremeText(analytics.byWeekday, weekdayExtremes.maxKeys, (row) => row.key, (row) => `${row.label} (${formatPercent(row.percentage)})`)} worst={extremeText(analytics.byWeekday, weekdayExtremes.minKeys, (row) => row.key, (row) => `${row.label} (${formatPercent(row.percentage)})`)} />
               <div className="mt-3 overflow-x-auto rounded-xl border border-[#e7f2f3]" data-testid="table-occupancy-weekday-details">
                 <table className="w-full min-w-[440px] text-left text-[10px]">
                   <thead className="bg-[#f8fbfb] text-[9px] uppercase tracking-[.08em] text-[#7b808b]">
-                    <tr><th className="px-3 py-2">Dia</th><th className="px-3 py-2 text-right">Aulas</th><th className="px-3 py-2 text-right">Presenças</th><th className="px-3 py-2 text-right">Vagas</th><th className="px-3 py-2 text-right">Taxa de ocupação</th></tr>
+                    <tr><th className="px-3 py-2">Dia</th><th className="px-3 py-2 text-right">Dias de aula</th><th className="px-3 py-2 text-right">Aulas</th><th className="px-3 py-2 text-right">Presenças</th><th className="px-3 py-2 text-right">Vagas</th><th className="px-3 py-2 text-right">Taxa de ocupação</th></tr>
                   </thead>
                   <tbody className="divide-y divide-[#edeef1]">
-                    {analytics.byWeekday.map((group) => <tr key={group.key} data-testid={`row-occupancy-weekday-${group.key}`}>
+                    {analytics.byWeekday.map((group) => <tr key={group.key} className={extremeTone(weekdayExtremes, group.key) === 'best' ? 'bg-[var(--z3-cyan-soft)]' : extremeTone(weekdayExtremes, group.key) === 'worst' ? 'bg-[var(--z3-purple-soft)]' : ''} data-testid={`row-occupancy-weekday-${group.key}`}>
                       <th scope="row" className="px-3 py-2 font-semibold text-[#4a4f5b]">{group.label}</th>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatCount(group.dayCount)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{formatCount(group.recordCount)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{formatCount(group.presences)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{formatCount(group.capacity)}</td>
@@ -819,7 +912,7 @@ export default function OccupancyChartsPage() {
               </div>
               <p className="mt-1 text-[10px] leading-4 text-[#7b808b]">Dias sem registros não são convertidos em ocupação zero.</p>
             </> : <ChartEmpty title="Sem aulas diárias no recorte" detail="A comparação por dia da semana precisa de registros com data diária." />}
-            <PdfPrintTable headers={['Dia', 'Aulas', 'Presenças', 'Vagas', 'Ocupação']} rows={analytics.byWeekday.map((row) => [row.label, formatCount(row.recordCount), formatCount(row.presences), formatCount(row.capacity), formatPercent(row.percentage)])} />
+            <PdfPrintTable headers={['Dia', 'Dias de aula', 'Aulas', 'Presenças', 'Vagas', 'Ocupação']} rows={analytics.byWeekday.map((row) => [row.label, formatCount(row.dayCount), formatCount(row.recordCount), formatCount(row.presences), formatCount(row.capacity), formatPercent(row.percentage)])} />
           </article>
         </section>
 
@@ -835,14 +928,18 @@ export default function OccupancyChartsPage() {
           </div>
           {evolutionData.some((point) => point.value !== null) ? <>
             <ChartContainer role="img" aria-label={`Evolução ${viewMode === 'daily' ? 'diária' : viewMode === 'monthly' ? 'mensal' : 'trimestral'} de ocupação para ${selectedModality?.name ?? 'todas as modalidades'}`} config={{ value: { label: 'Ocupação', color: palette.purple } }} className="dashboard-pdf-chart h-[270px] w-full">
-              <BarChart data={evolutionData} margin={{ top: 8, right: 12, bottom: 5, left: -18 }}>
+              <BarChart data={evolutionData} margin={{ top: 22, right: 12, bottom: 5, left: -18 }}>
                 <CartesianGrid vertical={false} stroke="#e7f2f3" />
                 <XAxis dataKey="label" tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
                 <YAxis type="number" domain={[0, evolutionMax]} ticks={percentAxisTicks(evolutionMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
-                <Bar dataKey="value" name="Ocupação" radius={[5, 5, 0, 0]} maxBarSize={34} fill={palette.purple} />
+                <Bar dataKey="value" name="Ocupação" radius={[5, 5, 0, 0]} maxBarSize={34} fill={palette.purple}>
+                  {evolutionData.map((row) => extremeCell(evolutionExtremes, row.period, palette.purple))}
+                  <LabelList dataKey="value" content={topLabel((index) => { const row = evolutionData[index]; return row && row.value != null && (evolutionData.length <= 14 || extremeTone(evolutionExtremes, row.period)) ? formatPercent(row.value) : null; })} />
+                </Bar>
               </BarChart>
             </ChartContainer>
+            <ExtremesLegend extremes={evolutionExtremes} best={extremeText(evolutionData, evolutionExtremes.maxKeys, (row) => row.period, (row) => `${row.label} (${formatPercent(row.value)})`)} worst={extremeText(evolutionData, evolutionExtremes.minKeys, (row) => row.period, (row) => `${row.label} (${formatPercent(row.value)})`)} />
             <CoverageNote
               covered={analytics.evolution.filter((point) => point.percentage !== null).length}
               available={analytics.evolution.length}

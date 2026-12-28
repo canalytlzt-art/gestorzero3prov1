@@ -2,26 +2,40 @@ import * as XLSX from 'xlsx';
 import type { OccupancyBackupSelection, OccupancyRecord } from '@workspace/api-client-react';
 import { protectWorksheetForCsv } from './spreadsheet-csv-safety';
 import { getWeekdayName, getWeekdayNameForIsoDay } from './occupancy-calendar';
+import { hasAggregatorBreakdown, sumAggregatorBreakdown } from './aggregator-breakdown';
 
 type EffectiveGroup = { daily: OccupancyRecord[]; monthly: OccupancyRecord[] };
 
 const occupancyColumns = [
   'Modalidade', 'Data', 'Dia da semana', 'Horário inicial', 'Presenças/Vagas', 'Agregadores',
-  'Demais alunos', 'Participação agregadores (%)', 'Origem dos agregadores', 'Ocupação (%)',
+  'Demais alunos', 'Participação agregadores (%)', 'Origem dos agregadores', 'TotalPass', 'Gympass', 'ClassPass', 'Ocupação (%)',
   'Horário final', 'Turma', 'Observação', 'Tipo do registro', 'Percentual original (%)', 'Critério de cálculo',
 ];
 const summaryColumns = [
   'Competência mensal', 'Modalidade agregada', 'Aulas consideradas', 'Aulas medidas', 'Registros legados',
   'Presenças somadas', 'Agregadores informados (presenças)', 'Cobertura agregadores (aulas)',
-  'Participação agregadores (%)', 'Vagas somadas', 'Ocupação calculada (%)',
+  'Participação agregadores (%)', 'TotalPass (presenças)', 'Gympass (presenças)', 'ClassPass (presenças)',
+  'Agregadores sem detalhe (presenças)', 'Vagas somadas', 'Ocupação calculada (%)',
   'Percentual legado (%) — média simples, sem contagens', 'Critério',
 ];
 const timeColumns = [
   'Faixa horária', 'Modalidade analisada', 'Aulas diárias', 'Aulas medidas', 'Registros legados',
   'Presenças somadas', 'Agregadores informados (presenças)', 'Cobertura agregadores (aulas)',
-  'Participação agregadores (%)', 'Vagas somadas', 'Ocupação calculada (%)',
+  'Participação agregadores (%)', 'TotalPass (presenças)', 'Gympass (presenças)', 'ClassPass (presenças)',
+  'Agregadores sem detalhe (presenças)', 'Vagas somadas', 'Ocupação calculada (%)',
   'Percentual legado (%) — média simples, sem contagens',
 ];
+
+function breakdownCells(measuredRecords: readonly OccupancyRecord[]) {
+  const breakdown = sumAggregatorBreakdown(measuredRecords);
+  const detailed = breakdown.detailedClassCount > 0;
+  return {
+    'TotalPass (presenças)': detailed ? breakdown.totalPass : '',
+    'Gympass (presenças)': detailed ? breakdown.gympass : '',
+    'ClassPass (presenças)': detailed ? breakdown.classPass : '',
+    'Agregadores sem detalhe (presenças)': breakdown.unspecified || (detailed ? 0 : ''),
+  };
+}
 
 function normalized(value: string | null | undefined) {
   return (value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
@@ -107,6 +121,9 @@ function detailedRows(records: readonly OccupancyRecord[]) {
     'Origem dos agregadores': record.aggregatorPresences == null
       ? ''
       : record.aggregatorSource === 'monthly_estimated' ? 'Ajuste mensal estimado' : 'Informado na aula',
+    'TotalPass': hasAggregatorBreakdown(record) ? record.totalPassPresences ?? 0 : '',
+    'Gympass': hasAggregatorBreakdown(record) ? record.gympassPresences ?? 0 : '',
+    'ClassPass': hasAggregatorBreakdown(record) ? record.classPassPresences ?? 0 : '',
     'Ocupação (%)': occupancyValue(record),
     'Horário final': record.endTime ?? '',
     'Turma': record.className ?? '',
@@ -147,9 +164,10 @@ function summaryRows(records: readonly OccupancyRecord[], selection: OccupancyBa
       'Participação agregadores (%)': aggregatorCoverageComplete
         ? presences > 0 ? aggregatorTotal / presences * 100 : 0
         : '',
+      ...breakdownCells(measuredRecords),
       'Vagas somadas': capacity,
       'Ocupação calculada (%)': capacity ? presences / capacity * 100 : '',
-      'Percentual legado (média simples; sem contagens)': average(legacyRecords.map((record) => record.reportedPercentage ?? record.percentage)) ?? '',
+      'Percentual legado (%) — média simples, sem contagens': average(legacyRecords.map((record) => record.reportedPercentage ?? record.percentage)) ?? '',
       'Critério': measuredRecords.length && legacyRecords.length ? 'Medições ponderadas e percentuais legados separados'
         : measuredRecords.length ? 'Soma de presenças ÷ soma de vagas'
           : legacyRecords.length ? 'Média somente dos percentuais legados' : 'Sem registros',
@@ -187,9 +205,10 @@ function timeRows(records: readonly OccupancyRecord[]) {
       'Participação agregadores (%)': aggregatorCoverageComplete
         ? presences > 0 ? aggregatorTotal / presences * 100 : 0
         : '',
+      ...breakdownCells(measuredRecords),
       'Vagas somadas': capacity,
       'Ocupação calculada (%)': capacity ? presences / capacity * 100 : '',
-      'Percentual legado (média simples; sem contagens)': average(legacyRecords.map((record) => record.reportedPercentage ?? record.percentage)) ?? '',
+      'Percentual legado (%) — média simples, sem contagens': average(legacyRecords.map((record) => record.reportedPercentage ?? record.percentage)) ?? '',
     };
   }).sort((a, b) => `${a['Faixa horária']}|${a['Modalidade analisada']}`.localeCompare(`${b['Faixa horária']}|${b['Modalidade analisada']}`));
 }
@@ -219,17 +238,17 @@ function jsonSheet(rows: Record<string, unknown>[], headers: string[]) {
 export function createOccupancyWorkbook(records: readonly OccupancyRecord[], selection: OccupancyBackupSelection) {
   const workbook = XLSX.utils.book_new();
   const detailed = jsonSheet(detailedRows(records), occupancyColumns);
-  detailed['!cols'] = [22, 14, 12, 16, 16, 13, 13, 22, 14, 24, 36, 18, 22, 42].map((wch) => ({ wch }));
+  detailed['!cols'] = [22, 14, 12, 16, 16, 13, 13, 22, 22, 11, 11, 11, 14, 14, 24, 36, 18, 22, 42].map((wch) => ({ wch }));
   styleOccupancyColumns(detailed);
   XLSX.utils.book_append_sheet(workbook, detailed, 'Lançamentos');
 
   const summary = jsonSheet(summaryRows(records, selection), summaryColumns);
-  summary['!cols'] = [14, 22, 16, 14, 16, 12, 23, 22, 22, 10, 20, 36, 42].map((wch) => ({ wch }));
+  summary['!cols'] = [14, 22, 16, 14, 16, 12, 23, 22, 22, 18, 18, 18, 24, 10, 20, 36, 42].map((wch) => ({ wch }));
   styleOccupancyColumns(summary);
   XLSX.utils.book_append_sheet(workbook, summary, 'Resumo modalidade-mês');
 
   const times = jsonSheet(timeRows(records), timeColumns);
-  times['!cols'] = [12, 22, 15, 14, 16, 12, 23, 22, 22, 10, 20, 36].map((wch) => ({ wch }));
+  times['!cols'] = [12, 22, 15, 14, 16, 12, 23, 22, 22, 18, 18, 18, 24, 10, 20, 36].map((wch) => ({ wch }));
   styleOccupancyColumns(times);
   XLSX.utils.book_append_sheet(workbook, times, 'Comparação por horário');
   return workbook;

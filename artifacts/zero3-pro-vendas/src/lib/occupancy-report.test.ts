@@ -168,3 +168,33 @@ test('occupancy exports keep formula-like text inert in XLSX and CSV', () => {
   assert.ok(csv.includes("'@SUM(1,1)"));
   assert.ok(csv.includes("'+class-text"));
 });
+
+test('occupancy reports show the aggregator breakdown per class and summed per month and time', () => {
+  const detailed = record('breakdown', {
+    presences: 10, capacity: 20, percentage: 50, aggregatorPresences: 6,
+    totalPassPresences: 3, gympassPresences: 2, classPassPresences: 1,
+  });
+  const totalOnly = record('total-only', {
+    period: '2026-07-02', presences: 8, capacity: 16, percentage: 50, aggregatorPresences: 4,
+  });
+  const workbook = createOccupancyWorkbook([detailed, totalOnly], july);
+  const details = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets.Lançamentos!);
+  const detailedRow = details.find((item) => item['Data'] === '2026-07-01');
+  assert.equal(detailedRow?.['TotalPass'], 3);
+  assert.equal(detailedRow?.['Gympass'], 2);
+  assert.equal(detailedRow?.['ClassPass'], 1);
+  assert.ok(!details.find((item) => item['Data'] === '2026-07-02')?.['TotalPass']);
+
+  const summary = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets['Resumo modalidade-mês']!);
+  assert.equal(summary[0]?.['TotalPass (presenças)'], 3);
+  assert.equal(summary[0]?.['Gympass (presenças)'], 2);
+  assert.equal(summary[0]?.['ClassPass (presenças)'], 1);
+  assert.equal(summary[0]?.['Agregadores sem detalhe (presenças)'], 4);
+  assert.equal(summary[0]?.['Agregadores informados (presenças)'], 10);
+
+  const times = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets['Comparação por horário']!);
+  assert.equal(times[0]?.['TotalPass (presenças)'], 3);
+
+  const headers = XLSX.utils.sheet_to_json(workbook.Sheets['Resumo modalidade-mês']!, { header: 1 })[0] as unknown[];
+  assert.equal(headers.filter((header) => String(header).startsWith('Percentual legado')).length, 1);
+});

@@ -45,6 +45,27 @@ export interface OccupancyRecordInput {
      * @nullable
      */
   aggregatorPresences?: number | null;
+  /**
+     * Detalhamento opcional. Com qualquer plataforma informada
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  totalPassPresences?: number | null;
+  /**
+     * Detalhamento opcional de agregadores Gympass; ver totalPassPresences.
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  gympassPresences?: number | null;
+  /**
+     * Detalhamento opcional de agregadores ClassPass; ver totalPassPresences.
+     * @minimum 0
+     * @maximum 2147483647
+     * @nullable
+     */
+  classPassPresences?: number | null;
   /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
   startTime?: string;
   /**

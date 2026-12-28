@@ -40,6 +40,11 @@ const recordSchema = z.object({
   presences: z.number().int().min(0).nullable(),
   capacity: z.number().int().min(1).nullable(),
   aggregatorPresences: z.number().int().min(0).nullable().optional(),
+  // Detalhamento opcional (migration 0021). Backups antigos não têm estes campos; um detalhamento
+  // incompleto ou que não soma o total é ignorado na restauração, mantendo só o total.
+  totalPassPresences: z.number().int().min(0).nullable().optional(),
+  gympassPresences: z.number().int().min(0).nullable().optional(),
+  classPassPresences: z.number().int().min(0).nullable().optional(),
   startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
   endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
   className: z.string().nullable(),

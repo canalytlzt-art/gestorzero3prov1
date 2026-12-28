@@ -6,7 +6,19 @@ import {
   filterSalesForScoreboard,
   paginateSalesHistory,
   sortAndFilterSalesHistory,
+  summarizeSalesHistoryByMonth,
 } from "./scoreboard-sales-history";
+import {
+  activeRefundSaleIds,
+  buildCustomerSummaries,
+  buildSalesKanban,
+  customerHref,
+  customerKey,
+  groupSalesByMonth,
+  matchesSalesSearch,
+  sortAndFilterCustomers,
+  UNKNOWN_CUSTOMER_KEY,
+} from "./sales-customers";
 
 function sale(overrides: Partial<Sale> & Pick<Sale, "id" | "saleDate" | "productName" | "customerName" | "totalCents">): Sale {
   return {
@@ -211,4 +223,99 @@ test("monthly product history attaches legacy-sale refunds through the resolved 
     { month: "2026-10", saleCount: 1, quantity: 1, salesCents: 1_000, refundCents: 0, netCents: 1_000 },
     { month: "2026-11", saleCount: 0, quantity: 0, salesCents: 0, refundCents: 250, netCents: -250 },
   ]);
+});
+
+test("Scoreboard history search ignores accents, accepts dd/mm/aaaa and filters one month", () => {
+  const rows = [
+    ...fixtures,
+    sale({ id: "e", saleDate: "2026-11-20", productName: "Plano Família", customerName: "João Ávila", totalCents: 5000 }),
+  ];
+  assert.deepEqual(sortAndFilterSalesHistory(rows, { search: "joao avila" }).map(({ id }) => id), ["e"]);
+  assert.deepEqual(sortAndFilterSalesHistory(rows, { search: "familia" }).map(({ id }) => id), ["e"]);
+  assert.deepEqual(sortAndFilterSalesHistory(rows, { search: "03/11/2026" }).map(({ id }) => id), ["c"]);
+  assert.deepEqual(sortAndFilterSalesHistory(rows, { month: "2026-10", status: "all" }).map(({ id }) => id), ["d", "a", "b"]);
+  assert.deepEqual(sortAndFilterSalesHistory(rows, { month: "all" }).length, 4);
+
+  const totals = summarizeSalesHistoryByMonth(sortAndFilterSalesHistory(rows, { status: "all" }));
+  assert.deepEqual(totals.get("2026-10"), { month: "2026-10", count: 3, activeCount: 2, activeCents: 4000 });
+  assert.deepEqual(totals.get("2026-11"), { month: "2026-11", count: 2, activeCount: 2, activeCents: 7000 });
+});
+
+test("sales customers group spelling variants, keep cents and refunds, and organize by month", () => {
+  const rows = [
+    sale({ id: "s1", saleDate: "2026-10-05", productName: "Plano Mensal", customerName: "Ana Souza", totalCents: 25000 }),
+    sale({ id: "s2", saleDate: "2026-11-05", productName: "Plano Mensal", customerName: "  ana   SOUZA ", totalCents: 25000 }),
+    sale({ id: "s3", saleDate: "2026-11-10", productName: "Avulsa", customerName: "Ána Souza", totalCents: 4000, status: "cancelled" }),
+    sale({ id: "s4", saleDate: "2026-09-01", productName: "Plano Anual", customerName: "Bruno", totalCents: 190000 }),
+    sale({ id: "s5", saleDate: "2026-11-01", productName: "Avulsa", customerName: null, totalCents: 3000 }),
+  ];
+  const refunds = [
+    { saleId: "s2", amountCents: 5000, status: "active" as const },
+    { saleId: "s1", amountCents: 9999, status: "voided" as const },
+  ];
+  const customers = buildCustomerSummaries(rows, refunds);
+  const ana = customers.find((customer) => customer.key === customerKey("ANA SOUZA"));
+  assert.ok(ana);
+  assert.equal(ana.salesCount, 3);
+  assert.equal(ana.activeCount, 2);
+  assert.equal(ana.cancelledCount, 1);
+  assert.equal(ana.activeTotalCents, 50000);
+  assert.equal(ana.refundedCents, 5000);
+  assert.equal(ana.netCents, 45000);
+  assert.equal(ana.firstSaleDate, "2026-10-05");
+  assert.equal(ana.lastSaleDate, "2026-11-10");
+  assert.deepEqual(ana.months.map((group) => [group.month, group.sales.length, group.activeTotalCents]), [
+    ["2026-11", 2, 25000],
+    ["2026-10", 1, 25000],
+  ]);
+  assert.deepEqual(ana.products.map((product) => [product.name, product.count, product.activeTotalCents]), [
+    ["Plano Mensal", 2, 50000],
+    ["Avulsa", 1, 0],
+  ]);
+
+  const byValue = sortAndFilterCustomers(customers, "", "value");
+  assert.equal(byValue[0]?.name, "Bruno");
+  assert.equal(byValue[byValue.length - 1]?.key, UNKNOWN_CUSTOMER_KEY);
+  assert.deepEqual(sortAndFilterCustomers(customers, "souza").map((customer) => customer.salesCount), [3]);
+  assert.equal(customerHref("  Ana   Souza "), "/clientes?cliente=Ana%20Souza");
+  assert.equal(customerHref(null), "/clientes");
+});
+
+test("sales search, month groups and kanban columns place each sale exactly once", () => {
+  const rows = [
+    sale({ id: "k1", saleDate: "2026-12-01", productName: "Plano Mensal", customerName: "Carla Dias", totalCents: 10000 }),
+    sale({ id: "k2", saleDate: "2026-12-02", productName: "Plano Mensal", customerName: null, totalCents: 10000 }),
+    sale({ id: "k3", saleDate: "2026-11-02", productName: "Plano Trimestral", customerName: "Davi", totalCents: 27000 }),
+    sale({ id: "k4", saleDate: "2026-11-03", productName: "Avulsa", customerName: "Eva", totalCents: 4000, status: "cancelled" }),
+  ];
+  assert.equal(matchesSalesSearch(rows[0]!, "carla mensal"), true);
+  assert.equal(matchesSalesSearch(rows[0]!, "carla anual"), false);
+  assert.equal(matchesSalesSearch(rows[2]!, ""), true);
+
+  assert.deepEqual(groupSalesByMonth(rows).map((group) => [group.month, group.activeCount, group.cancelledCount, group.activeTotalCents]), [
+    ["2026-12", 2, 0, 20000],
+    ["2026-11", 1, 1, 27000],
+  ]);
+
+  const options = {
+    needsReview: (item: Sale) => !item.customerName,
+    sectorOf: (item: Sale) => item.productName.startsWith("Plano") ? { key: "modality:crossfit", label: "CrossFit" } : { key: "unclassified", label: "Sem classificação" },
+    refundedSaleIds: activeRefundSaleIds([{ saleId: "k3", amountCents: 1000, status: "active" }]),
+  };
+  const status = buildSalesKanban(rows, "status", options);
+  assert.deepEqual(status.map((column) => [column.key, column.sales.map((item) => item.id)]), [
+    ["review", ["k2"]],
+    ["active", ["k1"]],
+    ["refunded", ["k3"]],
+    ["cancelled", ["k4"]],
+  ]);
+  assert.equal(status.reduce((sum, column) => sum + column.sales.length, 0), rows.length);
+  assert.equal(status.find((column) => column.key === "cancelled")?.activeTotalCents, 0);
+
+  const sector = buildSalesKanban(rows, "sector", options);
+  assert.deepEqual(sector.map((column) => [column.key, column.activeTotalCents]), [
+    ["modality:crossfit", 47000],
+    ["unclassified", 0],
+  ]);
+  assert.deepEqual(buildSalesKanban(rows, "month", options).map((column) => column.key), ["2026-12", "2026-11"]);
 });

@@ -21,6 +21,7 @@ import { PurpleSelect } from '@/components/ui/purple-select';
 import { SuggestionInput } from '@/components/ui/suggestion-input';
 import { formatMonthKey, getSaoPauloMonthKey } from '@/lib/sales-utils';
 import { buildOccupancyChartAnalytics } from '@/lib/occupancy-chart-data';
+import { AGGREGATOR_PLATFORMS, describeAggregatorBreakdown } from '@/lib/aggregator-breakdown';
 import { formatOccupancyPercentage, getSaoPauloDateKey, getWeekdayName } from '@/lib/occupancy-calendar';
 import {
   changeOccupancyPeriod,
@@ -104,6 +105,9 @@ const emptyForm = (kind: Kind = 'daily') => ({
   presences: '',
   capacity: '',
   aggregatorPresences: '',
+  totalPassPresences: '',
+  gympassPresences: '',
+  classPassPresences: '',
   className: '',
   notes: '',
 });
@@ -192,9 +196,21 @@ export default function OccupancyManagement() {
   const pct = parsePercentage(form.percentage);
   const presenceCount = parseCount(form.presences, 'as presenças', 0);
   const capacityCount = parseCount(form.capacity, 'a capacidade total', 1);
-  const aggregatorCount = form.aggregatorPresences.trim()
-    ? parseCount(form.aggregatorPresences, 'os agregadores', 0)
-    : { value: null, error: null };
+  const platformCounts = AGGREGATOR_PLATFORMS.map((platform) => ({
+    ...platform,
+    parsed: form[platform.field].trim()
+      ? parseCount(form[platform.field], platform.label, 0)
+      : { value: null, error: null },
+  }));
+  // Com qualquer plataforma preenchida, o total de agregadores passa a ser a soma (vazio conta como 0).
+  const platformDetailed = platformCounts.some((platform) => form[platform.field].trim() !== '');
+  const platformError = platformCounts.find((platform) => platform.parsed.error)?.parsed.error ?? null;
+  const platformSum = platformCounts.reduce((sum, platform) => sum + (platform.parsed.value ?? 0), 0);
+  const aggregatorCount = platformDetailed
+    ? platformError ? { value: null, error: platformError } : { value: platformSum, error: null }
+    : form.aggregatorPresences.trim()
+      ? parseCount(form.aggregatorPresences, 'os agregadores', 0)
+      : { value: null, error: null };
   const calculatedPercentage = presenceCount.value !== null && capacityCount.value !== null
     ? Number(((presenceCount.value / capacityCount.value) * 100).toFixed(6))
     : null;
@@ -252,6 +268,9 @@ export default function OccupancyManagement() {
       presences: record.presences === null ? '' : String(record.presences),
       capacity: record.capacity === null ? '' : String(record.capacity),
       aggregatorPresences: record.aggregatorPresences == null ? '' : String(record.aggregatorPresences),
+      totalPassPresences: record.totalPassPresences == null ? '' : String(record.totalPassPresences),
+      gympassPresences: record.gympassPresences == null ? '' : String(record.gympassPresences),
+      classPassPresences: record.classPassPresences == null ? '' : String(record.classPassPresences),
       className: record.className ?? '',
       notes: record.notes ?? '',
     });
@@ -289,6 +308,10 @@ export default function OccupancyManagement() {
           presences: presenceCount.value!,
           capacity: capacityCount.value!,
           aggregatorPresences: aggregatorCount.value,
+          // Sem plataformas preenchidas, envia null explícito: limpa um detalhamento antigo e mantém só o total.
+          totalPassPresences: platformDetailed ? platformCounts[0].parsed.value ?? 0 : null,
+          gympassPresences: platformDetailed ? platformCounts[1].parsed.value ?? 0 : null,
+          classPassPresences: platformDetailed ? platformCounts[2].parsed.value ?? 0 : null,
           startTime: form.startTime,
           endTime: form.endTime || null,
           ...(editing?.reportedPercentage !== null && editing?.reportedPercentage !== undefined
@@ -416,8 +439,19 @@ export default function OccupancyManagement() {
                 <input type="number" inputMode="numeric" min="1" max="2147483647" step="1" value={form.capacity} onChange={(e) => setField('capacity', e.target.value)} placeholder="ex.: 18" className={`${fieldClass} tabular-nums`} data-testid="input-occupancy-capacity" aria-invalid={!!showErr(validation.capacity)} />
                 {showErr(validation.capacity) && <span className="mt-1 block text-[10px] normal-case tracking-normal text-[#a24f45]">{validation.capacity}</span>}
               </label>
-              <label className={labelClass}>Agregadores <span className="font-medium normal-case tracking-normal text-[#9da1ab]">(opcional; dentro das presenças)</span>
-                <input type="number" inputMode="numeric" min="0" max={presenceCount.value ?? 2147483647} step="1" value={form.aggregatorPresences} onChange={(e) => setField('aggregatorPresences', e.target.value)} placeholder="Não informado" className={`${fieldClass} tabular-nums`} data-testid="input-occupancy-aggregator-presences" aria-invalid={!!showErr(validation.aggregatorPresences)} />
+              <fieldset className="rounded-xl border border-[var(--z3-border)] p-3 sm:col-span-2" data-testid="fieldset-occupancy-aggregator-platforms">
+                <legend className="px-1 text-[10px] font-bold uppercase tracking-[.08em] text-[#7b7f89]">Agregadores por plataforma <span className="font-medium normal-case tracking-normal text-[#9da1ab]">(opcional)</span></legend>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {platformCounts.map((platform) => (
+                    <label key={platform.key} className={labelClass}>{platform.label}
+                      <input type="number" inputMode="numeric" min="0" max={presenceCount.value ?? 2147483647} step="1" value={form[platform.field]} onChange={(e) => setField(platform.field, e.target.value)} placeholder="0" className={`${fieldClass} tabular-nums`} data-testid={`input-occupancy-${platform.key.toLowerCase()}-presences`} aria-invalid={!!(touched && platform.parsed.error)} />
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-2 text-[10px] font-medium leading-4 text-[#7b7f89]">Preencha as plataformas e o total é calculado sozinho. Para registros antigos ou sem detalhe, deixe-as vazias e informe só o total.</p>
+              </fieldset>
+              <label className={labelClass}>Agregadores <span className="font-medium normal-case tracking-normal text-[#9da1ab]">{platformDetailed ? '(soma das plataformas)' : '(opcional; dentro das presenças)'}</span>
+                <input type="number" inputMode="numeric" min="0" max={presenceCount.value ?? 2147483647} step="1" value={platformDetailed ? (platformError ? '' : String(platformSum)) : form.aggregatorPresences} onChange={(e) => setField('aggregatorPresences', e.target.value)} readOnly={platformDetailed} placeholder="Não informado" className={`${fieldClass} tabular-nums ${platformDetailed ? 'bg-[var(--z3-surface-2)]' : ''}`} data-testid="input-occupancy-aggregator-presences" aria-invalid={!!showErr(validation.aggregatorPresences)} />
                 {showErr(validation.aggregatorPresences) && <span className="mt-1 block text-[10px] normal-case tracking-normal text-[#a24f45]">{validation.aggregatorPresences}</span>}
               </label>
               <div className="rounded-xl bg-[#eff7f8] px-3.5 py-3" aria-live="polite" data-testid="text-occupancy-aggregator-calculated">
@@ -621,7 +655,7 @@ export default function OccupancyManagement() {
             <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Aulas com presenças e vagas</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#3f444e]" data-testid="text-occupancy-measured-count">{measuredRecords.toLocaleString('pt-BR')}</p></div>
             <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Presenças / vagas</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#3f444e]" data-testid="text-occupancy-presence-capacity">{totalPresences?.toLocaleString('pt-BR') ?? '—'} / {totalCapacity?.toLocaleString('pt-BR') ?? '—'}</p></div>
             <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Taxa de ocupação ponderada</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#1a5d68]" data-testid="text-occupancy-weighted-rate">{weightedOccupancy === null ? 'Sem capacidade registrada' : formatOccupancyPercentage(weightedOccupancy)}</p></div>
-            <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Presenças agregadoras</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#1a5d68]" data-testid="text-occupancy-aggregator-total">{summaryAnalytics.totals.aggregatorPresences?.toLocaleString('pt-BR') ?? 'Não informado'}</p><p className="mt-0.5 text-[9px] text-[#7b7f89]">Informado em {summaryAnalytics.totals.aggregatorInformedClassCount} de {summaryAnalytics.totals.measuredClassCount} aulas</p></div>
+            <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Presenças agregadoras</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#1a5d68]" data-testid="text-occupancy-aggregator-total">{summaryAnalytics.totals.aggregatorPresences?.toLocaleString('pt-BR') ?? 'Não informado'}</p><p className="mt-0.5 text-[9px] text-[#7b7f89]">Informado em {summaryAnalytics.totals.aggregatorInformedClassCount} de {summaryAnalytics.totals.measuredClassCount} aulas</p>{summaryAnalytics.totals.aggregatorBreakdown.detailedClassCount > 0 && <p className="mt-0.5 text-[9px] font-semibold text-[var(--z3-purple-ink)]" data-testid="text-occupancy-aggregator-breakdown-total">TotalPass {summaryAnalytics.totals.aggregatorBreakdown.totalPass.toLocaleString('pt-BR')} · Gympass {summaryAnalytics.totals.aggregatorBreakdown.gympass.toLocaleString('pt-BR')} · ClassPass {summaryAnalytics.totals.aggregatorBreakdown.classPass.toLocaleString('pt-BR')}{summaryAnalytics.totals.aggregatorBreakdown.unspecified > 0 ? ` · sem detalhe ${summaryAnalytics.totals.aggregatorBreakdown.unspecified.toLocaleString('pt-BR')}` : ''}</p>}</div>
             {legacyRecords > 0 && <p className="text-[10px] font-medium text-[#7b7f89] sm:col-span-3" data-testid="text-occupancy-legacy-count">{legacyRecords} registro(s) legado(s) sem presenças/vagas ficam fora do cálculo ponderado.</p>}
             {filterKind === 'all' && filterState.viewMode !== 'daily' && <p className="text-[10px] font-medium text-[#7b7f89] sm:col-span-3" data-testid="text-occupancy-summary-precedence">No modo mensal ou trimestral, o resumo mensal substitui os detalhes diários da mesma turma e mês para evitar duplicidade.</p>}
           </div>}
@@ -663,6 +697,7 @@ export default function OccupancyManagement() {
                         ? ` (${formatOccupancyPercentage(r.aggregatorPresences / r.presences * 100)}); demais alunos: ${(r.presences - r.aggregatorPresences).toLocaleString('pt-BR')}`
                         : ''}
                     </p>
+                    {describeAggregatorBreakdown(r) && <p className="mt-0.5 text-[10px] font-semibold text-[var(--z3-purple-ink)]" data-testid={`text-occupancy-aggregator-breakdown-${r.id}`}>{describeAggregatorBreakdown(r)}</p>}
                     {r.aggregatorSource === 'monthly_estimated' && <span className="mt-1 inline-flex rounded-full bg-[#eaf7f9] px-2 py-0.5 text-[9px] font-bold text-[#1c6470]" data-testid={`badge-occupancy-aggregator-source-${r.id}`}>Ajuste mensal estimado</span>}
                     {r.notes && <p className="truncate text-[11px] text-[#848891]" title={r.notes}>{r.notes}</p>}
                   </div>

@@ -106,6 +106,9 @@ function recordOut(row: Row) {
     aggregatorSource: row.aggregator_presences === null || row.aggregator_presences === undefined
       ? null
       : row.aggregator_origin === "monthly_estimated" ? "monthly_estimated" : "recorded",
+    totalPassPresences: row.totalpass_presences == null ? null : Number(row.totalpass_presences),
+    gympassPresences: row.gympass_presences == null ? null : Number(row.gympass_presences),
+    classPassPresences: row.classpass_presences == null ? null : Number(row.classpass_presences),
     startTime: row.start_time ? String(row.start_time).slice(0, 5) : null,
     endTime: row.end_time ? String(row.end_time).slice(0, 5) : null,
     className: row.class_name === null ? null : String(row.class_name),
@@ -267,6 +270,81 @@ async function resolveModality(
   return raced;
 }
 
+/** Detalhamento das presenças de agregadores por plataforma (migration 0021). */
+export type AggregatorBreakdown = { totalPass: number; gympass: number; classPass: number };
+
+type AggregatorBreakdownInput = {
+  totalPassPresences?: number | null;
+  gympassPresences?: number | null;
+  classPassPresences?: number | null;
+};
+
+/**
+ * Lê o detalhamento enviado pelo cliente.
+ * - `undefined`: não enviado (importações, clientes antigos) — o atual é preservado quando o total não muda;
+ * - `null`: os três vieram nulos — remove o detalhamento;
+ * - objeto: ao menos uma plataforma informada; ausentes contam zero.
+ */
+function parseAggregatorBreakdown(input: AggregatorBreakdownInput): AggregatorBreakdown | null | undefined {
+  const parts = [input.totalPassPresences, input.gympassPresences, input.classPassPresences];
+  if (parts.every((value) => value === undefined)) return undefined;
+  if (parts.every((value) => value == null)) return null;
+  const [totalPass, gympass, classPass] = parts.map((value) => value ?? 0) as [number, number, number];
+  for (const value of [totalPass, gympass, classPass]) {
+    if (!Number.isSafeInteger(value) || value < 0 || value > 2147483647) {
+      throw new ApiFailure(400, "TotalPass, Gympass e ClassPass devem ser números inteiros iguais ou maiores que zero.");
+    }
+  }
+  return { totalPass, gympass, classPass };
+}
+
+function aggregatorBreakdownTotal(breakdown: AggregatorBreakdown) {
+  return breakdown.totalPass + breakdown.gympass + breakdown.classPass;
+}
+
+/**
+ * Detalhamento vindo de um backup: só é aproveitado quando é coerente com o total de agregadores
+ * do próprio registro. Backups antigos (sem os campos) devolvem `undefined`.
+ */
+function backupAggregatorBreakdown(record: AggregatorBreakdownInput & { aggregatorPresences?: number | null }) {
+  const parts = [record.totalPassPresences, record.gympassPresences, record.classPassPresences];
+  if (parts.every((value) => value === undefined)) return undefined;
+  if (parts.every((value) => value == null)) return null;
+  if (parts.some((value) => value == null || !Number.isSafeInteger(value) || value < 0)) return undefined;
+  const breakdown = { totalPass: parts[0]!, gympass: parts[1]!, classPass: parts[2]! };
+  return record.aggregatorPresences != null && aggregatorBreakdownTotal(breakdown) === record.aggregatorPresences
+    ? breakdown
+    : undefined;
+}
+
+/**
+ * Atribuições SQL das três colunas para um UPDATE, com os valores na mesma ordem dos `?`.
+ * Quando o detalhamento não foi enviado, ele é mantido se o total de agregadores não mudar e
+ * removido caso contrário (o CHECK da migration 0021 exige que a soma bata com o total).
+ * As expressões leem os valores anteriores da linha, como toda atribuição de UPDATE no SQLite.
+ */
+function breakdownAssignments(aggregatorPresences: number | null, breakdown: AggregatorBreakdown | null | undefined) {
+  if (breakdown) {
+    return {
+      sql: "totalpass_presences=?, gympass_presences=?, classpass_presences=?",
+      binds: [breakdown.totalPass, breakdown.gympass, breakdown.classPass] as Array<number | null>,
+    };
+  }
+  if (breakdown === null) {
+    return { sql: "totalpass_presences=NULL, gympass_presences=NULL, classpass_presences=NULL", binds: [] as Array<number | null> };
+  }
+  return {
+    sql: "totalpass_presences=CASE WHEN aggregator_presences IS ? THEN totalpass_presences END, gympass_presences=CASE WHEN aggregator_presences IS ? THEN gympass_presences END, classpass_presences=CASE WHEN aggregator_presences IS ? THEN classpass_presences END",
+    binds: [aggregatorPresences, aggregatorPresences, aggregatorPresences],
+  };
+}
+
+function breakdownColumns(breakdown: AggregatorBreakdown | null | undefined) {
+  return breakdown
+    ? [breakdown.totalPass, breakdown.gympass, breakdown.classPass]
+    : [null, null, null];
+}
+
 function recordValues(input: {
   kind: string;
   period: string;
@@ -276,6 +354,9 @@ function recordValues(input: {
   presences?: number;
   capacity?: number;
   aggregatorPresences?: number | null;
+  totalPassPresences?: number | null;
+  gympassPresences?: number | null;
+  classPassPresences?: number | null;
   startTime?: string;
   endTime?: string | null;
   className?: string | null;
@@ -284,6 +365,15 @@ function recordValues(input: {
   const daily = input.kind === "daily";
   if (daily ? !validDate(input.period) : !validMonth(input.period)) {
     throw new ApiFailure(400, daily ? "Informe uma data válida." : "Informe mês e ano válidos.");
+  }
+  const aggregatorBreakdown = parseAggregatorBreakdown(input);
+  if (aggregatorBreakdown) {
+    const breakdownTotal = aggregatorBreakdownTotal(aggregatorBreakdown);
+    if (input.aggregatorPresences != null && input.aggregatorPresences !== breakdownTotal) {
+      throw new ApiFailure(400, "O total de agregadores deve ser a soma de TotalPass, Gympass e ClassPass.");
+    }
+    // O total passa a ser a soma das plataformas; as validações abaixo (dentro das presenças) continuam valendo.
+    input = { ...input, aggregatorPresences: breakdownTotal };
   }
   const measured =
     input.presences !== undefined ||
@@ -341,6 +431,7 @@ function recordValues(input: {
     presences: measured ? input.presences! : null,
     capacity: measured ? input.capacity! : null,
     aggregatorPresences: measured ? input.aggregatorPresences ?? null : null,
+    aggregatorBreakdown: measured ? aggregatorBreakdown : aggregatorBreakdown === undefined ? undefined : null,
     startTime: measured ? `${input.startTime}:00` : null,
     endTime: measured && input.endTime ? `${input.endTime}:00` : null,
     className,
@@ -1405,11 +1496,12 @@ async function commitOccupancyImport(
       }
       const modality = await resolveModality(env.DB, actor.userId, entry.modalityId, entry.modalityName);
       const now = nowIso();
+      const importBreakdown = breakdownAssignments(values.aggregatorPresences, values.aggregatorBreakdown);
       const result = await env.DB.batch([
         env.DB.prepare(
           `UPDATE occupancy_records SET modality_id=?, kind=?, date=?, month=?, percentage=?,
              reported_percentage=?, presences=?, capacity=?, aggregator_presences=?, aggregator_origin=NULL,
-             aggregator_adjustment_id=NULL, start_time=?, end_time=?, class_name=?,
+             aggregator_adjustment_id=NULL, ${importBreakdown.sql}, start_time=?, end_time=?, class_name=?,
              scope_key=?, notes=?, source_file_hash=?, source_sheet=?, source_cell=?, source_cells=?,
              version=version+1, updated_by=?, updated_at=?
            WHERE id=? AND version=? AND deleted_at IS NULL`,
@@ -1423,6 +1515,7 @@ async function commitOccupancyImport(
           values.presences,
           values.capacity,
           values.aggregatorPresences,
+          ...importBreakdown.binds,
           values.startTime,
           values.endTime,
           values.className,
@@ -1514,10 +1607,11 @@ async function commitOccupancyImport(
         env.DB.prepare(
           `INSERT INTO occupancy_records
             (id, modality_id, kind, date, month, percentage, reported_percentage, presences,
-             capacity, aggregator_presences, start_time, end_time, class_name, scope_key, notes, source_file_hash,
+             capacity, aggregator_presences, totalpass_presences, gympass_presences, classpass_presences,
+             start_time, end_time, class_name, scope_key, notes, source_file_hash,
              source_sheet, source_cell, source_cells, version, created_by, updated_by,
              created_at, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
         ).bind(
           id,
           modality.id,
@@ -1529,6 +1623,7 @@ async function commitOccupancyImport(
           values.presences,
           values.capacity,
           values.aggregatorPresences,
+          ...breakdownColumns(values.aggregatorBreakdown),
           values.startTime,
           values.endTime,
           values.className,
@@ -1848,6 +1943,9 @@ type BackupOccupancy = {
   presences: number | null;
   capacity: number | null;
   aggregatorPresences?: number | null;
+  totalPassPresences?: number | null;
+  gympassPresences?: number | null;
+  classPassPresences?: number | null;
   startTime: string | null;
   endTime: string | null;
   className: string | null;
@@ -1874,6 +1972,9 @@ function backupRecordFromRow(row: BackupOccupancy, scopeKey: string): Row {
     presences: row.presences,
     capacity: row.capacity,
     aggregatorPresences: row.aggregatorPresences ?? null,
+    totalpass_presences: row.totalPassPresences ?? null,
+    gympass_presences: row.gympassPresences ?? null,
+    classpass_presences: row.classPassPresences ?? null,
     start_time: row.startTime ? `${row.startTime}:00` : null,
     end_time: row.endTime ? `${row.endTime}:00` : null,
     class_name: row.className,
@@ -1891,7 +1992,16 @@ function backupRecordFromRow(row: BackupOccupancy, scopeKey: string): Row {
 
 function backupRecordMatches(existing: Row, backup: BackupOccupancy, backupScope: string) {
   const current = recordOut(existing);
+  // Backups antigos não têm o detalhamento por plataforma; só comparamos quando o backup traz um coerente.
+  const backupBreakdown = backupAggregatorBreakdown(backup);
+  const sameBreakdown = backupBreakdown === undefined
+    || (backupBreakdown === null
+      ? current.totalPassPresences === null
+      : current.totalPassPresences === backupBreakdown.totalPass
+        && current.gympassPresences === backupBreakdown.gympass
+        && current.classPassPresences === backupBreakdown.classPass);
   return (
+    sameBreakdown &&
     current.kind === backup.kind &&
     current.period === backup.period &&
     keyOf(current.modalityName) === keyOf(backup.modalityName) &&
@@ -2139,11 +2249,12 @@ async function restoreOccupancyBackup(
     }
     if (existing && action === "update") {
       const now = nowIso();
+      const restoreBreakdown = breakdownAssignments(record.aggregatorPresences ?? null, backupAggregatorBreakdown(record));
       const result = await env.DB.batch([
         env.DB.prepare(
           `UPDATE occupancy_records SET modality_id=?, kind=?, date=?, month=?, percentage=?,
              reported_percentage=?, presences=?, capacity=?, aggregator_presences=?, aggregator_origin=NULL,
-             aggregator_adjustment_id=NULL, start_time=?, end_time=?, class_name=?,
+             aggregator_adjustment_id=NULL, ${restoreBreakdown.sql}, start_time=?, end_time=?, class_name=?,
              scope_key=?, notes=?, source_file_hash=?, source_sheet=?, source_cell=?, source_cells=?,
              version=version+1, updated_by=?, updated_at=?
            WHERE id=? AND deleted_at IS NULL`,
@@ -2157,6 +2268,7 @@ async function restoreOccupancyBackup(
           record.presences,
           record.capacity,
           record.aggregatorPresences ?? null,
+          ...restoreBreakdown.binds,
           record.startTime ? `${record.startTime}:00` : null,
           record.endTime ? `${record.endTime}:00` : null,
           record.className,
@@ -2195,10 +2307,11 @@ async function restoreOccupancyBackup(
         env.DB.prepare(
           `INSERT INTO occupancy_records
             (id, modality_id, kind, date, month, percentage, reported_percentage, presences,
-             capacity, aggregator_presences, start_time, end_time, class_name, scope_key, notes, source_file_hash,
+             capacity, aggregator_presences, totalpass_presences, gympass_presences, classpass_presences,
+             start_time, end_time, class_name, scope_key, notes, source_file_hash,
              source_sheet, source_cell, source_cells, version, created_by, updated_by,
              created_at, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
         ).bind(
           keepBoth ? crypto.randomUUID() : record.id,
           modalityId,
@@ -2210,6 +2323,7 @@ async function restoreOccupancyBackup(
           record.presences,
           record.capacity,
           record.aggregatorPresences ?? null,
+          ...breakdownColumns(backupAggregatorBreakdown(record)),
           record.startTime ? `${record.startTime}:00` : null,
           record.endTime ? `${record.endTime}:00` : null,
           record.className,
@@ -2345,10 +2459,11 @@ async function restoreOccupancyBackupAtomic(
       env.DB.prepare(
         `INSERT INTO occupancy_records
           (id, modality_id, kind, date, month, percentage, reported_percentage, presences,
-           capacity, aggregator_presences, start_time, end_time, class_name, scope_key, notes, source_file_hash,
+           capacity, aggregator_presences, totalpass_presences, gympass_presences, classpass_presences,
+           start_time, end_time, class_name, scope_key, notes, source_file_hash,
            source_sheet, source_cell, source_cells, version, created_by, updated_by,
            created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
       ).bind(
         record.id,
         modalityId,
@@ -2360,6 +2475,7 @@ async function restoreOccupancyBackupAtomic(
         record.presences,
         record.capacity,
         record.aggregatorPresences ?? null,
+        ...breakdownColumns(backupAggregatorBreakdown(record)),
         record.startTime ? `${record.startTime}:00` : null,
         record.endTime ? `${record.endTime}:00` : null,
         record.className,
@@ -2434,9 +2550,10 @@ async function saveRecord(
         .prepare(
           `INSERT INTO occupancy_records
             (id, modality_id, kind, date, month, percentage, reported_percentage, presences,
-             capacity, aggregator_presences, start_time, end_time, class_name, scope_key, notes, version,
+             capacity, aggregator_presences, totalpass_presences, gympass_presences, classpass_presences,
+             start_time, end_time, class_name, scope_key, notes, version,
              created_by, updated_by, created_at, updated_at, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL)`,
         )
         .bind(
           recordId,
@@ -2449,6 +2566,7 @@ async function saveRecord(
           values.presences,
           values.capacity,
           values.aggregatorPresences,
+          ...breakdownColumns(values.aggregatorBreakdown),
           values.startTime,
           values.endTime,
           values.className,
@@ -2499,15 +2617,17 @@ async function saveRecord(
     throw new ApiFailure(409, "Este registro foi alterado. Atualize antes de salvar.");
   }
   const version = expectedVersion;
-  const updateValues = input.aggregatorPresences === undefined
+  // Sem total e sem plataformas no corpo, o total atual é mantido (o detalhamento segue junto).
+  const updateValues = input.aggregatorPresences === undefined && !values.aggregatorBreakdown
     ? recordValues({ ...input, aggregatorPresences: current.aggregator_presences == null ? null : Number(current.aggregator_presences) })
     : values;
+  const updateBreakdown = breakdownAssignments(updateValues.aggregatorPresences, updateValues.aggregatorBreakdown);
   const result = await env.DB.batch([
     env.DB
       .prepare(
           `UPDATE occupancy_records SET modality_id=?, kind=?, date=?, month=?, percentage=?,
            reported_percentage=?, presences=?, capacity=?, aggregator_presences=?, aggregator_origin=NULL,
-           aggregator_adjustment_id=NULL, start_time=?, end_time=?, class_name=?,
+           aggregator_adjustment_id=NULL, ${updateBreakdown.sql}, start_time=?, end_time=?, class_name=?,
           scope_key=?, notes=?, version=version+1, updated_by=?, updated_at=?
          WHERE id=? AND version=? AND deleted_at IS NULL`,
       )
@@ -2521,6 +2641,7 @@ async function saveRecord(
         updateValues.presences,
         updateValues.capacity,
         updateValues.aggregatorPresences,
+        ...updateBreakdown.binds,
         updateValues.startTime,
         updateValues.endTime,
         updateValues.className,

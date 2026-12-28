@@ -37,6 +37,7 @@ import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } fr
 import SalesManagement from '@/components/sales-management';
 import ScoreboardGoals from '@/components/scoreboard-goals';
 import OccupancyManagement from '@/components/occupancy-management';
+import { normalizeSearchText } from '@/lib/sales-customers';
 import { buildScoreboardQueryParams, formatCents, formatMonthKey, getSaoPauloMonthKey, isCompleteCalendarMonthRange, monthKeysBetween, monthsForYearQuarter, productNameKey, type ScoreboardPeriodMode } from '@/lib/sales-utils';
 import { getIsoWeekday, getWeekdayNameForIsoDay } from '@/lib/occupancy-calendar';
 import { buildActiveContractPeriodRows } from '@/lib/active-contracts';
@@ -47,6 +48,7 @@ import { buildSalesSectorGroups } from '@/lib/sales-channel-report';
 
 const queryClient = new QueryClient();
 const OccupancyChartsPage = lazy(() => import('@/components/occupancy-charts-page'));
+const CustomersPage = lazy(() => import('@/components/customers-page'));
 // Zero3 PRO Timer: módulo independente, carregado sob demanda.
 const TimerModule = lazy(() => import('@/features/timer/timer-module'));
 const TimerTvRoute = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.TimerTvRoute })));
@@ -342,6 +344,18 @@ function ScoreboardContent() {
   const scoreboardProductCount = new Set(report.products.map((product) => (
     product.productId ?? product.productName.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
   ))).size;
+  const [scoreboardProductQuery, setScoreboardProductQuery] = useState('');
+  const visibleScoreboardProducts = useMemo(() => {
+    const query = normalizeSearchText(scoreboardProductQuery);
+    return query
+      ? report.products.filter((product) => normalizeSearchText(`${product.productName} ${product.modalityName ?? ''}`).includes(query))
+      : report.products;
+  }, [report.products, scoreboardProductQuery]);
+  // Participação no líquido do período e destaque do melhor e do pior mês (só leitura dos totais já calculados).
+  const shareOfNet = (cents: number) => report.totals.netCents > 0 ? `${(cents / report.totals.netCents * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—';
+  const monthsWithSales = report.months.filter((month) => month.saleCount > 0 || month.refundCents > 0);
+  const bestMonthKey = monthsWithSales.length > 1 ? [...monthsWithSales].sort((a, b) => b.netCents - a.netCents)[0]?.month : undefined;
+  const worstMonthKey = monthsWithSales.length > 1 ? [...monthsWithSales].sort((a, b) => a.netCents - b.netCents)[0]?.month : undefined;
   const activeContractRows = buildActiveContractPeriodRows(periodMonthKeys, activeContracts ?? []);
   const selectedProductName = filterProduct
     ? products.find((product) => product.id === filterProduct)?.name ?? null
@@ -627,13 +641,17 @@ function ScoreboardContent() {
             <div><p className="eyebrow text-[9px] font-bold text-[#848891]">por produto</p><h2 id="scoreboard-products-heading" className="mt-1 text-base font-extrabold tracking-[-.035em] text-[#31343c]">Resultado por produto</h2></div>
             <span className="text-[10px] font-semibold text-[#848891]" data-testid="text-scoreboard-product-groups">{scoreboardProductCount} {scoreboardProductCount === 1 ? 'produto' : 'produtos'}</span>
           </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#eef0f2] px-4 py-2.5 sm:px-5">
+            <input type="search" value={scoreboardProductQuery} onChange={(event) => setScoreboardProductQuery(event.target.value)} placeholder="Buscar produto ou modalidade" aria-label="Buscar produto ou modalidade no Scoreboard" className="h-9 min-w-[200px] flex-1 rounded-lg border border-[#e3e5e8] bg-white px-3 text-xs outline-none focus:border-[#217684]" data-testid="input-scoreboard-product-search" />
+            {scoreboardProductQuery && <span className="text-[10px] font-semibold text-[#6b7280]" data-testid="text-scoreboard-product-search-count">Mostrando {visibleScoreboardProducts.length} de {report.products.length} linhas · o total abaixo é do período inteiro</span>}
+          </div>
           <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] border-collapse text-left text-xs">
-              <thead><tr className="bg-[#f7f7f8] text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]"><th className="px-4 py-3 sm:px-5">Plano / produto</th><th className="px-4 py-3 text-right">Quantidade</th><th className="px-4 py-3 text-right">Vendas</th><th className="px-4 py-3 text-right">Estornos</th><th className="px-4 py-3 text-right sm:px-5">Após estornos</th><th className="px-4 py-3 text-right">Detalhes</th></tr></thead>
+              <thead><tr className="bg-[#f7f7f8] text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]"><th className="px-4 py-3 sm:px-5">Plano / produto</th><th className="px-4 py-3 text-right">Quantidade</th><th className="px-4 py-3 text-right">Vendas</th><th className="px-4 py-3 text-right">Estornos</th><th className="px-4 py-3 text-right sm:px-5">Após estornos</th><th className="px-4 py-3 text-right">% do líquido</th><th className="px-4 py-3 text-right">Detalhes</th></tr></thead>
               <tbody>
-                 {report.products.map((product) => <tr key={`${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}-${product.productName}`} className="border-t border-[#edeef1]" data-testid={`row-scoreboard-product-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><th scope="row" className="max-w-[260px] truncate px-4 py-3.5 font-semibold text-[#434852] sm:px-5">{product.productName}</th><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{product.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.salesCents)}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.refundCents)}</td><td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#3F444E] sm:px-5">{formatCents(product.netCents)}</td><td className="px-4 py-3.5 text-right"><button type="button" onClick={() => setDetailProduct(product)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcecee] px-2.5 text-[10px] font-bold text-[#1c6470] transition hover:bg-[#eff7f8]" aria-label={`Ver detalhes de ${product.productName}${product.modalityName ? ` · ${product.modalityName}` : product.explicitlyUnclassified ? ' · sem classificação definida na venda' : ''}`} data-testid={`button-scoreboard-product-details-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><FileText size={12} aria-hidden="true" /> Ver detalhes</button></td></tr>)}
+                 {visibleScoreboardProducts.map((product) => <tr key={`${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}-${product.productName}`} className="border-t border-[#edeef1]" data-testid={`row-scoreboard-product-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><th scope="row" className="max-w-[260px] truncate px-4 py-3.5 font-semibold text-[#434852] sm:px-5">{product.productName}</th><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{product.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.salesCents)}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.refundCents)}</td><td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#3F444E] sm:px-5">{formatCents(product.netCents)}</td><td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[var(--z3-purple-ink)]">{shareOfNet(product.netCents)}</td><td className="px-4 py-3.5 text-right"><button type="button" onClick={() => setDetailProduct(product)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcecee] px-2.5 text-[10px] font-bold text-[#1c6470] transition hover:bg-[#eff7f8]" aria-label={`Ver detalhes de ${product.productName}${product.modalityName ? ` · ${product.modalityName}` : product.explicitlyUnclassified ? ' · sem classificação definida na venda' : ''}`} data-testid={`button-scoreboard-product-details-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><FileText size={12} aria-hidden="true" /> Ver detalhes</button></td></tr>)}
               </tbody>
-              <tfoot><tr className="border-t border-[#e2e3e7] bg-[#f2f8f9] font-extrabold text-[#3a3d46]" data-testid="row-scoreboard-products-total"><th scope="row" className="px-4 py-3.5 sm:px-5">Total</th><td className="px-4 py-3.5 text-right tabular-nums" data-testid="text-scoreboard-product-quantity-total">{report.totals.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.salesCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.refundCents)}</td><td className="px-4 py-3.5 text-right tabular-nums sm:px-5" data-testid="text-scoreboard-product-net-total">{formatCents(report.totals.netCents)}</td><td className="px-4 py-3.5 text-right">—</td></tr></tfoot>
+              <tfoot><tr className="border-t border-[#e2e3e7] bg-[#f2f8f9] font-extrabold text-[#3a3d46]" data-testid="row-scoreboard-products-total"><th scope="row" className="px-4 py-3.5 sm:px-5">Total</th><td className="px-4 py-3.5 text-right tabular-nums" data-testid="text-scoreboard-product-quantity-total">{report.totals.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.salesCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.refundCents)}</td><td className="px-4 py-3.5 text-right tabular-nums sm:px-5" data-testid="text-scoreboard-product-net-total">{formatCents(report.totals.netCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{report.totals.netCents > 0 ? '100%' : '—'}</td><td className="px-4 py-3.5 text-right">—</td></tr></tfoot>
             </table>
           </div>
         </section>
@@ -644,14 +662,15 @@ function ScoreboardContent() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-              <thead><tr className="bg-[#f7f7f8] text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]"><th className="px-4 py-3 sm:px-5">Mês / ano</th><th className="px-4 py-3 text-right">Quantidade</th><th className="px-4 py-3 text-right">Vendas</th><th className="px-4 py-3 text-right">Estornos</th><th className="px-4 py-3 text-right sm:px-5">Após estornos</th></tr></thead>
+              <thead><tr className="bg-[#f7f7f8] text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]"><th className="px-4 py-3 sm:px-5">Mês / ano</th><th className="px-4 py-3 text-right">Quantidade</th><th className="px-4 py-3 text-right">Vendas</th><th className="px-4 py-3 text-right">Estornos</th><th className="px-4 py-3 text-right sm:px-5">Após estornos</th><th className="px-4 py-3 text-right">% do líquido</th></tr></thead>
               <tbody>
                 {report.months.map((month) => {
                   const monthLabel = formatMonthKey(month.month);
-                  return <tr key={month.month} className="border-t border-[#edeef1]" data-testid={`row-scoreboard-month-${month.month}`}><th scope="row" className="px-4 py-3.5 font-semibold capitalize text-[#434852] sm:px-5">{monthLabel}</th><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{month.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(month.salesCents)}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(month.refundCents)}</td><td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#3F444E] sm:px-5">{formatCents(month.netCents)}</td></tr>;
+                  const highlight = month.month === bestMonthKey ? 'best' : month.month === worstMonthKey ? 'worst' : null;
+                  return <tr key={month.month} className={`border-t border-[#edeef1] ${highlight === 'best' ? 'bg-[var(--z3-cyan-soft)]' : highlight === 'worst' ? 'bg-[var(--z3-purple-soft)]' : ''}`} data-testid={`row-scoreboard-month-${month.month}`}><th scope="row" className="px-4 py-3.5 font-semibold capitalize text-[#434852] sm:px-5">{monthLabel}{highlight && <span className={`ml-2 rounded-full px-2 py-0.5 text-[9px] font-bold normal-case ${highlight === 'best' ? 'bg-white text-[var(--z3-cyan-ink)]' : 'bg-white text-[var(--z3-purple-ink)]'}`} data-testid={`badge-scoreboard-month-${highlight}`}>{highlight === 'best' ? 'Melhor mês' : 'Menor resultado'}</span>}</th><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{month.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(month.salesCents)}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(month.refundCents)}</td><td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#3F444E] sm:px-5">{formatCents(month.netCents)}</td><td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[var(--z3-purple-ink)]">{shareOfNet(month.netCents)}</td></tr>;
                 })}
               </tbody>
-              <tfoot><tr className="border-t border-[#e2e3e7] bg-[#f2f8f9] font-extrabold text-[#3a3d46]" data-testid="row-scoreboard-months-total"><th scope="row" className="px-4 py-3.5 sm:px-5">Total</th><td className="px-4 py-3.5 text-right tabular-nums" data-testid="text-scoreboard-month-quantity-total">{report.totals.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.salesCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.refundCents)}</td><td className="px-4 py-3.5 text-right tabular-nums sm:px-5" data-testid="text-scoreboard-month-net-total">{formatCents(report.totals.netCents)}</td></tr></tfoot>
+              <tfoot><tr className="border-t border-[#e2e3e7] bg-[#f2f8f9] font-extrabold text-[#3a3d46]" data-testid="row-scoreboard-months-total"><th scope="row" className="px-4 py-3.5 sm:px-5">Total</th><td className="px-4 py-3.5 text-right tabular-nums" data-testid="text-scoreboard-month-quantity-total">{report.totals.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.salesCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.refundCents)}</td><td className="px-4 py-3.5 text-right tabular-nums sm:px-5" data-testid="text-scoreboard-month-net-total">{formatCents(report.totals.netCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{report.totals.netCents > 0 ? '100%' : '—'}</td></tr></tfoot>
             </table>
           </div>
         </section>
@@ -755,8 +774,10 @@ const PreviaMascote = import.meta.env.DEV && import.meta.env.VITE_ZERO3_DEMO ===
 
 function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
   const [location, setLocation] = useLocation();
-  const tab: 'sales' | 'scoreboard' | 'occupancy' | 'charts' | 'timer' = timerOnly || location === '/timer' || location.startsWith('/timer/')
+  const tab: 'sales' | 'customers' | 'scoreboard' | 'occupancy' | 'charts' | 'timer' = timerOnly || location === '/timer' || location.startsWith('/timer/')
     ? 'timer'
+    : location.endsWith('/clientes')
+    ? 'customers'
     : location.endsWith('/scoreboard')
     ? 'scoreboard'
     : location.endsWith('/ocupacao')
@@ -770,6 +791,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
   const initial = name.slice(0, 1).toLocaleUpperCase('pt-BR');
   const allTabs = [
     { id: 'sales', label: 'Lançamentos', path: '/', testId: 'tab-lancamentos', eyebrow: 'rotina comercial' },
+    { id: 'customers', label: 'Clientes', path: '/clientes', testId: 'tab-clientes', eyebrow: 'compras por cliente' },
     { id: 'occupancy', label: 'Check-in', path: '/ocupacao', testId: 'tab-ocupacao', eyebrow: 'aulas e modalidades' },
     { id: 'scoreboard', label: 'Scoreboard', path: '/scoreboard', testId: 'tab-scoreboard', eyebrow: 'visão do time' },
     { id: 'charts', label: 'Gráficos', path: '/graficos', testId: 'tab-graficos', eyebrow: 'check-in e ocupação' },
@@ -804,6 +826,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
           testId: 'nav-gestor',
           items: [
             { label: 'Lançamentos', path: '/', testId: 'tab-lancamentos', match: (l) => tab === 'sales' && !l.startsWith('/timer') },
+            { label: 'Clientes', path: '/clientes', testId: 'tab-clientes' },
             { label: 'Scoreboard', path: '/scoreboard', testId: 'tab-scoreboard' },
             { label: 'Gráficos', path: '/graficos', testId: 'tab-graficos' },
             { label: 'Ocupação · Check-in', path: '/ocupacao', testId: 'tab-ocupacao' },
@@ -841,6 +864,8 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
             ? <Suspense><PreviaMascote /></Suspense>
             : tab === 'timer'
             ? <Suspense fallback={<div className="rounded-[22px] border border-[#e1e4e8] bg-[#ffffff] px-5 py-8 text-sm font-semibold text-[#6b7280]" role="status">Carregando Timer…</div>}><TimerModule /></Suspense>
+            : tab === 'customers'
+            ? <Suspense fallback={<div className="rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] px-5 py-8 text-sm font-semibold text-[#6d7483]" role="status">Carregando clientes…</div>}><CustomersPage /></Suspense>
             : tab === 'scoreboard'
             ? <ScoreboardContent />
             : tab === 'occupancy'
@@ -938,6 +963,7 @@ function Router() {
   return <Switch>
     <Route path="/" component={HomeRedirect} />
     <Route path="/scoreboard"><ProtectedWorkspace /></Route>
+    <Route path="/clientes"><ProtectedWorkspace /></Route>
     <Route path="/ocupacao"><ProtectedWorkspace /></Route>
     <Route path="/graficos"><ProtectedWorkspace /></Route>
     <Route path="/timer"><ProtectedWorkspace /></Route>

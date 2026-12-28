@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
 import { ChevronLeft, ChevronRight, Download, FileText, Search } from "lucide-react";
 import {
   getGetSaleHistoryQueryKey,
@@ -12,8 +13,9 @@ import type {
   SalesScoreboardProduct,
 } from "@workspace/api-client-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatCents } from "@/lib/sales-utils";
-import { buildProductMonthlySalesSummary, paginateSalesHistory, sortAndFilterSalesHistory } from "@/lib/scoreboard-sales-history";
+import { formatCents, formatMonthKey } from "@/lib/sales-utils";
+import { buildProductMonthlySalesSummary, paginateSalesHistory, sortAndFilterSalesHistory, summarizeSalesHistoryByMonth } from "@/lib/scoreboard-sales-history";
+import { customerDisplayName, customerHref } from "@/lib/sales-customers";
 import { buildSalesSectorGroups, classifySaleSector, sumSalesScoreboardProducts } from "@/lib/sales-channel-report";
 import { beginDashboardPdf, PdfOptionsDialog, PdfPrintHeader, PdfPrintTable } from "./dashboard-pdf-tools";
 
@@ -77,16 +79,29 @@ function SalesHistoryTable({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"active" | "cancelled" | "all">("active");
   const [sort, setSort] = useState<"date-newest" | "date-oldest" | "product" | "customer" | "amount-high" | "amount-low">("date-newest");
+  const [month, setMonth] = useState("all");
   const [page, setPage] = useState(1);
-  const filtered = useMemo(
-    () => sortAndFilterSalesHistory(sales, { search, status, sort }),
-    [sales, search, status, sort],
+  const monthOptions = useMemo(
+    () => [...new Set(sales.map((sale) => sale.saleDate.slice(0, 7)))].sort().reverse(),
+    [sales],
   );
+  const effectiveMonth = month !== "all" && !monthOptions.includes(month) ? "all" : month;
+  const filtered = useMemo(
+    () => sortAndFilterSalesHistory(sales, { search, status, sort, month: effectiveMonth }),
+    [sales, search, status, sort, effectiveMonth],
+  );
+  const monthTotals = useMemo(() => summarizeSalesHistoryByMonth(filtered), [filtered]);
+  const filteredActiveCents = useMemo(
+    () => filtered.reduce((sum, sale) => sum + (sale.status === "active" ? sale.totalCents : 0), 0),
+    [filtered],
+  );
+  // Cabeçalhos de mês só fazem sentido quando a lista está em ordem de data.
+  const groupByMonth = sort === "date-newest" || sort === "date-oldest";
   const pageData = useMemo(() => paginateSalesHistory(filtered, page, PAGE_SIZE), [filtered, page]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, status, sort, sales]);
+  }, [search, status, sort, effectiveMonth, sales]);
 
   useEffect(() => {
     if (page !== pageData.page) setPage(pageData.page);
@@ -94,7 +109,7 @@ function SalesHistoryTable({
 
   return (
     <div className="min-w-0" data-testid={testId}>
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px_190px]">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_170px_170px_170px]">
         <label className="relative block">
           <span className="sr-only">Buscar vendas por cliente, produto ou data</span>
           <Search size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8b909a]" />
@@ -118,6 +133,17 @@ function SalesHistoryTable({
           <option value="active">Vendas ativas</option>
           <option value="cancelled">Canceladas</option>
           <option value="all">Todas as situações</option>
+        </select>
+        <label className="sr-only" htmlFor={`${testId}-month`}>Filtrar mês das vendas</label>
+        <select
+          id={`${testId}-month`}
+          value={effectiveMonth}
+          onChange={(event) => setMonth(event.target.value)}
+          className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-xs font-semibold capitalize text-[#565b68] outline-none focus:border-[#217684]"
+          data-testid={`${testId}-month`}
+        >
+          <option value="all">Todos os meses</option>
+          {monthOptions.map((item) => <option key={item} value={item}>{formatMonthKey(item)}</option>)}
         </select>
         <label className="sr-only" htmlFor={`${testId}-sort`}>Ordenar histórico de vendas</label>
         <select
@@ -151,12 +177,24 @@ function SalesHistoryTable({
             </tr>
           </thead>
           <tbody>
-            {pageData.rows.map((sale) => (
-              <tr key={sale.id} className="border-t border-[#edeef1]" data-testid={`${testId}-row-${sale.id}`}>
+            {pageData.rows.map((sale, index) => {
+              const saleMonth = sale.saleDate.slice(0, 7);
+              const monthTotal = monthTotals.get(saleMonth);
+              const showMonthHeader = groupByMonth && (index === 0 || pageData.rows[index - 1]?.saleDate.slice(0, 7) !== saleMonth);
+              return <Fragment key={sale.id}>
+              {showMonthHeader && <tr className="bg-[var(--z3-cyan-soft)]" data-testid={`${testId}-month-${saleMonth}`}>
+                <td colSpan={8} className="px-3 py-2">
+                  <span className="text-[11px] font-extrabold capitalize text-[var(--z3-cyan-ink)]">{formatMonthKey(saleMonth)}</span>
+                  {monthTotal && <span className="ml-2 text-[10px] font-semibold text-[#4a5160]">{monthTotal.activeCount} {monthTotal.activeCount === 1 ? "venda ativa" : "vendas ativas"} · <span className="tabular-nums">{formatCents(monthTotal.activeCents)}</span>{monthTotal.count > monthTotal.activeCount ? ` · ${monthTotal.count - monthTotal.activeCount} cancelada(s)` : ""}</span>}
+                </td>
+              </tr>}
+              <tr className="border-t border-[#edeef1]" data-testid={`${testId}-row-${sale.id}`}>
                 <td className="whitespace-nowrap px-3 py-3 font-medium text-[#595d67]">{formatDate(sale.saleDate)}</td>
                 <td className="max-w-[180px] truncate px-3 py-3 text-[#666b76]">{classifySaleSector(sale).label}</td>
                 <td className="max-w-[220px] truncate px-3 py-3 font-semibold text-[#3c4049]" title={sale.productName}>{sale.productName}</td>
-                <td className="max-w-[180px] truncate px-3 py-3 text-[#666b76]" title={sale.customerName ?? ""}>{sale.customerName || "Não informado"}</td>
+                <td className="max-w-[180px] truncate px-3 py-3 text-[#666b76]" title={sale.customerName ?? ""}>{sale.customerName?.trim()
+                  ? <Link href={customerHref(sale.customerName)} className="font-semibold text-[var(--z3-cyan-ink)] underline decoration-[var(--z3-cyan)]/40 underline-offset-2 hover:decoration-[var(--z3-cyan)]" data-testid={`${testId}-customer-${sale.id}`}>{customerDisplayName(sale.customerName)}</Link>
+                  : "Não informado"}</td>
                 <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-[#595d67]">{sale.quantity.toLocaleString("pt-BR")}</td>
                 <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums text-[#3c4049]">{formatCents(sale.totalCents)}</td>
                 <td className="px-3 py-3"><SaleStatus sale={sale} refundCents={getActiveRefundTotal(refundsBySale.get(sale.id) ?? [])} /></td>
@@ -172,7 +210,8 @@ function SalesHistoryTable({
                   </button>
                 </td>
               </tr>
-            ))}
+              </Fragment>;
+            })}
             {!pageData.rows.length && (
               <tr><td colSpan={8} className="px-4 py-8 text-center text-xs text-[#7b808b]" data-testid={`${testId}-empty`}>Nenhuma venda encontrada com estes filtros.</td></tr>
             )}
@@ -181,7 +220,7 @@ function SalesHistoryTable({
       </div>
 
       <div className="mt-3 flex flex-col gap-2 text-[10px] text-[#7b808b] sm:flex-row sm:items-center sm:justify-between">
-        <span data-testid={`${testId}-count`}>{pageData.total} {pageData.total === 1 ? "venda" : "vendas"} · página {pageData.page} de {pageData.pageCount}</span>
+        <span data-testid={`${testId}-count`}>{pageData.total} {pageData.total === 1 ? "venda" : "vendas"} · <span className="font-semibold tabular-nums text-[#4a5160]">{formatCents(filteredActiveCents)}</span> em vendas ativas · página {pageData.page} de {pageData.pageCount}</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -241,7 +280,7 @@ function SaleDetailsDialog({
         <div className="grid gap-3 rounded-2xl bg-[#f6fafa] p-4 sm:grid-cols-2" data-testid={`scoreboard-sale-detail-${sale.id}`}>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Produto</p><p className="mt-1 break-words text-sm font-extrabold text-[#3c4049]">{sale.productName}</p></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Setor / modalidade atual</p><p className="mt-1 break-words text-sm font-semibold text-[#3c4049]">{classifySaleSector(sale).label}</p></div>
-          <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Cliente</p><p className="mt-1 break-words text-sm font-semibold text-[#1a5d68]">{sale.customerName || "Não informado"}</p></div>
+          <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Cliente</p><p className="mt-1 break-words text-sm font-semibold text-[#1a5d68]">{sale.customerName?.trim() ? <Link href={customerHref(sale.customerName)} className="underline decoration-[var(--z3-cyan)]/50 underline-offset-2" data-testid={`scoreboard-sale-detail-customer-${sale.id}`}>{customerDisplayName(sale.customerName)}</Link> : "Não informado"}</p></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Data da venda</p><p className="mt-1 text-sm font-semibold text-[#3c4049]">{formatDate(sale.saleDate)}</p></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Situação</p><div className="mt-1"><SaleStatus sale={sale} refundCents={getActiveRefundTotal(refunds)} /></div></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Quantidade</p><p className="mt-1 text-sm font-semibold text-[#3c4049]">{sale.quantity.toLocaleString("pt-BR")} un.</p></div>

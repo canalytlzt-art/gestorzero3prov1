@@ -351,6 +351,15 @@ export const getOccupancyRecordsResponseCapacityMax = 2147483647;
 export const getOccupancyRecordsResponseAggregatorPresencesMin = 0;
 export const getOccupancyRecordsResponseAggregatorPresencesMax = 2147483647;
 
+export const getOccupancyRecordsResponseTotalPassPresencesMin = 0;
+export const getOccupancyRecordsResponseTotalPassPresencesMax = 2147483647;
+
+export const getOccupancyRecordsResponseGympassPresencesMin = 0;
+export const getOccupancyRecordsResponseGympassPresencesMax = 2147483647;
+
+export const getOccupancyRecordsResponseClassPassPresencesMin = 0;
+export const getOccupancyRecordsResponseClassPassPresencesMax = 2147483647;
+
 export const getOccupancyRecordsResponseStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const getOccupancyRecordsResponseEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
@@ -368,6 +377,9 @@ export const GetOccupancyRecordsResponseItem = zod.object({
   "capacity": zod.number().int().min(1).max(getOccupancyRecordsResponseCapacityMax).nullable(),
   "aggregatorPresences": zod.number().int().min(getOccupancyRecordsResponseAggregatorPresencesMin).max(getOccupancyRecordsResponseAggregatorPresencesMax).nullish().describe('Presenças de alunos agregadores incluídas no total; null significa não informado.'),
   "aggregatorSource": zod.union([zod.literal('recorded'),zod.literal('monthly_estimated'),zod.literal(null)]).nullish().describe('Origem do valor de agregadores; distingue valores registrados das estimativas do ajuste mensal.'),
+  "totalPassPresences": zod.number().int().min(getOccupancyRecordsResponseTotalPassPresencesMin).max(getOccupancyRecordsResponseTotalPassPresencesMax).nullish().describe('Presenças TotalPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "gympassPresences": zod.number().int().min(getOccupancyRecordsResponseGympassPresencesMin).max(getOccupancyRecordsResponseGympassPresencesMax).nullish().describe('Presenças Gympass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "classPassPresences": zod.number().int().min(getOccupancyRecordsResponseClassPassPresencesMin).max(getOccupancyRecordsResponseClassPassPresencesMax).nullish().describe('Presenças ClassPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
   "startTime": zod.string().regex(getOccupancyRecordsResponseStartTimeRegExp).nullable(),
   "endTime": zod.string().regex(getOccupancyRecordsResponseEndTimeRegExp).nullable(),
   "className": zod.string().nullable(),
@@ -400,6 +412,15 @@ export const createOccupancyRecordBodyCapacityMax = 2147483647;
 export const createOccupancyRecordBodyAggregatorPresencesMin = 0;
 export const createOccupancyRecordBodyAggregatorPresencesMax = 2147483647;
 
+export const createOccupancyRecordBodyTotalPassPresencesMin = 0;
+export const createOccupancyRecordBodyTotalPassPresencesMax = 2147483647;
+
+export const createOccupancyRecordBodyGympassPresencesMin = 0;
+export const createOccupancyRecordBodyGympassPresencesMax = 2147483647;
+
+export const createOccupancyRecordBodyClassPassPresencesMin = 0;
+export const createOccupancyRecordBodyClassPassPresencesMax = 2147483647;
+
 export const createOccupancyRecordBodyStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const createOccupancyRecordBodyEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const createOccupancyRecordBodyClassNameMax = 120;
@@ -418,6 +439,9 @@ export const CreateOccupancyRecordBody = zod.object({
   "presences": zod.number().int().min(createOccupancyRecordBodyPresencesMin).max(createOccupancyRecordBodyPresencesMax).optional(),
   "capacity": zod.number().int().min(1).max(createOccupancyRecordBodyCapacityMax).optional(),
   "aggregatorPresences": zod.number().int().min(createOccupancyRecordBodyAggregatorPresencesMin).max(createOccupancyRecordBodyAggregatorPresencesMax).nullish().describe('Presenças de agregadores; opcional para preservar registros sem informação.'),
+  "totalPassPresences": zod.number().int().min(createOccupancyRecordBodyTotalPassPresencesMin).max(createOccupancyRecordBodyTotalPassPresencesMax).nullish().describe('Detalhamento opcional. Com qualquer plataforma informada'),
+  "gympassPresences": zod.number().int().min(createOccupancyRecordBodyGympassPresencesMin).max(createOccupancyRecordBodyGympassPresencesMax).nullish().describe('Detalhamento opcional de agregadores Gympass; ver totalPassPresences.'),
+  "classPassPresences": zod.number().int().min(createOccupancyRecordBodyClassPassPresencesMin).max(createOccupancyRecordBodyClassPassPresencesMax).nullish().describe('Detalhamento opcional de agregadores ClassPass; ver totalPassPresences.'),
   "startTime": zod.string().regex(createOccupancyRecordBodyStartTimeRegExp).optional(),
   "endTime": zod.string().regex(createOccupancyRecordBodyEndTimeRegExp).nullish(),
   "className": zod.string().max(createOccupancyRecordBodyClassNameMax).nullish(),
@@ -436,6 +460,15 @@ export const createOccupancyRecordResponseCapacityMax = 2147483647;
 export const createOccupancyRecordResponseAggregatorPresencesMin = 0;
 export const createOccupancyRecordResponseAggregatorPresencesMax = 2147483647;
 
+export const createOccupancyRecordResponseTotalPassPresencesMin = 0;
+export const createOccupancyRecordResponseTotalPassPresencesMax = 2147483647;
+
+export const createOccupancyRecordResponseGympassPresencesMin = 0;
+export const createOccupancyRecordResponseGympassPresencesMax = 2147483647;
+
+export const createOccupancyRecordResponseClassPassPresencesMin = 0;
+export const createOccupancyRecordResponseClassPassPresencesMax = 2147483647;
+
 export const createOccupancyRecordResponseStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const createOccupancyRecordResponseEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
@@ -453,6 +486,9 @@ export const CreateOccupancyRecordResponse = zod.object({
   "capacity": zod.number().int().min(1).max(createOccupancyRecordResponseCapacityMax).nullable(),
   "aggregatorPresences": zod.number().int().min(createOccupancyRecordResponseAggregatorPresencesMin).max(createOccupancyRecordResponseAggregatorPresencesMax).nullish().describe('Presenças de alunos agregadores incluídas no total; null significa não informado.'),
   "aggregatorSource": zod.union([zod.literal('recorded'),zod.literal('monthly_estimated'),zod.literal(null)]).nullish().describe('Origem do valor de agregadores; distingue valores registrados das estimativas do ajuste mensal.'),
+  "totalPassPresences": zod.number().int().min(createOccupancyRecordResponseTotalPassPresencesMin).max(createOccupancyRecordResponseTotalPassPresencesMax).nullish().describe('Presenças TotalPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "gympassPresences": zod.number().int().min(createOccupancyRecordResponseGympassPresencesMin).max(createOccupancyRecordResponseGympassPresencesMax).nullish().describe('Presenças Gympass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "classPassPresences": zod.number().int().min(createOccupancyRecordResponseClassPassPresencesMin).max(createOccupancyRecordResponseClassPassPresencesMax).nullish().describe('Presenças ClassPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
   "startTime": zod.string().regex(createOccupancyRecordResponseStartTimeRegExp).nullable(),
   "endTime": zod.string().regex(createOccupancyRecordResponseEndTimeRegExp).nullable(),
   "className": zod.string().nullable(),
@@ -488,6 +524,15 @@ export const updateOccupancyRecordBodyOneCapacityMax = 2147483647;
 export const updateOccupancyRecordBodyOneAggregatorPresencesMin = 0;
 export const updateOccupancyRecordBodyOneAggregatorPresencesMax = 2147483647;
 
+export const updateOccupancyRecordBodyOneTotalPassPresencesMin = 0;
+export const updateOccupancyRecordBodyOneTotalPassPresencesMax = 2147483647;
+
+export const updateOccupancyRecordBodyOneGympassPresencesMin = 0;
+export const updateOccupancyRecordBodyOneGympassPresencesMax = 2147483647;
+
+export const updateOccupancyRecordBodyOneClassPassPresencesMin = 0;
+export const updateOccupancyRecordBodyOneClassPassPresencesMax = 2147483647;
+
 export const updateOccupancyRecordBodyOneStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const updateOccupancyRecordBodyOneEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const updateOccupancyRecordBodyOneClassNameMax = 120;
@@ -507,6 +552,9 @@ export const UpdateOccupancyRecordBody = zod.object({
   "presences": zod.number().int().min(updateOccupancyRecordBodyOnePresencesMin).max(updateOccupancyRecordBodyOnePresencesMax).optional(),
   "capacity": zod.number().int().min(1).max(updateOccupancyRecordBodyOneCapacityMax).optional(),
   "aggregatorPresences": zod.number().int().min(updateOccupancyRecordBodyOneAggregatorPresencesMin).max(updateOccupancyRecordBodyOneAggregatorPresencesMax).nullish().describe('Presenças de agregadores; opcional para preservar registros sem informação.'),
+  "totalPassPresences": zod.number().int().min(updateOccupancyRecordBodyOneTotalPassPresencesMin).max(updateOccupancyRecordBodyOneTotalPassPresencesMax).nullish().describe('Detalhamento opcional. Com qualquer plataforma informada'),
+  "gympassPresences": zod.number().int().min(updateOccupancyRecordBodyOneGympassPresencesMin).max(updateOccupancyRecordBodyOneGympassPresencesMax).nullish().describe('Detalhamento opcional de agregadores Gympass; ver totalPassPresences.'),
+  "classPassPresences": zod.number().int().min(updateOccupancyRecordBodyOneClassPassPresencesMin).max(updateOccupancyRecordBodyOneClassPassPresencesMax).nullish().describe('Detalhamento opcional de agregadores ClassPass; ver totalPassPresences.'),
   "startTime": zod.string().regex(updateOccupancyRecordBodyOneStartTimeRegExp).optional(),
   "endTime": zod.string().regex(updateOccupancyRecordBodyOneEndTimeRegExp).nullish(),
   "className": zod.string().max(updateOccupancyRecordBodyOneClassNameMax).nullish(),
@@ -527,6 +575,15 @@ export const updateOccupancyRecordResponseCapacityMax = 2147483647;
 export const updateOccupancyRecordResponseAggregatorPresencesMin = 0;
 export const updateOccupancyRecordResponseAggregatorPresencesMax = 2147483647;
 
+export const updateOccupancyRecordResponseTotalPassPresencesMin = 0;
+export const updateOccupancyRecordResponseTotalPassPresencesMax = 2147483647;
+
+export const updateOccupancyRecordResponseGympassPresencesMin = 0;
+export const updateOccupancyRecordResponseGympassPresencesMax = 2147483647;
+
+export const updateOccupancyRecordResponseClassPassPresencesMin = 0;
+export const updateOccupancyRecordResponseClassPassPresencesMax = 2147483647;
+
 export const updateOccupancyRecordResponseStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const updateOccupancyRecordResponseEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
@@ -544,6 +601,9 @@ export const UpdateOccupancyRecordResponse = zod.object({
   "capacity": zod.number().int().min(1).max(updateOccupancyRecordResponseCapacityMax).nullable(),
   "aggregatorPresences": zod.number().int().min(updateOccupancyRecordResponseAggregatorPresencesMin).max(updateOccupancyRecordResponseAggregatorPresencesMax).nullish().describe('Presenças de alunos agregadores incluídas no total; null significa não informado.'),
   "aggregatorSource": zod.union([zod.literal('recorded'),zod.literal('monthly_estimated'),zod.literal(null)]).nullish().describe('Origem do valor de agregadores; distingue valores registrados das estimativas do ajuste mensal.'),
+  "totalPassPresences": zod.number().int().min(updateOccupancyRecordResponseTotalPassPresencesMin).max(updateOccupancyRecordResponseTotalPassPresencesMax).nullish().describe('Presenças TotalPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "gympassPresences": zod.number().int().min(updateOccupancyRecordResponseGympassPresencesMin).max(updateOccupancyRecordResponseGympassPresencesMax).nullish().describe('Presenças Gympass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "classPassPresences": zod.number().int().min(updateOccupancyRecordResponseClassPassPresencesMin).max(updateOccupancyRecordResponseClassPassPresencesMax).nullish().describe('Presenças ClassPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
   "startTime": zod.string().regex(updateOccupancyRecordResponseStartTimeRegExp).nullable(),
   "endTime": zod.string().regex(updateOccupancyRecordResponseEndTimeRegExp).nullable(),
   "className": zod.string().nullable(),
@@ -590,6 +650,15 @@ export const previewOccupancyImportBodyEntriesItemOneCapacityMax = 2147483647;
 export const previewOccupancyImportBodyEntriesItemOneAggregatorPresencesMin = 0;
 export const previewOccupancyImportBodyEntriesItemOneAggregatorPresencesMax = 2147483647;
 
+export const previewOccupancyImportBodyEntriesItemOneTotalPassPresencesMin = 0;
+export const previewOccupancyImportBodyEntriesItemOneTotalPassPresencesMax = 2147483647;
+
+export const previewOccupancyImportBodyEntriesItemOneGympassPresencesMin = 0;
+export const previewOccupancyImportBodyEntriesItemOneGympassPresencesMax = 2147483647;
+
+export const previewOccupancyImportBodyEntriesItemOneClassPassPresencesMin = 0;
+export const previewOccupancyImportBodyEntriesItemOneClassPassPresencesMax = 2147483647;
+
 export const previewOccupancyImportBodyEntriesItemOneStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const previewOccupancyImportBodyEntriesItemOneEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const previewOccupancyImportBodyEntriesItemOneClassNameMax = 120;
@@ -618,6 +687,9 @@ export const PreviewOccupancyImportBody = zod.object({
   "presences": zod.number().int().min(previewOccupancyImportBodyEntriesItemOnePresencesMin).max(previewOccupancyImportBodyEntriesItemOnePresencesMax).optional(),
   "capacity": zod.number().int().min(1).max(previewOccupancyImportBodyEntriesItemOneCapacityMax).optional(),
   "aggregatorPresences": zod.number().int().min(previewOccupancyImportBodyEntriesItemOneAggregatorPresencesMin).max(previewOccupancyImportBodyEntriesItemOneAggregatorPresencesMax).nullish().describe('Presenças de agregadores; opcional para preservar registros sem informação.'),
+  "totalPassPresences": zod.number().int().min(previewOccupancyImportBodyEntriesItemOneTotalPassPresencesMin).max(previewOccupancyImportBodyEntriesItemOneTotalPassPresencesMax).nullish().describe('Detalhamento opcional. Com qualquer plataforma informada'),
+  "gympassPresences": zod.number().int().min(previewOccupancyImportBodyEntriesItemOneGympassPresencesMin).max(previewOccupancyImportBodyEntriesItemOneGympassPresencesMax).nullish().describe('Detalhamento opcional de agregadores Gympass; ver totalPassPresences.'),
+  "classPassPresences": zod.number().int().min(previewOccupancyImportBodyEntriesItemOneClassPassPresencesMin).max(previewOccupancyImportBodyEntriesItemOneClassPassPresencesMax).nullish().describe('Detalhamento opcional de agregadores ClassPass; ver totalPassPresences.'),
   "startTime": zod.string().regex(previewOccupancyImportBodyEntriesItemOneStartTimeRegExp).optional(),
   "endTime": zod.string().regex(previewOccupancyImportBodyEntriesItemOneEndTimeRegExp).nullish(),
   "className": zod.string().max(previewOccupancyImportBodyEntriesItemOneClassNameMax).nullish(),
@@ -644,6 +716,15 @@ export const previewOccupancyImportResponseRowsItemExistingRecordOneCapacityMax 
 export const previewOccupancyImportResponseRowsItemExistingRecordOneAggregatorPresencesMin = 0;
 export const previewOccupancyImportResponseRowsItemExistingRecordOneAggregatorPresencesMax = 2147483647;
 
+export const previewOccupancyImportResponseRowsItemExistingRecordOneTotalPassPresencesMin = 0;
+export const previewOccupancyImportResponseRowsItemExistingRecordOneTotalPassPresencesMax = 2147483647;
+
+export const previewOccupancyImportResponseRowsItemExistingRecordOneGympassPresencesMin = 0;
+export const previewOccupancyImportResponseRowsItemExistingRecordOneGympassPresencesMax = 2147483647;
+
+export const previewOccupancyImportResponseRowsItemExistingRecordOneClassPassPresencesMin = 0;
+export const previewOccupancyImportResponseRowsItemExistingRecordOneClassPassPresencesMax = 2147483647;
+
 export const previewOccupancyImportResponseRowsItemExistingRecordOneStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const previewOccupancyImportResponseRowsItemExistingRecordOneEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
@@ -666,6 +747,9 @@ export const PreviewOccupancyImportResponse = zod.object({
   "capacity": zod.number().int().min(1).max(previewOccupancyImportResponseRowsItemExistingRecordOneCapacityMax).nullable(),
   "aggregatorPresences": zod.number().int().min(previewOccupancyImportResponseRowsItemExistingRecordOneAggregatorPresencesMin).max(previewOccupancyImportResponseRowsItemExistingRecordOneAggregatorPresencesMax).nullish().describe('Presenças de alunos agregadores incluídas no total; null significa não informado.'),
   "aggregatorSource": zod.union([zod.literal('recorded'),zod.literal('monthly_estimated'),zod.literal(null)]).nullish().describe('Origem do valor de agregadores; distingue valores registrados das estimativas do ajuste mensal.'),
+  "totalPassPresences": zod.number().int().min(previewOccupancyImportResponseRowsItemExistingRecordOneTotalPassPresencesMin).max(previewOccupancyImportResponseRowsItemExistingRecordOneTotalPassPresencesMax).nullish().describe('Presenças TotalPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "gympassPresences": zod.number().int().min(previewOccupancyImportResponseRowsItemExistingRecordOneGympassPresencesMin).max(previewOccupancyImportResponseRowsItemExistingRecordOneGympassPresencesMax).nullish().describe('Presenças Gympass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "classPassPresences": zod.number().int().min(previewOccupancyImportResponseRowsItemExistingRecordOneClassPassPresencesMin).max(previewOccupancyImportResponseRowsItemExistingRecordOneClassPassPresencesMax).nullish().describe('Presenças ClassPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
   "startTime": zod.string().regex(previewOccupancyImportResponseRowsItemExistingRecordOneStartTimeRegExp).nullable(),
   "endTime": zod.string().regex(previewOccupancyImportResponseRowsItemExistingRecordOneEndTimeRegExp).nullable(),
   "className": zod.string().nullable(),
@@ -700,6 +784,15 @@ export const commitOccupancyImportBodyEntriesItemRecordOneCapacityMax = 21474836
 export const commitOccupancyImportBodyEntriesItemRecordOneAggregatorPresencesMin = 0;
 export const commitOccupancyImportBodyEntriesItemRecordOneAggregatorPresencesMax = 2147483647;
 
+export const commitOccupancyImportBodyEntriesItemRecordOneTotalPassPresencesMin = 0;
+export const commitOccupancyImportBodyEntriesItemRecordOneTotalPassPresencesMax = 2147483647;
+
+export const commitOccupancyImportBodyEntriesItemRecordOneGympassPresencesMin = 0;
+export const commitOccupancyImportBodyEntriesItemRecordOneGympassPresencesMax = 2147483647;
+
+export const commitOccupancyImportBodyEntriesItemRecordOneClassPassPresencesMin = 0;
+export const commitOccupancyImportBodyEntriesItemRecordOneClassPassPresencesMax = 2147483647;
+
 export const commitOccupancyImportBodyEntriesItemRecordOneStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const commitOccupancyImportBodyEntriesItemRecordOneEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const commitOccupancyImportBodyEntriesItemRecordOneClassNameMax = 120;
@@ -730,6 +823,9 @@ export const CommitOccupancyImportBody = zod.object({
   "presences": zod.number().int().min(commitOccupancyImportBodyEntriesItemRecordOnePresencesMin).max(commitOccupancyImportBodyEntriesItemRecordOnePresencesMax).optional(),
   "capacity": zod.number().int().min(1).max(commitOccupancyImportBodyEntriesItemRecordOneCapacityMax).optional(),
   "aggregatorPresences": zod.number().int().min(commitOccupancyImportBodyEntriesItemRecordOneAggregatorPresencesMin).max(commitOccupancyImportBodyEntriesItemRecordOneAggregatorPresencesMax).nullish().describe('Presenças de agregadores; opcional para preservar registros sem informação.'),
+  "totalPassPresences": zod.number().int().min(commitOccupancyImportBodyEntriesItemRecordOneTotalPassPresencesMin).max(commitOccupancyImportBodyEntriesItemRecordOneTotalPassPresencesMax).nullish().describe('Detalhamento opcional. Com qualquer plataforma informada'),
+  "gympassPresences": zod.number().int().min(commitOccupancyImportBodyEntriesItemRecordOneGympassPresencesMin).max(commitOccupancyImportBodyEntriesItemRecordOneGympassPresencesMax).nullish().describe('Detalhamento opcional de agregadores Gympass; ver totalPassPresences.'),
+  "classPassPresences": zod.number().int().min(commitOccupancyImportBodyEntriesItemRecordOneClassPassPresencesMin).max(commitOccupancyImportBodyEntriesItemRecordOneClassPassPresencesMax).nullish().describe('Detalhamento opcional de agregadores ClassPass; ver totalPassPresences.'),
   "startTime": zod.string().regex(commitOccupancyImportBodyEntriesItemRecordOneStartTimeRegExp).optional(),
   "endTime": zod.string().regex(commitOccupancyImportBodyEntriesItemRecordOneEndTimeRegExp).nullish(),
   "className": zod.string().max(commitOccupancyImportBodyEntriesItemRecordOneClassNameMax).nullish(),
@@ -854,6 +950,15 @@ export const createOccupancyBackupResponseRecordsItemRecordCapacityMax = 2147483
 export const createOccupancyBackupResponseRecordsItemRecordAggregatorPresencesMin = 0;
 export const createOccupancyBackupResponseRecordsItemRecordAggregatorPresencesMax = 2147483647;
 
+export const createOccupancyBackupResponseRecordsItemRecordTotalPassPresencesMin = 0;
+export const createOccupancyBackupResponseRecordsItemRecordTotalPassPresencesMax = 2147483647;
+
+export const createOccupancyBackupResponseRecordsItemRecordGympassPresencesMin = 0;
+export const createOccupancyBackupResponseRecordsItemRecordGympassPresencesMax = 2147483647;
+
+export const createOccupancyBackupResponseRecordsItemRecordClassPassPresencesMin = 0;
+export const createOccupancyBackupResponseRecordsItemRecordClassPassPresencesMax = 2147483647;
+
 export const createOccupancyBackupResponseRecordsItemRecordStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const createOccupancyBackupResponseRecordsItemRecordEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const createOccupancyBackupResponseRecordsMax = 50000;
@@ -915,6 +1020,9 @@ export const CreateOccupancyBackupResponse = zod.object({
   "capacity": zod.number().int().min(1).max(createOccupancyBackupResponseRecordsItemRecordCapacityMax).nullable(),
   "aggregatorPresences": zod.number().int().min(createOccupancyBackupResponseRecordsItemRecordAggregatorPresencesMin).max(createOccupancyBackupResponseRecordsItemRecordAggregatorPresencesMax).nullish().describe('Presenças de alunos agregadores incluídas no total; null significa não informado.'),
   "aggregatorSource": zod.union([zod.literal('recorded'),zod.literal('monthly_estimated'),zod.literal(null)]).nullish().describe('Origem do valor de agregadores; distingue valores registrados das estimativas do ajuste mensal.'),
+  "totalPassPresences": zod.number().int().min(createOccupancyBackupResponseRecordsItemRecordTotalPassPresencesMin).max(createOccupancyBackupResponseRecordsItemRecordTotalPassPresencesMax).nullish().describe('Presenças TotalPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "gympassPresences": zod.number().int().min(createOccupancyBackupResponseRecordsItemRecordGympassPresencesMin).max(createOccupancyBackupResponseRecordsItemRecordGympassPresencesMax).nullish().describe('Presenças Gympass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "classPassPresences": zod.number().int().min(createOccupancyBackupResponseRecordsItemRecordClassPassPresencesMin).max(createOccupancyBackupResponseRecordsItemRecordClassPassPresencesMax).nullish().describe('Presenças ClassPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
   "startTime": zod.string().regex(createOccupancyBackupResponseRecordsItemRecordStartTimeRegExp).nullable(),
   "endTime": zod.string().regex(createOccupancyBackupResponseRecordsItemRecordEndTimeRegExp).nullable(),
   "className": zod.string().nullable(),
@@ -983,6 +1091,15 @@ export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordCapacityMax
 export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordAggregatorPresencesMin = 0;
 export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordAggregatorPresencesMax = 2147483647;
 
+export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordTotalPassPresencesMin = 0;
+export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordTotalPassPresencesMax = 2147483647;
+
+export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordGympassPresencesMin = 0;
+export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordGympassPresencesMax = 2147483647;
+
+export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordClassPassPresencesMin = 0;
+export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordClassPassPresencesMax = 2147483647;
+
 export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const previewOccupancyBackupRestoreBodyBackupRecordsItemRecordEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const previewOccupancyBackupRestoreBodyBackupRecordsMax = 50000;
@@ -1045,6 +1162,9 @@ export const PreviewOccupancyBackupRestoreBody = zod.object({
   "capacity": zod.number().int().min(1).max(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordCapacityMax).nullable(),
   "aggregatorPresences": zod.number().int().min(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordAggregatorPresencesMin).max(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordAggregatorPresencesMax).nullish().describe('Presenças de alunos agregadores incluídas no total; null significa não informado.'),
   "aggregatorSource": zod.union([zod.literal('recorded'),zod.literal('monthly_estimated'),zod.literal(null)]).nullish().describe('Origem do valor de agregadores; distingue valores registrados das estimativas do ajuste mensal.'),
+  "totalPassPresences": zod.number().int().min(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordTotalPassPresencesMin).max(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordTotalPassPresencesMax).nullish().describe('Presenças TotalPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "gympassPresences": zod.number().int().min(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordGympassPresencesMin).max(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordGympassPresencesMax).nullish().describe('Presenças Gympass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "classPassPresences": zod.number().int().min(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordClassPassPresencesMin).max(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordClassPassPresencesMax).nullish().describe('Presenças ClassPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
   "startTime": zod.string().regex(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordStartTimeRegExp).nullable(),
   "endTime": zod.string().regex(previewOccupancyBackupRestoreBodyBackupRecordsItemRecordEndTimeRegExp).nullable(),
   "className": zod.string().nullable(),
@@ -1142,6 +1262,15 @@ export const restoreOccupancyBackupBodyBackupRecordsItemRecordCapacityMax = 2147
 export const restoreOccupancyBackupBodyBackupRecordsItemRecordAggregatorPresencesMin = 0;
 export const restoreOccupancyBackupBodyBackupRecordsItemRecordAggregatorPresencesMax = 2147483647;
 
+export const restoreOccupancyBackupBodyBackupRecordsItemRecordTotalPassPresencesMin = 0;
+export const restoreOccupancyBackupBodyBackupRecordsItemRecordTotalPassPresencesMax = 2147483647;
+
+export const restoreOccupancyBackupBodyBackupRecordsItemRecordGympassPresencesMin = 0;
+export const restoreOccupancyBackupBodyBackupRecordsItemRecordGympassPresencesMax = 2147483647;
+
+export const restoreOccupancyBackupBodyBackupRecordsItemRecordClassPassPresencesMin = 0;
+export const restoreOccupancyBackupBodyBackupRecordsItemRecordClassPassPresencesMax = 2147483647;
+
 export const restoreOccupancyBackupBodyBackupRecordsItemRecordStartTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const restoreOccupancyBackupBodyBackupRecordsItemRecordEndTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const restoreOccupancyBackupBodyBackupRecordsMax = 50000;
@@ -1206,6 +1335,9 @@ export const RestoreOccupancyBackupBody = zod.object({
   "capacity": zod.number().int().min(1).max(restoreOccupancyBackupBodyBackupRecordsItemRecordCapacityMax).nullable(),
   "aggregatorPresences": zod.number().int().min(restoreOccupancyBackupBodyBackupRecordsItemRecordAggregatorPresencesMin).max(restoreOccupancyBackupBodyBackupRecordsItemRecordAggregatorPresencesMax).nullish().describe('Presenças de alunos agregadores incluídas no total; null significa não informado.'),
   "aggregatorSource": zod.union([zod.literal('recorded'),zod.literal('monthly_estimated'),zod.literal(null)]).nullish().describe('Origem do valor de agregadores; distingue valores registrados das estimativas do ajuste mensal.'),
+  "totalPassPresences": zod.number().int().min(restoreOccupancyBackupBodyBackupRecordsItemRecordTotalPassPresencesMin).max(restoreOccupancyBackupBodyBackupRecordsItemRecordTotalPassPresencesMax).nullish().describe('Presenças TotalPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "gympassPresences": zod.number().int().min(restoreOccupancyBackupBodyBackupRecordsItemRecordGympassPresencesMin).max(restoreOccupancyBackupBodyBackupRecordsItemRecordGympassPresencesMax).nullish().describe('Presenças Gympass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
+  "classPassPresences": zod.number().int().min(restoreOccupancyBackupBodyBackupRecordsItemRecordClassPassPresencesMin).max(restoreOccupancyBackupBodyBackupRecordsItemRecordClassPassPresencesMax).nullish().describe('Presenças ClassPass dentro dos agregadores; null significa agregadores não detalhados por plataforma.'),
   "startTime": zod.string().regex(restoreOccupancyBackupBodyBackupRecordsItemRecordStartTimeRegExp).nullable(),
   "endTime": zod.string().regex(restoreOccupancyBackupBodyBackupRecordsItemRecordEndTimeRegExp).nullable(),
   "className": zod.string().nullable(),

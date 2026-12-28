@@ -77,7 +77,13 @@ export function buildProductMonthlySalesSummary(
 }
 
 function normalizedSearch(value: string) {
-  return value.trim().toLocaleLowerCase("pt-BR");
+  // Sem acentos: "joao" encontra "João".
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+}
+
+function brazilianDate(isoDate: string) {
+  const [year, month, day] = isoDate.slice(0, 10).split("-");
+  return year && month && day ? `${day}/${month}/${year}` : isoDate;
 }
 
 export function filterSalesForScoreboard(
@@ -110,18 +116,23 @@ export function sortAndFilterSalesHistory(
     search?: string;
     status?: SalesHistoryStatusFilter;
     sort?: SalesHistorySort;
+    /** Mês civil (YYYY-MM) dentro do período; vazio ou "all" mantém todos. */
+    month?: string;
   } = {},
 ): Sale[] {
   const search = normalizedSearch(options.search ?? "");
   const status = options.status ?? "active";
+  const month = options.month && options.month !== "all" ? options.month : "";
   const uniqueSales = new Map(sales.map((sale) => [sale.id, sale]));
   const filtered = [...uniqueSales.values()].filter((sale) => {
     if (status !== "all" && sale.status !== status) return false;
+    if (month && sale.saleDate.slice(0, 7) !== month) return false;
     if (!search) return true;
     return [
       sale.productName,
       sale.customerName ?? "",
       sale.saleDate,
+      brazilianDate(sale.saleDate),
       sale.status === "cancelled" ? "cancelada" : "ativa",
     ].some((value) => normalizedSearch(value).includes(search));
   });
@@ -164,4 +175,27 @@ export function paginateSalesHistory<T>(
     pageCount,
     total: sales.length,
   };
+}
+
+export interface SalesHistoryMonthTotal {
+  month: string;
+  count: number;
+  activeCount: number;
+  activeCents: number;
+}
+
+/** Subtotais por mês do conjunto já filtrado (para os cabeçalhos de mês do histórico). */
+export function summarizeSalesHistoryByMonth(sales: Sale[]): Map<string, SalesHistoryMonthTotal> {
+  const totals = new Map<string, SalesHistoryMonthTotal>();
+  for (const sale of sales) {
+    const month = sale.saleDate.slice(0, 7);
+    const total = totals.get(month) ?? { month, count: 0, activeCount: 0, activeCents: 0 };
+    total.count += 1;
+    if (sale.status === "active") {
+      total.activeCount += 1;
+      total.activeCents += sale.totalCents;
+    }
+    totals.set(month, total);
+  }
+  return totals;
 }

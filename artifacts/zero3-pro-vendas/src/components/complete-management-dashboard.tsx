@@ -37,7 +37,7 @@ import { buildScoreboardQueryParams, formatCents, formatMonthKey, getSaoPauloMon
 import { occupancyAnalyticsMonths, occupancyQueryParams, type OccupancyFilterState } from '@/lib/occupancy-filter-store';
 
 type PeriodMode = 'month' | 'year' | 'quarter' | 'range';
-type Props = { onOccupancy: () => void; onFinancial: () => void; onContracts: () => void };
+type Props = { onOccupancy: () => void; onFinancial: () => void; onContracts: () => void; onDashboard?: () => void };
 
 const palette = { purple: '#1d6a76', lime: '#825ad7', ink: '#31343c', muted: '#7b808b', cream: '#fdfdfe', orange: '#d18b57', green: '#5a33af' };
 const intervalOptions = [{ label: '5 minutos', value: 300_000 }, { label: '15 minutos', value: 900_000 }, { label: '1 hora', value: 3_600_000 }];
@@ -146,7 +146,7 @@ function ReportPageHeading({
   );
 }
 
-export default function CompleteManagementDashboard({ onOccupancy, onFinancial, onContracts }: Props) {
+export default function CompleteManagementDashboard({ onOccupancy, onFinancial, onContracts, onDashboard }: Props) {
   const nowMonth = getSaoPauloMonthKey();
   const [mode, setMode] = useState<PeriodMode>('year');
   const [year, setYear] = useState(nowMonth.slice(0, 4));
@@ -629,6 +629,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <nav className="flex items-center gap-1 rounded-full bg-[#f3f4f5] p-1" aria-label="Painéis relacionados">
+            {onDashboard && <button type="button" onClick={onDashboard} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] hover:bg-white" data-testid="button-open-dashboard">Dashboard</button>}
             <span className="rounded-full bg-[#e5f3f5] px-3 py-2 text-xs font-bold text-[#1c6470]" aria-current="page">Completa</span>
             <button type="button" onClick={onOccupancy} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] hover:bg-white" data-testid="button-open-occupancy">Check-in</button>
             <button type="button" onClick={onFinancial} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] hover:bg-white" data-testid="button-open-financial">Faturamento</button>
