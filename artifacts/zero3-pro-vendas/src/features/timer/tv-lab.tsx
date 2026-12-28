@@ -121,7 +121,7 @@ export function TvLab() {
         announcements={notices}
         institutional="Zero3 PRO · treine com intenção."
         fit
-        mascot={showMascote && mascote.pos ? <MascoteTimer pos={mascote.pos} /> : null}
+        mascot={showMascote ? <MascoteTimer pos={mascote.pos} /> : null}
         notice={noticeShown ? { notice: noticeShown, presentation: noticeShown.presentation, key: 'lab', until: Infinity } : null}
         status={offline ? <div className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">Sem internet — contagem local continua</div> : null}
         headerActions={controls ? <TvSetupControls onUnlock={() => undefined} videoId={null} unlockSound={async () => false} /> : null}

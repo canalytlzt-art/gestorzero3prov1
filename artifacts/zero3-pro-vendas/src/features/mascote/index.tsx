@@ -75,3 +75,21 @@ export function MetaBatida({ vendas, alvo }: { vendas: bigint; alvo: bigint }) {
   }, [anterior, vendas, alvo]);
   return mostrar ? <Mascote estado="meta" tamanho={56} /> : null;
 }
+
+/** Pose do 03 pela meta: sem meta (vazio), abaixo de 70% (esforço), na reta final (último round), batida (meta). */
+export function estadoDaMeta(pct: number | null): Estado {
+  if (pct === null || !Number.isFinite(pct)) return 'vazio';
+  if (pct >= 100) return 'meta';
+  if (pct >= 70) return 'ultimo-round';
+  return 'esforco';
+}
+
+/** 03 fixo ao lado da meta (home e Scoreboard), com a pose do progresso. */
+export function MascoteMeta({ pct, tamanho = 56 }: { pct: number | null; tamanho?: number }) {
+  const estado = estadoDaMeta(pct);
+  return (
+    <span className="inline-flex shrink-0" data-testid="mascote-meta" data-estado={estado} title={estado === 'meta' ? 'Meta batida!' : estado === 'vazio' ? 'Meta não cadastrada' : 'Rumo à meta'}>
+      <Mascote estado={estado} tamanho={tamanho} />
+    </span>
+  );
+}

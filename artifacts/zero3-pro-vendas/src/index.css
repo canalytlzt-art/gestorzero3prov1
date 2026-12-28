@@ -1109,3 +1109,56 @@
     inset: -1px;
   }
 }
+
+/* PDFs (28/12/2026): sempre A4 em pé, presença da marca Zero3 PRO e escolhas da janela "Como deixar o PDF". */
+.dashboard-pdf-brand-bar,
+.dashboard-pdf-brand-footer { display: none; }
+@media print {
+  body[data-zero3-pdf-scope] .dashboard-pdf-brand-bar {
+    display: block !important;
+    height: 1.2mm;
+    margin: 0 0 4mm;
+    border-radius: 1mm;
+    background: linear-gradient(90deg, #04BEDF 0%, #8455EA 100%) !important;
+  }
+  body[data-zero3-pdf-scope] .dashboard-pdf-brand-footer {
+    display: flex !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4mm;
+    padding-top: 1.5mm;
+    border-top: 0.3mm solid #04BEDF;
+    font-size: 7pt;
+    color: #6b7080;
+    background: #fff;
+  }
+  body[data-zero3-pdf-scope] .dashboard-pdf-brand-footer img { height: 4mm; width: auto; }
+  body[data-zero3-pdf-scope] .pdf-report-root { padding-bottom: 9mm !important; }
+  body[data-zero3-pdf-scope] .dashboard-pdf-page-heading {
+    border-bottom: 0 !important;
+    padding-bottom: 2mm !important;
+  }
+  body[data-zero3-pdf-scope] .dashboard-pdf-page-heading img { width: 44mm !important; height: auto !important; }
+  body[data-zero3-pdf-scope] .dashboard-pdf-page-title p { color: #8455EA !important; letter-spacing: .08em; }
+  body[data-zero3-pdf-scope] .dashboard-pdf-page-title h1 { color: #15171D !important; }
+  body[data-zero3-pdf-scope] .dashboard-pdf-table th {
+    background: #15171D !important;
+    color: #fff !important;
+    border-color: #15171D !important;
+  }
+  body[data-zero3-pdf-scope] .dashboard-pdf-table tbody tr:nth-child(even) td { background: #F3F5F8 !important; }
+  body[data-zero3-pdf-scope] .dashboard-pdf-table tfoot td { background: #E6F8FC !important; border-color: #BFE3EA !important; }
+  body[data-zero3-pdf-scope] .pdf-report-root h2 { color: #15171D !important; border-left: 1.2mm solid #04BEDF; padding-left: 2mm; }
+  /* Em pé: o relatório completo vira uma coluna (gráficos maiores e legíveis no celular). */
+  body[data-zero3-pdf-scope="complete-full"] .dashboard-print-page-group { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Escolhas da janela do PDF. */
+  body[data-zero3-pdf-charts="false"] .pdf-report-root .recharts-responsive-container,
+  body[data-zero3-pdf-charts="false"] .pdf-report-root .recharts-wrapper,
+  body[data-zero3-pdf-charts="false"] .pdf-report-root [data-pdf-chart] { display: none !important; }
+  body[data-zero3-pdf-tables="false"] .pdf-report-root .dashboard-pdf-table { display: none !important; }
+  body[data-zero3-pdf-scope] [data-pdf-opt="off"] { display: none !important; }
+}

@@ -1,5 +1,7 @@
+import { useState, type ReactNode } from 'react';
 import { brandLogoSrc } from '@/components/brand-logo';
-import { Download } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const appBasePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const PDF_READY_TIMEOUT_MS = 5_000;
@@ -77,7 +79,7 @@ export async function beginDashboardPdf(
   scope: string,
   title: string,
   period = '',
-  options: { includeDetails?: boolean } = {},
+  options: { includeDetails?: boolean; charts?: boolean; tables?: boolean } = {},
 ) {
   if (document.body.dataset.zero3PdfPreparing === 'true') return;
 
@@ -85,11 +87,14 @@ export async function beginDashboardPdf(
   const previousScope = document.body.dataset.zero3PdfScope;
   const previousDetails = document.body.dataset.zero3PdfDetails;
   const previousPreparing = document.body.dataset.zero3PdfPreparing;
+  const previousCharts = document.body.dataset.zero3PdfCharts;
+  const previousTables = document.body.dataset.zero3PdfTables;
   const printStyleId = 'zero3-dashboard-pdf-page-style';
   const previousPrintStyle = document.getElementById(printStyleId) as HTMLStyleElement | null;
   const previousPrintRule = previousPrintStyle?.textContent ?? null;
   const printStyle = previousPrintStyle ?? document.createElement('style');
-  const landscape = scope === 'complete-full' || scope === 'financial-timeline' || scope === 'contracts-monthly';
+  // Sempre em pé (A4 retrato): a maioria abre o PDF no celular.
+  const landscape = false;
 
   printStyle.id = printStyleId;
   printStyle.textContent = `@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 9mm; }`;
@@ -99,6 +104,8 @@ export async function beginDashboardPdf(
     scope === 'complete-full' ? options.includeDetails !== false : options.includeDetails === true,
   );
   document.body.dataset.zero3PdfPreparing = 'true';
+  document.body.dataset.zero3PdfCharts = String(options.charts !== false);
+  document.body.dataset.zero3PdfTables = String(options.tables !== false);
   document.title = `Zero3-PRO-${fileSlug(title)}${period ? `-${fileSlug(period)}` : ''}`;
 
   let restored = false;
@@ -113,6 +120,10 @@ export async function beginDashboardPdf(
     else delete document.body.dataset.zero3PdfDetails;
     if (previousPreparing !== undefined) document.body.dataset.zero3PdfPreparing = previousPreparing;
     else delete document.body.dataset.zero3PdfPreparing;
+    if (previousCharts !== undefined) document.body.dataset.zero3PdfCharts = previousCharts;
+    else delete document.body.dataset.zero3PdfCharts;
+    if (previousTables !== undefined) document.body.dataset.zero3PdfTables = previousTables;
+    else delete document.body.dataset.zero3PdfTables;
     if (previousPrintRule !== null) printStyle.textContent = previousPrintRule;
     else printStyle.remove();
   };
@@ -143,10 +154,30 @@ export function DownloadPdfButton({
   compact?: boolean;
   disabled?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const [charts, setCharts] = useState(true);
+  const [tables, setTables] = useState(true);
+  const generate = () => {
+    setOpen(false);
+    // Fecha a janela antes de imprimir (o diálogo não pode aparecer no PDF).
+    window.setTimeout(() => { void beginDashboardPdf(scope, title, period, { charts, tables: tables || !charts }); }, 120);
+  };
   return (
+    <>
+    <PdfOptionsDialog
+      open={open}
+      onOpenChange={setOpen}
+      title={title}
+      period={period}
+      onGenerate={generate}
+      options={[
+        { key: 'charts', label: 'Gráfico', hint: 'O gráfico como aparece na tela, redimensionado para A4 em pé.', checked: charts, onChange: setCharts },
+        { key: 'tables', label: 'Tabela com os valores', hint: 'Números, totais e percentuais de cada item.', checked: tables || !charts, onChange: setTables, disabled: !charts },
+      ]}
+    />
     <button
       type="button"
-      onClick={() => { void beginDashboardPdf(scope, title, period); }}
+      onClick={() => setOpen(true)}
       disabled={disabled}
       className={`dashboard-pdf-hide inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#dbebee] bg-[#f8fcfc] font-bold text-[#1c6470] transition hover:bg-[#e9f5f7] disabled:cursor-not-allowed disabled:opacity-50 ${compact ? 'h-8 px-2.5 text-[10px]' : 'h-9 px-3 text-xs'}`}
       aria-label={`Baixar PDF de ${title}`}
@@ -155,6 +186,79 @@ export function DownloadPdfButton({
       <Download size={13} aria-hidden="true" />
       <span>PDF</span>
     </button>
+    </>
+  );
+}
+
+export interface PdfOption {
+  key: string;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}
+
+/**
+ * Janela "Como deixar o PDF": escolhe o que entra no relatório antes de gerar.
+ * O PDF sai sempre em A4 em pé, com a marca Zero3 PRO.
+ */
+export function PdfOptionsDialog({
+  open,
+  onOpenChange,
+  title,
+  period,
+  options,
+  presets,
+  extra,
+  onGenerate,
+  busy = false,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  period?: string;
+  options: PdfOption[];
+  presets?: Array<{ label: string; apply: () => void }>;
+  extra?: ReactNode;
+  onGenerate: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="dashboard-pdf-hide max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto border-[#e2e4e8] bg-[#fdfdfe] p-5 sm:rounded-[22px]" data-testid="dialog-pdf-options">
+        <DialogHeader className="text-left">
+          <div className="mb-1 h-1 w-14 rounded-full bg-gradient-to-r from-[#04BEDF] to-[#8455EA]" aria-hidden="true" />
+          <DialogTitle className="flex items-center gap-2 text-base font-extrabold tracking-[-.03em] text-[#31343c]"><FileText size={17} className="text-[#1a717e]" /> Como deixar o PDF</DialogTitle>
+          <DialogDescription className="text-xs leading-5 text-[#7b808b]">{title}{period ? ` · ${period}` : ''}. Sai em A4 em pé (ótimo para o celular), com a marca Zero3 PRO.</DialogDescription>
+        </DialogHeader>
+        {presets?.length ? (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modelos prontos">
+            {presets.map((preset) => (
+              <button key={preset.label} type="button" onClick={preset.apply} className="rounded-full border border-[#d4e7ea] bg-white px-3 py-1.5 text-[11px] font-bold text-[#1a5d68] hover:bg-[#f4f9fa]" data-testid={`pdf-preset-${preset.label}`}>{preset.label}</button>
+            ))}
+          </div>
+        ) : null}
+        {extra}
+        <div className="space-y-2">
+          {options.map((option) => (
+            <label key={option.key} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${option.checked ? 'border-[#bfe3ea] bg-[#f4fbfc]' : 'border-[#e6e8eb] bg-white'} ${option.disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1a717e]" checked={option.checked} disabled={option.disabled} onChange={(event) => option.onChange(event.target.checked)} data-testid={`pdf-option-${option.key}`} />
+              <span className="min-w-0">
+                <span className="block text-xs font-bold text-[#3c4049]">{option.label}</span>
+                {option.hint ? <span className="mt-0.5 block text-[10px] leading-4 text-[#7b808b]">{option.hint}</span> : null}
+              </span>
+            </label>
+          ))}
+        </div>
+        <DialogFooter className="flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={() => onOpenChange(false)} className="h-10 w-full rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa] sm:w-auto">Cancelar</button>
+          <button type="button" onClick={onGenerate} disabled={busy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white hover:bg-[#1a6975] disabled:opacity-50 sm:w-auto" data-testid="button-pdf-generate">
+            <Download size={14} aria-hidden="true" /> {busy ? 'Atualizando dados…' : 'Gerar PDF'}
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -168,15 +272,23 @@ export function PdfPrintHeader({
   filters: string;
 }) {
   return (
+    <>
     <header className="dashboard-pdf-only dashboard-pdf-page-heading">
       <img src={brandLogoSrc('light')} alt="Zero3 PRO" />
       <div className="dashboard-pdf-page-title">
-        <p>RELATÓRIO DE INDICADOR · ZERO3 PRO</p>
+        <p>RELATÓRIO DE INDICADOR · ZERO3 PRO GESTOR</p>
         <h1>{title}</h1>
         <span>Período: {period}</span>
         <span>Filtros: {filters}</span>
+        <span>Gerado em {new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date())}</span>
       </div>
     </header>
+    <div className="dashboard-pdf-only dashboard-pdf-brand-bar" aria-hidden="true" />
+    <footer className="dashboard-pdf-only dashboard-pdf-brand-footer" aria-hidden="true">
+      <img src={brandLogoSrc('light')} alt="" />
+      <span>Zero3 PRO Gestor · documento interno de gestão</span>
+    </footer>
+    </>
   );
 }
 

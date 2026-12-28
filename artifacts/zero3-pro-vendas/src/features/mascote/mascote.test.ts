@@ -74,12 +74,12 @@ test('o relógio seleciona aquecimento, contagem e pausa manual', () => {
   expect(frame(1, 'paused')).toContain('z3-m-pausa');
 });
 
-test('TV: o 03 some com aviso, avatar, campanha ou alerta e sem cronômetro', async () => {
+test('TV: o 03 fica sempre visível (também sem aula) e some com aviso, avatar, campanha ou alerta', async () => {
   const { mascoteTvVisivel } = await import('./timer');
   const pos = { phase: 'running' } as never;
   const base = { pos, alerta: false, aviso: false, avatar: false, campanha: false };
   expect(mascoteTvVisivel(base)).toBe(true);
-  expect(mascoteTvVisivel({ ...base, pos: null })).toBe(false);
+  expect(mascoteTvVisivel({ ...base, pos: null })).toBe(true);
   for (const k of ['alerta', 'aviso', 'avatar', 'campanha'] as const)
     expect(mascoteTvVisivel({ ...base, [k]: true })).toBe(false);
 });

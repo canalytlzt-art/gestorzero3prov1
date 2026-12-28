@@ -1,4 +1,4 @@
-import { MetaBatida } from '@/features/mascote';
+import { MascoteMeta, MetaBatida } from '@/features/mascote';
 import { useMemo } from 'react';
 import { ArrowRight, BarChart3, ClipboardList, Target, TrendingUp } from 'lucide-react';
 import { Link } from 'wouter';
@@ -66,7 +66,10 @@ export function GestorHomeSummary() {
       </article>
 
       <article className={card} data-testid="summary-goal">
-        <p className="eyebrow flex items-center gap-2 text-[9px] font-bold text-[var(--z3-text-3)]"><Target size={13} className="text-[var(--z3-purple-ink)]" aria-hidden="true" /> meta do mês</p>
+        <div className="flex items-start justify-between gap-2">
+          <p className="eyebrow flex items-center gap-2 text-[9px] font-bold text-[var(--z3-text-3)]"><Target size={13} className="text-[var(--z3-purple-ink)]" aria-hidden="true" /> meta do mês</p>
+          {!scoreboard.isLoading && !goals.isLoading && !goals.isError ? <MascoteMeta pct={goal?.status === 'complete' ? pct : null} tamanho={52} /> : null}
+        </div>
         {scoreboard.isLoading || goals.isLoading ? <div className="mt-4 space-y-2"><Skeleton className="h-9 w-32" /><Skeleton className="h-3 w-full" /></div>
           : goals.isError ? <p className="mt-4 text-sm font-semibold text-[#85554e]" role="alert">Não foi possível carregar a meta. <button type="button" className="underline" onClick={() => void goals.refetch()}>Tentar novamente</button></p>
           : goal?.status === 'complete' && pct !== null ? (

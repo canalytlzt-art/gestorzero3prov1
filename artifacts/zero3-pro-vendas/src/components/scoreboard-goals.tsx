@@ -1,3 +1,4 @@
+import { MascoteMeta } from '@/features/mascote';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleHelp, RefreshCw, Target } from 'lucide-react';
@@ -192,6 +193,8 @@ export default function ScoreboardGoals({
         data-testid="card-scoreboard-goal"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+          {!isLoading && !isError ? <MascoteMeta pct={goalComparison.status === 'complete' && goalComparison.targetCents > 0 ? (Number(actualCents) / Number(goalComparison.targetCents)) * 100 : null} tamanho={60} /> : null}
           <div>
             <p className="eyebrow text-[9px] font-bold text-[#848891]">objetivo comercial</p>
             <h2 id="scoreboard-goal-heading" className="mt-1 flex items-center gap-2 text-base font-extrabold tracking-[-.035em] text-[#31343c]">
@@ -201,6 +204,7 @@ export default function ScoreboardGoals({
             <p className="mt-1 text-[11px] text-[#7b808b]">
               {selectedPlanLabel} <span aria-hidden="true">·</span> {periodLabel}
             </p>
+          </div>
           </div>
           <button
             type="button"

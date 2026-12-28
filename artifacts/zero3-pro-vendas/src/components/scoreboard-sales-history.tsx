@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatCents } from "@/lib/sales-utils";
 import { buildProductMonthlySalesSummary, paginateSalesHistory, sortAndFilterSalesHistory } from "@/lib/scoreboard-sales-history";
 import { buildSalesSectorGroups, classifySaleSector, sumSalesScoreboardProducts } from "@/lib/sales-channel-report";
-import { beginDashboardPdf, PdfPrintHeader, PdfPrintTable } from "./dashboard-pdf-tools";
+import { beginDashboardPdf, PdfOptionsDialog, PdfPrintHeader, PdfPrintTable } from "./dashboard-pdf-tools";
 
 const PAGE_SIZE = 12;
 
@@ -301,6 +301,8 @@ export function ScoreboardSalesHistory({
   weekdayForDate,
   selectedProduct,
   onProductDialogClose,
+  onQuickPeriod,
+  periodBusy = false,
 }: {
   sales: Sale[];
   periodRefunds: SalesRefundRecord[];
@@ -321,11 +323,29 @@ export function ScoreboardSalesHistory({
   weekdayForDate: (date: string) => number | null;
   selectedProduct: SalesScoreboardProduct | null;
   onProductDialogClose: () => void;
+  /** Atalhos de período na janela do PDF (mês atual, 3 ou 6 meses). */
+  onQuickPeriod?: (months: number) => void;
+  periodBusy?: boolean;
 }) {
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const [includeHistory, setIncludeHistory] = useState(false);
   const [includeMonthlyHistory, setIncludeMonthlyHistory] = useState(false);
   const [includeCustomerNames, setIncludeCustomerNames] = useState(false);
+  const [includeGroups, setIncludeGroups] = useState(true);
+  const [pdfDialog, setPdfDialog] = useState<null | "scoreboard" | "scoreboard-product">(null);
+  const generatePdf = () => {
+    const scope = pdfDialog;
+    setPdfDialog(null);
+    if (!scope) return;
+    window.setTimeout(() => {
+      void beginDashboardPdf(scope, scope === "scoreboard" ? "Relatorio-Scoreboard" : `Ficha-${selectedProduct?.productName ?? "produto"}`, periodLabel, { includeDetails: includeHistory });
+    }, 150);
+  };
+  const pdfPresets = [
+    { label: "Só os valores", apply: () => { setIncludeGroups(false); setIncludeMonthlyHistory(false); setIncludeHistory(false); setIncludeCustomerNames(false); } },
+    { label: "Com grupos e %", apply: () => { setIncludeGroups(true); setIncludeMonthlyHistory(true); setIncludeHistory(false); setIncludeCustomerNames(false); } },
+    { label: "Completo com nomes", apply: () => { setIncludeGroups(true); setIncludeMonthlyHistory(true); setIncludeHistory(true); setIncludeCustomerNames(true); } },
+  ];
 
   const refundsBySale = useMemo(() => {
     const map = new Map<string, SalesRefundRecord[]>();
@@ -433,21 +453,9 @@ export function ScoreboardSalesHistory({
             <p className="mt-1 text-[10px] text-[#7b808b]">{periodLabel} · Cada venda aparece em uma única linha.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <label className="inline-flex items-center gap-2 text-[10px] font-semibold text-[#646974]" data-pdf-hide-on-export>
-              <input type="checkbox" checked={includeMonthlyHistory} onChange={(event) => setIncludeMonthlyHistory(event.target.checked)} className="accent-[#1a717e]" data-testid="checkbox-scoreboard-pdf-monthly-history" />
-              Incluir histórico mensal
-            </label>
-            <label className="inline-flex items-center gap-2 text-[10px] font-semibold text-[#646974]" data-pdf-hide-on-export>
-              <input type="checkbox" checked={includeHistory} onChange={(event) => setIncludeHistory(event.target.checked)} className="accent-[#1a717e]" data-testid="checkbox-scoreboard-pdf-history" />
-              Incluir lista de vendas no PDF
-            </label>
-            {includeHistory && <label className="inline-flex items-center gap-2 text-[10px] font-semibold text-[#646974]" data-pdf-hide-on-export>
-              <input type="checkbox" checked={includeCustomerNames} onChange={(event) => setIncludeCustomerNames(event.target.checked)} className="accent-[#1a717e]" data-testid="checkbox-scoreboard-pdf-customer-names" />
-              Incluir nomes de clientes (opcional)
-            </label>}
             <button
               type="button"
-              onClick={() => void beginDashboardPdf("scoreboard", "Relatorio-Scoreboard", periodLabel, { includeDetails: includeHistory })}
+              onClick={() => setPdfDialog("scoreboard")}
               disabled={pdfDisabled || isLoading || isError}
               className="dashboard-pdf-hide inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#1a717e] px-3 text-[11px] font-bold text-white transition hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50"
               data-testid="button-scoreboard-download-pdf"
@@ -471,11 +479,23 @@ export function ScoreboardSalesHistory({
         <p className="mt-2 text-[9pt] text-[#71757f]">Gerado em {formatGeneratedAt()}</p>
         <h2 className="mt-4 text-[12pt] font-extrabold text-[#3c4049]">Resumo do período</h2>
         <PdfPrintTable headers={["Indicador", "Resultado"]} rows={summaryRows} />
-        {salesSectorGroups.map((group) => (
+        {includeGroups && salesSectorGroups.length > 0 && <>
+          <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Vendas por grupo</h2>
+          <PdfPrintTable
+            headers={["Grupo", "Vendas", "Líquido", "% do líquido"]}
+            rows={salesSectorGroups.map((group) => [
+              group.label,
+              group.totals.saleCount.toLocaleString("pt-BR"),
+              formatCents(group.totals.netCents),
+              totals.netCents ? `${((group.totals.netCents / totals.netCents) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—",
+            ])}
+          />
+        </>}
+        {includeGroups && salesSectorGroups.map((group) => (
           <section key={group.key} className="dashboard-pdf-channel-section">
             <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">{group.label}</h2>
             <PdfPrintTable
-              headers={["Produto", "Vendas", "Unidades", "Bruto", "Estornos", "Líquido"]}
+              headers={["Produto", "Vendas", "Unidades", "Bruto", "Estornos", "Líquido", "% do grupo"]}
               rows={group.products.map((product) => [
                 product.productName,
                 product.saleCount.toLocaleString("pt-BR"),
@@ -483,6 +503,7 @@ export function ScoreboardSalesHistory({
                 formatCents(product.salesCents),
                 formatCents(product.refundCents),
                 formatCents(product.netCents),
+                group.totals.netCents ? `${((product.netCents / group.totals.netCents) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—",
               ])}
               summary={[
                 "Subtotal",
@@ -491,6 +512,7 @@ export function ScoreboardSalesHistory({
                 formatCents(group.totals.salesCents),
                 formatCents(group.totals.refundCents),
                 formatCents(group.totals.netCents),
+                "100%",
               ]}
             />
           </section>
@@ -546,7 +568,7 @@ export function ScoreboardSalesHistory({
             <DialogFooter className="flex-col gap-2 sm:flex-row">
               <button
                 type="button"
-                onClick={() => void beginDashboardPdf("scoreboard-product", `Ficha-${selectedProduct.productName}`, periodLabel, { includeDetails: includeHistory })}
+                onClick={() => setPdfDialog("scoreboard-product")}
                 disabled={pdfDisabled || isLoading || isError}
                 className="dashboard-pdf-hide inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 data-testid="button-scoreboard-product-pdf"
@@ -600,6 +622,33 @@ export function ScoreboardSalesHistory({
           </div>
         </section>
       </>}
+
+      <PdfOptionsDialog
+        open={pdfDialog !== null}
+        onOpenChange={(open) => { if (!open) setPdfDialog(null); }}
+        title={pdfDialog === "scoreboard-product" && selectedProduct ? `Ficha de vendas — ${selectedProduct.productName}` : "Ficha de Vendas do Scoreboard"}
+        period={periodLabel}
+        busy={periodBusy || isLoading}
+        onGenerate={generatePdf}
+        presets={pdfPresets}
+        extra={onQuickPeriod ? (
+          <div className="rounded-xl bg-[#f6fafa] px-3 py-2.5">
+            <p className="text-[10px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Período do PDF</p>
+            <p className="mt-0.5 text-xs font-bold text-[#3c4049]">{periodLabel}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {[[1, "Mês atual"], [3, "Últimos 3 meses"], [6, "Últimos 6 meses"]].map(([n, label]) => (
+                <button key={n} type="button" onClick={() => onQuickPeriod(Number(n))} className="rounded-full border border-[#d4e7ea] bg-white px-2.5 py-1 text-[10px] font-bold text-[#1a5d68] hover:bg-[#eef7f8]" data-testid={`pdf-period-${n}`}>{label}</button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        options={[
+          ...(pdfDialog === "scoreboard" ? [{ key: "groups", label: "Grupos das vendas com percentuais", hint: "Quanto cada grupo (setor/modalidade) e cada produto representa do líquido.", checked: includeGroups, onChange: setIncludeGroups }] : []),
+          { key: "monthly", label: "Histórico mês a mês", hint: "Vendas, estornos e líquido de cada mês do período.", checked: includeMonthlyHistory, onChange: setIncludeMonthlyHistory },
+          { key: "history", label: "Detalhes de cada venda", hint: "Lista com data, produto, valor e situação.", checked: includeHistory, onChange: (v: boolean) => { setIncludeHistory(v); if (!v) setIncludeCustomerNames(false); } },
+          { key: "names", label: "Com o nome dos clientes", hint: "Desmarque para um PDF sem nomes (só valores).", checked: includeCustomerNames, onChange: setIncludeCustomerNames, disabled: !includeHistory },
+        ]}
+      />
 
       <SaleDetailsDialog
         sale={selectedSale}

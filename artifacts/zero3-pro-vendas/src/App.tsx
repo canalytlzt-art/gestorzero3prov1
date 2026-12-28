@@ -42,6 +42,7 @@ import { getIsoWeekday, getWeekdayNameForIsoDay } from '@/lib/occupancy-calendar
 import { buildActiveContractPeriodRows } from '@/lib/active-contracts';
 import { filterSalesForScoreboard } from '@/lib/scoreboard-sales-history';
 import { ScoreboardSalesHistory } from '@/components/scoreboard-sales-history';
+import { loadScoreboardFilters, saveScoreboardFilters } from '@/lib/scoreboard-filter-memory';
 import { buildSalesSectorGroups } from '@/lib/sales-channel-report';
 
 const queryClient = new QueryClient();
@@ -215,17 +216,45 @@ function ScoreboardContent() {
   const currentMonthKey = getSaoPauloMonthKey();
   const currentYear = currentMonthKey.slice(0, 4);
   const currentQuarter = String(Math.ceil(Number(currentMonthKey.slice(5, 7)) / 3));
-  const [periodMode, setPeriodMode] = useState<ScoreboardPeriodMode>('current');
-  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
-  const [selectedMonths, setSelectedMonths] = useState<string[]>([currentMonthKey]);
+  // Período lembrado por conta: continua ao trocar de página; volta ao mês atual 3 h após a última mudança.
+  const { user: scoreboardUser } = useUser();
+  const scoreboardUserId = scoreboardUser?.id ?? null;
+  const [remembered] = useState(() => loadScoreboardFilters(scoreboardUserId));
+  const [periodMode, setPeriodMode] = useState<ScoreboardPeriodMode>(remembered?.periodMode ?? 'current');
+  const [selectedMonth, setSelectedMonth] = useState(remembered?.selectedMonth ?? currentMonthKey);
+  const [selectedMonths, setSelectedMonths] = useState<string[]>(remembered?.selectedMonths ?? [currentMonthKey]);
   const [monthToAdd, setMonthToAdd] = useState(currentMonthKey);
-  const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [selectedQuarter, setSelectedQuarter] = useState(currentQuarter);
-  const [filterProduct, setFilterProduct] = useState('');
+  const [selectedYear, setSelectedYear] = useState(remembered?.selectedYear ?? currentYear);
+  const [selectedQuarter, setSelectedQuarter] = useState(remembered?.selectedQuarter ?? currentQuarter);
+  const [filterProduct, setFilterProduct] = useState(remembered?.filterProduct ?? '');
   const [detailProduct, setDetailProduct] = useState<SalesScoreboardProduct | null>(null);
-  const [weekdays, setWeekdays] = useState<number[]>([]);
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [weekdays, setWeekdays] = useState<number[]>(remembered?.weekdays ?? []);
+  const [dateFrom, setDateFrom] = useState(remembered?.dateFrom ?? '');
+  const [dateTo, setDateTo] = useState(remembered?.dateTo ?? '');
+  const filtersSnapshot = JSON.stringify({ periodMode, selectedMonth, selectedMonths, selectedYear, selectedQuarter, filterProduct, weekdays, dateFrom, dateTo });
+  const lastSavedSnapshot = useRef(filtersSnapshot);
+  useEffect(() => {
+    // Só grava quando o usuário muda algo (abrir a página não renova o prazo de 3 h).
+    if (filtersSnapshot === lastSavedSnapshot.current) return;
+    lastSavedSnapshot.current = filtersSnapshot;
+    saveScoreboardFilters(scoreboardUserId, JSON.parse(filtersSnapshot));
+  }, [filtersSnapshot, scoreboardUserId]);
+  const quickPeriod = (months: number) => {
+    const keys = Array.from({ length: months }, (_, index) => {
+      const [y, m] = currentMonthKey.split('-').map(Number);
+      const d = new Date(Date.UTC(y!, m! - 1 - (months - 1 - index), 1));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    });
+    setDateFrom('');
+    setDateTo('');
+    if (months === 1) {
+      setPeriodMode('current');
+      setSelectedMonth(currentMonthKey);
+    } else {
+      setPeriodMode('multiple');
+      setSelectedMonths(keys);
+    }
+  };
   const invalidRange = periodMode === 'range' && (!dateFrom || !dateTo || dateFrom > dateTo);
   const invalidMonthSelection = (periodMode === 'single' && !selectedMonth)
     || (periodMode === 'multiple' && selectedMonths.length === 0);
@@ -645,6 +674,8 @@ function ScoreboardContent() {
         rangeFrom={periodMode === 'range' && !invalidRange ? dateFrom : undefined}
         rangeTo={periodMode === 'range' && !invalidRange ? dateTo : undefined}
         weekdays={weekdays}
+        onQuickPeriod={quickPeriod}
+        periodBusy={isScoreboardFetching}
         weekdayForDate={getIsoWeekday}
         selectedProduct={detailProduct}
         onProductDialogClose={() => setDetailProduct(null)}
