@@ -413,6 +413,7 @@ export function createDemoTimerBackend(): TimerBackend {
       mk(-1, 'Força + condicionamento', 'group', 'grp-rx', 'RX', ['stu-bia', 'stu-caio'], ['stu-bia']),
       mk(-2, 'Mobilidade', 'student', 'stu-bia', 'Bia Souza (demo)', ['stu-bia'], []),
       mk(-1, 'Técnica de agachamento', 'group', 'grp-ini', 'Iniciantes', ['stu-caio', 'stu-duda'], ['stu-duda']),
+      mk(2, 'Endurance (escalado)', 'group', 'grp-rx', 'RX', ['stu-bia', 'stu-caio'], []),
     ];
     const workoutComments = [
       { id: uid('cmt'), assignmentId: workouts[0]!.id, authorKind: 'staff' as const, authorId: 'staff-demo', authorName: 'Coach Ana (demo)', blockId: null, blockLabel: null, text: 'Hoje o foco é ritmo constante. Não comecem rápido demais!', createdAt: new Date().toISOString() },

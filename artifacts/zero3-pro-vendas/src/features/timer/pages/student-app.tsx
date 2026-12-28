@@ -30,6 +30,7 @@ const DAY_TONE: Record<StudentWorkout['status'], string> = {
   missed: 'bg-[#fdeaea] text-[#b42323] border-[#f5c2c2]',
 };
 const DAY_LABEL: Record<StudentWorkout['status'], string> = { done: 'Concluído', pending: 'Em andamento', missed: 'Não concluído' };
+// Regra (servidor): pendente só no dia ou depois; passou o dia sem concluir → não concluído (vermelho).
 /** Situação do dia: algum não feito → vermelho; senão algum em andamento → cinza; senão concluído. */
 const dayStatus = (ws: StudentWorkout[]): StudentWorkout['status'] | null =>
   !ws.length ? null : ws.some((w) => w.status === 'missed') ? 'missed' : ws.some((w) => w.status === 'pending') ? 'pending' : 'done';
@@ -45,7 +46,8 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
   const [selected, setSelected] = useState(today);
   const me = useQuery({ queryKey: ['student', backend.kind, 'me'], queryFn: () => backend.studentMe() });
   const from = `${month}-01`;
-  const to = lastDay(month) > today ? (from > today ? from : today) : lastDay(month);
+  // Mês inteiro: treinos futuros já escalados aparecem em cinza (em andamento = do dia em diante).
+  const to = lastDay(month);
   const list = useQuery({ queryKey: ['student', backend.kind, 'workouts', from, to], queryFn: () => backend.studentWorkouts(from, to) });
   const todayList = useQuery({ queryKey: ['student', backend.kind, 'workouts', today, today], queryFn: () => backend.studentWorkouts(today, today) });
   const byDay = useMemo(() => {
@@ -94,7 +96,7 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--z3-cyan-ink,#0a7f95)]">{selected === today ? 'WOD de hoje' : fmtLong(selected)}</p>
           {dayList.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--z3-border)] bg-white p-5 text-center text-sm text-[var(--z3-text-3)]" data-testid="student-no-workout">
-              {selected === today ? 'Nenhum treino enviado para hoje.' : 'Nenhum treino neste dia.'}
+              {selected === today ? 'Nenhum treino enviado para hoje.' : selected > today ? 'Nenhum treino escalado para este dia.' : 'Nenhum treino neste dia.'}
             </div>
           ) : (
             <div className="space-y-3">
@@ -107,7 +109,7 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
           <div className="mb-3 flex items-center justify-between">
             <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-[var(--z3-bg,#f3f5f8)]" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mês anterior"><ChevronLeft size={18} /></button>
             <p className="text-sm font-extrabold capitalize">{MONTHS[Number(month.slice(5)) - 1]} {month.slice(0, 4)}</p>
-            <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-[var(--z3-bg,#f3f5f8)] disabled:opacity-30" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Próximo mês"><ChevronRight size={18} /></button>
+            <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-[var(--z3-bg,#f3f5f8)] disabled:opacity-30" disabled={month > today.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Próximo mês"><ChevronRight size={18} /></button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[var(--z3-text-3)]">{WEEK.map((d, i) => <span key={i}>{d}</span>)}</div>
           <div className="mt-1 grid grid-cols-7 gap-1">
@@ -115,7 +117,7 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
             {days.map((d) => {
               const ws = byDay.get(d) ?? [];
               const st = dayStatus(ws);
-              const future = d > today;
+              const future = d > today && ws.length === 0;
               const tone = st ? DAY_TONE[st] : 'border-transparent hover:bg-[var(--z3-bg,#f3f5f8)]';
               return (
                 <button

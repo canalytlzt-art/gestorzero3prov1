@@ -46,6 +46,9 @@ describe("Alunos e treinos enviados", () => {
     expect(workoutStatus("2026-12-27", null, "2026-12-28")).toBe("missed");
     expect(workoutStatus("2026-12-28", null, "2026-12-28")).toBe("pending");
     expect(workoutStatus("2026-12-27", "2026-12-27T10:00:00Z", "2026-12-28")).toBe("done");
+    // Em andamento só do dia em diante: treino futuro é pendente; passou o dia sem concluir, vira não feito.
+    expect(workoutStatus("2026-12-30", null, "2026-12-28")).toBe("pending");
+    expect(workoutStatus("2026-12-28", null, "2026-12-29")).toBe("missed");
   });
 
   it("coach cadastra aluno e grupo; TV não acessa; e-mail não se repete", async () => {
@@ -68,6 +71,7 @@ describe("Alunos e treinos enviados", () => {
     const ontem = await call(coach, "POST", "/timer/workouts", { date: addDays(today, -1), title: "Ontem", targetType: "student", targetId: bia.id, notes: "Corrida 5 km" });
     expect(ontem.data.recipients[0]).toMatchObject({ name: "Bia", status: "missed" });
     await call(coach, "POST", "/timer/workouts", { date: today, title: "Só do Caio", targetType: "student", targetId: caio.id });
+    await call(coach, "POST", "/timer/workouts", { date: addDays(today, 2), title: "Futuro", targetType: "student", targetId: bia.id, notes: "Remo" });
 
     // E-mail não verificado (null) não vincula; verificado vincula.
     expect((await asUser({ userId: "clerk_bia", email: null, authorized: false }, "GET", "/timer/student/me")).data.code).toBe("timer_access_pending");
@@ -84,6 +88,9 @@ describe("Alunos e treinos enviados", () => {
     const wod = list.find((w: any) => w.title === "WOD do dia");
     expect(wod).toMatchObject({ status: "pending", canMark: true });
     expect(wod.content.blocks[0].movements[0].name).toBe("Burpee");
+    const future = (await asUser(linkedOnly, "GET", `/timer/student/workouts?from=${today}&to=${addDays(today, 7)}`)).data.find((w: any) => w.title === "Futuro");
+    expect(future).toMatchObject({ status: "pending", canMark: false });
+    expect((await asUser(linkedOnly, "POST", `/timer/student/workouts/${future.id}/done`, { done: true })).status).toBe(409);
     const past = list.find((w: any) => w.title === "Ontem");
     expect((await asUser(linkedOnly, "POST", `/timer/student/workouts/${past.id}/done`, { done: true })).status).toBe(409);
     const done = await asUser(linkedOnly, "POST", `/timer/student/workouts/${wod.id}/done`, { done: true, comment: "Fiz com 20 kg" });
