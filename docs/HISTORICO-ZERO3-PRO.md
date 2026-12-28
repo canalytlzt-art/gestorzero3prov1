@@ -13,6 +13,7 @@ Este arquivo resume o projeto; os detalhes de cada entrega estão nos relatório
 | Site de teste | https://gestorzero3prov1.canalytlzt.workers.dev (Worker `gestorzero3prov1`, D1 `zero3-pro-gestao-db-teste`) |
 | Produção | Worker `zero3-gestor` (outro repositório). **Nada do Timer foi publicado em produção.** |
 | Backup completo | `Zero3 Gestor PRO\backups\2026-12-28\gestorzero3prov1-todas-as-branches.bundle` (todas as branches, de teste e de produção) |
+| Arquivo do Orca (scripts, logs, índice das tarefas) | `Zero3 Gestor PRO\backups\2026-12-28\orca\` |
 | Cópias de trabalho do Orca | `C:\Users\USER\orca\projects\gestorzero3prov1` e `C:\Users\USER\orca\workspaces\gestorzero3prov1\*` |
 
 **Publicação:** um push em `feat/zero3-timer` publica sozinho no site de teste (Workers Builds) e aplica as migrations no D1 de teste. As outras branches não mudam o site.
@@ -32,13 +33,13 @@ Este arquivo resume o projeto; os detalhes de cada entrega estão nos relatório
 ## Branches e situação (28/12/2026)
 | Branch | Situação |
 |---|---|
-| `feat/zero3-timer` | Principal. É o que está no site de teste (último commit: avatares animados, 08/12) |
-| `canalytlzt-art/integracao-operacao-20261223` | **Junta todo o trabalho de 23/12** (27 commits, inclui as 4 abaixo). Enviada ao GitHub em 28/12. **Ainda não está no site de teste**: falta decidir se entra na `feat/zero3-timer` |
+| `feat/zero3-timer` | Principal. É o que está no site de teste. **Em 28/12 recebeu a integração de 23/12** (merge sem conflitos; todos os testes passaram) |
+| `canalytlzt-art/integracao-operacao-20261223` | Junta todo o trabalho de 23/12 (27 commits, inclui as 4 abaixo). Enviada ao GitHub e juntada à `feat/zero3-timer` em 28/12 |
 | `canalytlzt-art/feat-mascote-previa-local`, `feat-portable-xlsx-export`, `feat-timer-avatares-corte`, `feat-timer-tv-1080` | Partes da integração, enviadas ao GitHub em 28/12 |
 | `canalytlzt-art/chore-prepare-cloudflare-push`, `docs-inventario-identidade-visual`, `feat-timer-integracao-mascote` | Sem trabalho próprio (iguais à `feat/zero3-timer`) |
 
 ## Pendências e decisões em aberto
-1. **Juntar a integração de 23/12 na `feat/zero3-timer`?** Ao juntar, ela vai para o site de teste. Antes disso é preciso conferir os conflitos com o que entrou em 08/12 (TV por link e avatares).
+1. **Integração de 23/12:** juntada em 28/12 e publicada no teste. Conferir na TV real o mascote 03 no cabeçalho e o layout 1080. Numa tela 4:3, o aviso com avatares cobre parte da lista de etapas enquanto aparece (6 s).
 2. **Avisos com avatares:** estão publicados no teste, mas o módulo está **desligado** (Administrativo → Avisos institucionais e TV → ativar).
 3. **TV por link:** falta testar numa TV real e com a sala Bela Vista no site de teste.
 4. **Produção:** nada do Timer foi publicado. Publicar exige autorização separada, inclusive a de imagem e marca dos avatares.
