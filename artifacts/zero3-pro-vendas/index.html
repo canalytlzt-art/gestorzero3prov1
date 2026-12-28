@@ -32,6 +32,46 @@
         } catch (e) {}
       })();
     </script>
+    <script>
+      // Compatibilidade com navegadores de TV antigos (Tizen 5+/webOS 5+, Chromium 64+): APIs novas que o
+      // app usa. Só define o que faltar; navegadores atuais não executam nada além dos testes.
+      (function () {
+        try {
+          var d = function (o, k, v) { if (o && !(k in o)) Object.defineProperty(o, k, { value: v, writable: true, configurable: true }); };
+          var at = function (i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return i < 0 || i >= this.length ? undefined : this[i]; };
+          d(Array.prototype, 'at', at);
+          d(String.prototype, 'at', at);
+          d(Array.prototype, 'flat', function (n) { n = n === undefined ? 1 : Math.trunc(n); return n < 1 ? this.slice() : this.reduce(function (a, v) { return a.concat(Array.isArray(v) ? v.flat(n - 1) : v); }, []); });
+          d(Array.prototype, 'flatMap', function (fn, t) { return this.map(fn, t).flat(); });
+          d(Array.prototype, 'findLast', function (fn, t) { for (var i = this.length - 1; i >= 0; i--) if (fn.call(t, this[i], i, this)) return this[i]; });
+          d(Array.prototype, 'findLastIndex', function (fn, t) { for (var i = this.length - 1; i >= 0; i--) if (fn.call(t, this[i], i, this)) return i; return -1; });
+          d(Array.prototype, 'toSorted', function (fn) { return this.slice().sort(fn); });
+          d(Array.prototype, 'toReversed', function () { return this.slice().reverse(); });
+          d(String.prototype, 'replaceAll', function (a, b) { return typeof a === 'string' ? this.split(a).join(typeof b === 'function' ? b(a) : b) : this.replace(a, b); });
+          d(String.prototype, 'trimStart', String.prototype.trimLeft);
+          d(String.prototype, 'trimEnd', String.prototype.trimRight);
+          d(Object, 'fromEntries', function (it) { var o = {}; Array.from(it, function (e) { o[e[0]] = e[1]; }); return o; });
+          d(Object, 'hasOwn', function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); });
+          d(Promise, 'allSettled', function (ps) { return Promise.all(Array.from(ps, function (p) { return Promise.resolve(p).then(function (value) { return { status: 'fulfilled', value: value }; }, function (reason) { return { status: 'rejected', reason: reason }; }); })); });
+          if (typeof globalThis === 'undefined') window.globalThis = window;
+          if (!window.queueMicrotask) window.queueMicrotask = function (cb) { Promise.resolve().then(cb); };
+          if (!window.structuredClone) window.structuredClone = function (v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); };
+          var c = window.crypto;
+          if (c && c.getRandomValues && !c.randomUUID) c.randomUUID = function () {
+            var b = c.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+            var h = []; for (var i = 0; i < 16; i++) h.push((b[i] + 256).toString(16).slice(1));
+            return h.slice(0, 4).join('') + '-' + h.slice(4, 6).join('') + '-' + h.slice(6, 8).join('') + '-' + h.slice(8, 10).join('') + '-' + h.slice(10).join('');
+          };
+          // Publicação nova apaga os arquivos antigos: se um pedaço do app não carregar, recarrega (no máx. 1x a cada 2 min).
+          var reloadOnce = function () {
+            try { var last = Number(sessionStorage.getItem('z3-chunk-reload') || 0); if (Date.now() - last < 120000) return; sessionStorage.setItem('z3-chunk-reload', String(Date.now())); } catch (e) {}
+            location.reload();
+          };
+          window.addEventListener('error', function (e) { var t = e && e.target; if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK') && /\/assets\//.test(t.src || t.href || '')) reloadOnce(); }, true);
+          window.addEventListener('unhandledrejection', function (e) { var m = String((e && e.reason && e.reason.message) || ''); if (/dynamically imported module|Importing a module script failed|error loading dynamically|Unable to preload CSS/i.test(m)) reloadOnce(); });
+        } catch (e) {}
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Zero3 PRO Gestor</title>
     <meta name="description" content="Acompanhe vendas e ocupação das turmas, consulte relatórios e programe aulas com o Timer do Zero3 PRO Gestor." />
@@ -53,6 +93,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   </head>
   <body>
+    <script>
+      // TV antiga sem @layer (Chromium < 99): usa o CSS alternativo gerado no build (data-z3-legacy).
+      (function () {
+        try {
+          if ('CSSLayerBlockRule' in window) return;
+          document.documentElement.setAttribute('data-z3-legacy-css', '');
+          var links = document.querySelectorAll('link[data-z3-legacy]');
+          for (var i = 0; i < links.length; i++) links[i].href = links[i].getAttribute('data-z3-legacy');
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

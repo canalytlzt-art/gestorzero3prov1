@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
+import { tvLegacyCss } from './build/tv-legacy-plugin';
 
 export default defineConfig(async ({ command }) => {
 const isBuild = command === 'build';
@@ -44,6 +45,8 @@ return {
   plugins: [
     react(),
     tailwindcss({ optimize: false }),
+    // CSS alternativo para navegadores de TV antigos (sem @layer): só é baixado por eles.
+    tvLegacyCss(),
     // Overlay de erros do Replit: só no servidor de desenvolvimento.
     ...(isBuild ? [] : [runtimeErrorOverlay()]),
     ...(demoPreview ? [await import('./dev/demo-api-plugin').then((m) => m.zero3DemoApi())] : []),
@@ -83,6 +86,10 @@ return {
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+    // TVs (Tizen 5+/webOS 5+, Chromium 64+) e celulares antigos: sintaxe JS rebaixada pelo esbuild.
+    // APIs novas recebem polyfill no index.html. O CSS principal continua moderno (ver tvLegacyCss).
+    target: ['chrome64', 'safari12', 'firefox68', 'edge79'],
+    cssTarget: ['chrome111', 'safari16.4', 'firefox128'],
   },
   server: {
     port,
