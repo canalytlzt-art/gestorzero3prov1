@@ -1,4 +1,5 @@
 import {
+  categoryLabel,
   type Actor,
   type CommandEnvelope,
   type ProgramContent,
@@ -60,6 +61,9 @@ import {
   type Student,
   type StudentGroup,
   type StudentWorkout,
+  type LibraryVideo,
+  type WorkoutComment,
+  type WorkoutVideo,
   type WorkoutAssignment,
   type WorkoutStatus,
 } from './types';
@@ -83,7 +87,9 @@ interface DemoClass extends ClassItem {
 interface DemoDb {
   students?: Student[];
   studentGroups?: StudentGroup[];
-  workouts?: Array<Omit<WorkoutAssignment, 'recipients'> & { recipients: Array<{ studentId: string; doneAt: string | null; comment: string | null }> }>;
+  videoLibrary?: LibraryVideo[];
+  workoutComments?: Array<Omit<WorkoutComment, 'mine'> & { assignmentId: string; authorId: string }>;
+  workouts?: Array<Omit<WorkoutAssignment, 'recipients' | 'commentCount'> & { recipients: Array<{ studentId: string; doneAt: string | null; comment: string | null }> }>;
   displayLinks?: Record<string, { version: number; active: boolean; updatedAt: string }>;
   avatarEnabled?: boolean;
   avatarNotices?: AvatarNotice[];
@@ -388,9 +394,18 @@ export function createDemoTimerBackend(): TimerBackend {
       { id: 'grp-ini', name: 'Iniciantes', active: true, studentIds: ['stu-caio', 'stu-duda'] },
     ];
     const content = db.templates[0]?.content ? publicProgramContent(db.templates[0].content) : null;
+    const firstBlock = content?.blocks[0];
+    const videoLibrary: LibraryVideo[] = [
+      { id: 'vid-snatch', title: 'SNATCH', url: 'https://www.youtube.com/watch?v=exemplo-demo', active: true, createdAt: new Date().toISOString() },
+      { id: 'vid-thruster', title: 'THRUSTER', url: 'https://www.youtube.com/watch?v=exemplo-demo-2', active: true, createdAt: new Date().toISOString() },
+    ];
+    const demoVideos: WorkoutVideo[] = [
+      { title: 'SNATCH', url: videoLibrary[0]!.url, blockId: null, blockLabel: null },
+      ...(firstBlock ? [{ title: 'THRUSTER', url: videoLibrary[1]!.url, blockId: firstBlock.id, blockLabel: firstBlock.name.trim() || categoryLabel(firstBlock) }] : []),
+    ];
     const mk = (d: number, title: string, targetType: 'student' | 'group', targetId: string, targetName: string, ids: string[], done: string[]) => ({
       id: uid('wod'), date: addDays(demoToday(), d), title, notes: d === 0 ? 'Aqueça bem os ombros antes.' : '', content, targetType, targetId, targetName,
-      status: 'active' as const, createdByName: 'Coach Ana (demo)', createdAt: new Date().toISOString(),
+      status: 'active' as const, createdByName: 'Coach Ana (demo)', createdAt: new Date().toISOString(), videos: d === 0 ? demoVideos : [],
       recipients: ids.map((studentId) => ({ studentId, doneAt: done.includes(studentId) ? new Date().toISOString() : null, comment: null })),
     });
     const workouts = [
@@ -399,19 +414,25 @@ export function createDemoTimerBackend(): TimerBackend {
       mk(-2, 'Mobilidade', 'student', 'stu-bia', 'Bia Souza (demo)', ['stu-bia'], []),
       mk(-1, 'Técnica de agachamento', 'group', 'grp-ini', 'Iniciantes', ['stu-caio', 'stu-duda'], ['stu-duda']),
     ];
-    const next = { ...db, students, studentGroups, workouts };
+    const workoutComments = [
+      { id: uid('cmt'), assignmentId: workouts[0]!.id, authorKind: 'staff' as const, authorId: 'staff-demo', authorName: 'Coach Ana (demo)', blockId: null, blockLabel: null, text: 'Hoje o foco é ritmo constante. Não comecem rápido demais!', createdAt: new Date().toISOString() },
+      ...(firstBlock ? [{ id: uid('cmt'), assignmentId: workouts[0]!.id, authorKind: 'student' as const, authorId: 'stu-caio', authorName: 'Caio Lima (demo)', blockId: firstBlock.id, blockLabel: firstBlock.name.trim() || categoryLabel(firstBlock), text: 'Posso trocar por uma variação mais leve?', createdAt: new Date().toISOString() }] : []),
+    ];
+    const next = { ...db, students, studentGroups, workouts, videoLibrary, workoutComments };
     save(next);
     return next;
   };
   const studentsWithGroups = (db: DemoDb) => (db.students ?? []).map((s) => ({ ...s, groupIds: (db.studentGroups ?? []).filter((g) => g.studentIds.includes(s.id)).map((g) => g.id) }));
+  const commentCount = (db: DemoDb, id: string) => (db.workoutComments ?? []).filter((c) => c.assignmentId === id).length;
   const viewWorkouts = (db: DemoDb): WorkoutAssignment[] => (db.workouts ?? []).map((w) => ({
-    ...w, recipients: w.recipients.map((r) => ({ ...r, name: db.students?.find((s) => s.id === r.studentId)?.displayName ?? '—', status: wStatus(w.date, r.doneAt) })),
+    ...w, videos: w.videos ?? [], commentCount: commentCount(db, w.id), recipients: w.recipients.map((r) => ({ ...r, name: db.students?.find((s) => s.id === r.studentId)?.displayName ?? '—', status: wStatus(w.date, r.doneAt) })),
   }));
   const studentView = (db: DemoDb, studentId: string): StudentWorkout[] => (db.workouts ?? [])
     .filter((w) => w.status === 'active')
     .flatMap((w) => w.recipients.filter((r) => r.studentId === studentId).map((r) => ({
       id: w.id, date: w.date, title: w.title, notes: w.notes, content: w.content, targetName: w.targetName, createdByName: w.createdByName,
       status: wStatus(w.date, r.doneAt), doneAt: r.doneAt, comment: r.comment, canMark: w.date === demoToday(),
+      videos: w.videos ?? [], commentCount: commentCount(db, w.id),
     })))
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -464,7 +485,12 @@ export function createDemoTimerBackend(): TimerBackend {
         if (!ids.length) fail(400, 'O grupo não tem alunos ativos.', 'group_empty');
         targetName = g.name;
       }
-      const w = { ...input, id: uid('wod'), content: input.content ? publicProgramContent(input.content) : null, targetName, status: 'active' as const, createdByName: actor().name, createdAt: new Date().toISOString(), recipients: ids.map((studentId) => ({ studentId, doneAt: null, comment: null })) };
+      const pc = input.content ? publicProgramContent(input.content) : null;
+      const videos: WorkoutVideo[] = input.videos.map((v) => {
+        const b = v.blockId ? pc?.blocks.find((x) => x.id === v.blockId) : undefined;
+        return { title: v.title, url: v.url, blockId: b ? b.id : null, blockLabel: b ? b.name.trim() || categoryLabel(b) : null };
+      });
+      const w = { ...input, videos, id: uid('wod'), content: pc, targetName, status: 'active' as const, createdByName: actor().name, createdAt: new Date().toISOString(), recipients: ids.map((studentId) => ({ studentId, doneAt: null, comment: null })) };
       const next = { ...db, workouts: [w, ...(db.workouts ?? [])] };
       save(next);
       return delay(viewWorkouts(next).find((x) => x.id === w.id)!);
@@ -491,6 +517,39 @@ export function createDemoTimerBackend(): TimerBackend {
       const next = { ...db, workouts: db.workouts!.map((x) => (x.id !== id ? x : { ...x, recipients: x.recipients.map((r) => (r.studentId === sid ? { ...r, doneAt: done ? new Date().toISOString() : null, comment: done ? comment : null } : r)) })) };
       save(next);
       return delay(studentView(next, sid).find((x) => x.id === id)!);
+    },
+    listVideos: async () => {
+      require('students.manage');
+      return delay(studentsDb().videoLibrary ?? []);
+    },
+    saveVideo: async ({ id, ...input }) => {
+      require('students.manage');
+      const db = studentsDb();
+      const title = input.title.trim();
+      if (!/^https:\/\//i.test(input.url.trim())) fail(400, 'Use um link https.', 'invalid_request');
+      if ((db.videoLibrary ?? []).some((v) => v.title.toLowerCase() === title.toLowerCase() && v.id !== id)) fail(409, 'Já existe um vídeo com este título na biblioteca.', 'video_title_taken');
+      const prev = db.videoLibrary?.find((v) => v.id === id);
+      const video: LibraryVideo = { id: id ?? uid('vid'), title, url: input.url.trim(), active: input.active, createdAt: prev?.createdAt ?? new Date().toISOString() };
+      save({ ...db, videoLibrary: prev ? db.videoLibrary!.map((v) => (v.id === id ? video : v)) : [...(db.videoLibrary ?? []), video] });
+      return delay(video);
+    },
+    listWorkoutComments: async (id, as) => {
+      const db = studentsDb();
+      const viewer = as === 'student' ? db.students![0]!.id : 'staff-demo';
+      return delay((db.workoutComments ?? []).filter((c) => c.assignmentId === id).map(({ assignmentId: _a, authorId, ...c }) => ({ ...c, mine: authorId === viewer })));
+    },
+    addWorkoutComment: async (id, as, input) => {
+      const db = studentsDb();
+      const w = db.workouts?.find((x) => x.id === id && x.status === 'active') ?? fail(404, 'Treino não encontrado.', 'workout_not_found');
+      const text = input.text.trim();
+      if (!text) fail(400, 'Escreva o comentário.', 'invalid_request');
+      const b = input.blockId ? w.content?.blocks.find((x) => x.id === input.blockId) ?? fail(400, 'Etapa não encontrada neste treino.', 'block_not_found') : null;
+      const s = db.students![0]!;
+      const author = as === 'student' ? { authorKind: 'student' as const, authorId: s.id, authorName: s.displayName } : { authorKind: 'staff' as const, authorId: 'staff-demo', authorName: actor().name ?? 'Equipe Zero3' };
+      const c = { id: uid('cmt'), assignmentId: id, ...author, blockId: b ? b.id : null, blockLabel: b ? b.name.trim() || categoryLabel(b) : null, text: text.slice(0, 500), createdAt: new Date().toISOString() };
+      const next = { ...db, workoutComments: [...(db.workoutComments ?? []), c] };
+      save(next);
+      return delay(next.workoutComments.filter((x) => x.assignmentId === id).map(({ assignmentId: _a, authorId, ...x }) => ({ ...x, mine: authorId === author.authorId })));
     },
     me: () => delay({ role: role(), name: actor().name, memberId: memberIdForRole[role()], email: null, permissions: permissionsFor(role()), rooms: DEMO_ROOMS }),
     listMembers: () => delay(load().members),

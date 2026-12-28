@@ -172,6 +172,10 @@ export function createHttpTimerBackend(): TimerBackend {
     studentMe: () => request('GET', '/timer/student/me'),
     studentWorkouts: (from, to) => request('GET', `/timer/student/workouts${q({ from, to })}`),
     markStudentWorkout: (id, done, comment) => request('POST', `/timer/student/workouts/${id}/done`, { done, comment }),
+    listVideos: () => request('GET', '/timer/videos'),
+    saveVideo: ({ id, ...input }) => (id ? request('PATCH', `/timer/videos/${id}`, input) : request('POST', '/timer/videos', input)),
+    listWorkoutComments: (id, as) => request('GET', as === 'student' ? `/timer/student/workouts/${id}/comments` : `/timer/workouts/${id}/comments`),
+    addWorkoutComment: (id, as, input) => request('POST', as === 'student' ? `/timer/student/workouts/${id}/comments` : `/timer/workouts/${id}/comments`, input),
     listAccessRequests: (status) => request('GET', `/timer/access-requests${q({ status })}`),
     approveAccessRequest: (id, input) => request('POST', `/timer/access-requests/${encodeURIComponent(id)}/approve`, input),
     dismissAccessRequest: async (id) => {

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Send, Users } from 'lucide-react';
-import { addDays, zonedParts, type ProgramContent } from '@workspace/timer-engine';
+import { Maximize2, MessageCircle, PlayCircle, Plus, Send, Trash2, Users, Video } from 'lucide-react';
+import { addDays, categoryLabel, zonedParts, type ProgramContent } from '@workspace/timer-engine';
 import { useTimer } from '../context';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '../components/ui';
 import { SegmentedControl, StatTile } from '../components/ds';
-import type { Student, StudentGroup, WorkoutAssignment, WorkoutStatus } from '../backend/types';
+import type { LibraryVideo, Student, StudentGroup, WorkoutAssignment, WorkoutStatus } from '../backend/types';
+import { VideoLink, VideoOverlay, WorkoutTablet, videoEmbedUrl } from '../components/workout-tablet';
 
 const fmtDate = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 export const STATUS_LABEL: Record<WorkoutStatus, string> = { done: 'Fez', missed: 'Não fez', pending: 'Pendente' };
@@ -18,7 +19,7 @@ export const STATUS_CLASS: Record<WorkoutStatus, string> = {
 /** Alunos, grupos e treinos enviados pelos professores (o aluno vê no app dele). */
 export function StudentsPage() {
   const { backend } = useTimer();
-  const [tab, setTab] = useState<'treinos' | 'alunos' | 'grupos'>('treinos');
+  const [tab, setTab] = useState<'treinos' | 'alunos' | 'grupos' | 'videos'>('treinos');
   const students = useQuery({ queryKey: ['timer', backend.kind, 'students'], queryFn: () => backend.listStudents() });
   const groups = useQuery({ queryKey: ['timer', backend.kind, 'student-groups'], queryFn: () => backend.listStudentGroups() });
   return (
@@ -28,12 +29,13 @@ export function StudentsPage() {
         Quem não marcar o treino no dia aparece aqui como <b>Não fez</b>.
       </PageHeader>
       <div className="mb-4">
-        <SegmentedControl<"treinos" | "alunos" | "grupos"> label="Seção" value={tab} onChange={setTab} options={[{ value: 'treinos', label: 'Treinos enviados' }, { value: 'alunos', label: 'Alunos' }, { value: 'grupos', label: 'Grupos' }]} />
+        <SegmentedControl<"treinos" | "alunos" | "grupos" | "videos"> label="Seção" value={tab} onChange={setTab} options={[{ value: 'treinos', label: 'Treinos enviados' }, { value: 'alunos', label: 'Alunos' }, { value: 'grupos', label: 'Grupos' }, { value: 'videos', label: 'Vídeos' }]} />
       </div>
       <ErrorNote error={students.error ?? groups.error} />
       {tab === 'treinos' ? <WorkoutsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
       {tab === 'alunos' ? <StudentsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
       {tab === 'grupos' ? <GroupsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
+      {tab === 'videos' ? <VideosTab /> : null}
     </div>
   );
 }
@@ -68,7 +70,10 @@ function WorkoutsTab({ students, groups }: { students: Student[]; groups: Studen
 }
 
 function WorkoutRow({ w, today, onCancel }: { w: WorkoutAssignment; today: string; onCancel: () => void }) {
+  const { backend } = useTimer();
   const [open, setOpen] = useState(false);
+  const [tablet, setTablet] = useState(false);
+  const [video, setVideo] = useState<WorkoutAssignment['videos'][number] | null>(null);
   const done = w.recipients.filter((r) => r.status === 'done').length;
   return (
     <Card className="!p-3" data-testid="workout-row">
@@ -78,6 +83,7 @@ function WorkoutRow({ w, today, onCancel }: { w: WorkoutAssignment; today: strin
           <p className="truncate text-sm font-extrabold">{w.title}</p>
           <p className="text-xs text-[var(--z3-text-3)]">{w.targetType === 'group' ? 'Grupo' : 'Aluno'}: {w.targetName} · {done}/{w.recipients.length} fizeram{w.createdByName ? ` · por ${w.createdByName}` : ''}</p>
         </button>
+        <button className="z3-btn !min-h-8 !text-xs" onClick={() => setTablet(true)} data-testid="button-open-tablet-staff"><Maximize2 size={13} /> Abrir{w.commentCount ? <span className="ml-1 inline-flex items-center gap-0.5 text-[var(--z3-purple-ink,#6a3bd6)]"><MessageCircle size={12} />{w.commentCount}</span> : null}</button>
         {w.date >= today ? <ConfirmButton onConfirm={onCancel} confirmLabel="Cancelar envio?" testId="button-cancel-workout">Cancelar</ConfirmButton> : null}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -87,7 +93,22 @@ function WorkoutRow({ w, today, onCancel }: { w: WorkoutAssignment; today: strin
           </span>
         ))}
       </div>
+      {w.videos.length ? <div className="mt-2 flex flex-wrap gap-1.5">{w.videos.map((v, i) => <VideoLink key={`${v.url}-${i}`} video={{ title: v.blockLabel ? `${v.title} · ${v.blockLabel}` : v.title, url: v.url }} onOpen={() => setVideo(v)} />)}</div> : null}
       {open ? <WorkoutBody notes={w.notes} content={w.content} /> : null}
+      {video ? <VideoOverlay video={video} onClose={() => setVideo(null)} /> : null}
+      {tablet ? (
+        <WorkoutTablet
+          workoutId={w.id}
+          as="staff"
+          backend={backend}
+          title={w.title}
+          subtitle={`${w.date === today ? 'Hoje' : fmtDate(w.date)} · ${w.targetType === 'group' ? 'Grupo' : 'Aluno'}: ${w.targetName} · ${done}/${w.recipients.length} fizeram`}
+          notes={w.notes}
+          content={w.content}
+          videos={w.videos}
+          onClose={() => setTablet(false)}
+        />
+      ) : null}
     </Card>
   );
 }
@@ -99,7 +120,7 @@ export function WorkoutBody({ notes, content }: { notes: string; content: Progra
       {notes ? <p className="whitespace-pre-wrap rounded-xl bg-[var(--z3-surface-2,#f3f5f8)] p-3">{notes}</p> : null}
       {(content?.blocks ?? []).map((b, i) => (
         <div key={b.id} className="rounded-xl border border-[var(--z3-border)] p-3">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--z3-cyan-ink)]">{String(i + 1).padStart(2, '0')} · {b.customCategory || b.category}</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--z3-cyan-ink)]">{String(i + 1).padStart(2, '0')} · {categoryLabel(b)}</p>
           <p className="font-extrabold">{b.name || 'Etapa'}</p>
           {b.description ? <p className="mt-1 whitespace-pre-wrap text-[var(--z3-text-2)]">{b.description}</p> : null}
           {b.movements.length ? (
@@ -128,17 +149,22 @@ function SendWorkoutCard({ students, groups }: { students: Student[]; groups: St
   const [source, setSource] = useState<'texto' | 'programa' | 'modelo'>('programa');
   const [templateId, setTemplateId] = useState('');
   const [ok, setOk] = useState<string | null>(null);
+  const [videos, setVideos] = useState<Array<{ title: string; url: string; blockId: string | null }>>([]);
+  const [pickVideo, setPickVideo] = useState('');
+  const [pickBlock, setPickBlock] = useState('');
+  const library = useQuery({ queryKey: ['timer', backend.kind, 'videos'], queryFn: () => backend.listVideos() });
   const programs = useQuery({ queryKey: ['timer', backend.kind, 'programs', date, date], queryFn: () => backend.listPrograms(date, date), enabled: source === 'programa' });
   const templates = useQuery({ queryKey: ['timer', backend.kind, 'templates'], queryFn: () => backend.listTemplates(), enabled: source === 'modelo', retry: false });
   const dayProgram = (programs.data ?? []).find((p) => p.status === 'published' && p.kind === 'main') ?? (programs.data ?? []).find((p) => p.status === 'published');
   const content: ProgramContent | null = source === 'programa' ? dayProgram?.content ?? null : source === 'modelo' ? (templates.data ?? []).find((t) => t.id === templateId)?.content ?? null : null;
   const [type, id] = target.split(':') as ['student' | 'group', string];
   const send = useMutation({
-    mutationFn: () => backend.createWorkout({ date, title: title.trim() || (source === 'programa' ? dayProgram?.title ?? '' : ''), notes, content, targetType: type, targetId: id }),
+    mutationFn: () => backend.createWorkout({ date, title: title.trim() || (source === 'programa' ? dayProgram?.title ?? '' : ''), notes, content, targetType: type, targetId: id, videos: videos.filter((v) => !v.blockId || content?.blocks.some((b) => b.id === v.blockId)) }),
     onSuccess: (w) => {
       setOk(`Enviado para ${w.targetName} (${w.recipients.length} aluno${w.recipients.length === 1 ? '' : 's'}).`);
       setTitle('');
       setNotes('');
+      setVideos([]);
       qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'workouts'] });
     },
   });
@@ -172,6 +198,49 @@ function SendWorkoutCard({ students, groups }: { students: Student[]; groups: St
         </Field>
         <Field label={source === 'texto' ? 'Treino' : 'Observações para o aluno (opcional)'}>
           <textarea className="z3-input min-h-24" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder={source === 'texto' ? 'Ex.: 5 rounds: 10 burpees, 15 air squats, 200 m corrida' : ''} data-testid="workout-notes" />
+        </Field>
+        <Field label="Vídeos demonstrativos (opcional)" hint="Da biblioteca (aba Vídeos). O aluno vê um link roxo com o título e assiste por cima do treino.">
+          <div className="space-y-2" data-testid="workout-videos">
+            <div className="flex flex-wrap gap-2">
+              <select className="z3-input min-w-0 flex-1" value={pickVideo} onChange={(e) => setPickVideo(e.target.value)} data-testid="workout-video-pick">
+                <option value="">{(library.data ?? []).some((v) => v.active) ? 'Escolha um vídeo…' : 'Biblioteca vazia: cadastre na aba Vídeos'}</option>
+                {(library.data ?? []).filter((v) => v.active).map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}
+              </select>
+              <select className="z3-input min-w-0 flex-1" value={pickBlock} onChange={(e) => setPickBlock(e.target.value)} aria-label="Etapa do vídeo" data-testid="workout-video-block">
+                <option value="">Treino todo</option>
+                {(content?.blocks ?? []).map((b, i) => <option key={b.id} value={b.id}>{String(i + 1).padStart(2, '0')} · {b.name.trim() || categoryLabel(b)}</option>)}
+              </select>
+              <button
+                type="button"
+                className="z3-btn"
+                disabled={!pickVideo || videos.length >= 20}
+                onClick={() => {
+                  const v = library.data?.find((x) => x.id === pickVideo);
+                  if (!v) return;
+                  setVideos([...videos, { title: v.title, url: v.url, blockId: pickBlock || null }]);
+                  setPickVideo('');
+                }}
+                data-testid="button-attach-video"
+              >
+                <Plus size={14} /> Anexar
+              </button>
+            </div>
+            {videos.length ? (
+              <ul className="space-y-1">
+                {videos.map((v, i) => {
+                  const block = v.blockId ? content?.blocks.find((b) => b.id === v.blockId) : null;
+                  return (
+                    <li key={`${v.url}-${i}`} className="flex items-center gap-2 text-xs">
+                      <PlayCircle size={14} className="shrink-0 text-[var(--z3-purple,#8455ea)]" />
+                      <span className="min-w-0 flex-1 truncate font-semibold">{v.title}</span>
+                      <span className="shrink-0 text-[var(--z3-text-3)]">{v.blockId ? (block ? block.name.trim() || categoryLabel(block) : 'etapa fora deste treino') : 'treino todo'}</span>
+                      <button type="button" className="grid h-7 w-7 place-items-center rounded-full hover:bg-red-50" onClick={() => setVideos(videos.filter((_, j) => j !== i))} aria-label={`Remover ${v.title}`}><Trash2 size={13} /></button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
         </Field>
         <ErrorNote error={send.error} />
         {ok ? <p className="text-xs font-semibold text-emerald-700" role="status">{ok}</p> : null}
@@ -289,6 +358,60 @@ function GroupsTab({ students, groups }: { students: Student[]; groups: StudentG
           ))}
         </ul>
       </Card>
+    </div>
+  );
+}
+
+/** Biblioteca de vídeos: salva "SNATCH" → link uma vez e reutiliza em qualquer treino. */
+function VideosTab() {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const library = useQuery({ queryKey: ['timer', backend.kind, 'videos'], queryFn: () => backend.listVideos() });
+  const [edit, setEdit] = useState<{ id?: string; title: string; url: string; active: boolean }>({ title: '', url: '', active: true });
+  const [preview, setPreview] = useState<LibraryVideo | null>(null);
+  const [query, setQuery] = useState('');
+  const save = useMutation({
+    mutationFn: () => backend.saveVideo({ ...edit, title: edit.title.trim().toUpperCase(), url: edit.url.trim() }),
+    onSuccess: () => {
+      setEdit({ title: '', url: '', active: true });
+      qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'videos'] });
+    },
+  });
+  const url = edit.url.trim();
+  const urlHint = !url ? 'YouTube, Shorts ou Vimeo abrem dentro do app; outros links abrem no navegador.' : !/^https:\/\//i.test(url) ? 'Use um link que comece com https://' : videoEmbedUrl(url) ? 'Link reconhecido: abre dentro do app.' : 'Este link abre no navegador do aluno.';
+  const shown = (library.data ?? []).filter((v) => v.title.toLowerCase().includes(query.toLowerCase()));
+  return (
+    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+      <Card data-testid="video-form">
+        <p className="mb-3 text-sm font-extrabold">{edit.id ? 'Editar vídeo' : 'Novo vídeo na biblioteca'}</p>
+        <div className="space-y-3">
+          <Field label="Título (nome do movimento)"><input className="z3-input uppercase" value={edit.title} maxLength={60} placeholder="Ex.: SNATCH" onChange={(e) => setEdit({ ...edit, title: e.target.value })} data-testid="video-title" /></Field>
+          <Field label="Link do vídeo" hint={urlHint}><input type="url" className="z3-input" value={edit.url} maxLength={500} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => setEdit({ ...edit, url: e.target.value })} data-testid="video-url" /></Field>
+          {edit.id ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Disponível para anexar</label> : null}
+          <ErrorNote error={save.error} />
+          <div className="flex gap-2">
+            <button className="z3-btn z3-btn-primary flex-1" disabled={!edit.title.trim() || !/^https:\/\//i.test(url) || save.isPending} onClick={() => save.mutate()} data-testid="button-save-video"><Plus size={15} /> {edit.id ? 'Salvar' : 'Salvar na biblioteca'}</button>
+            {edit.id ? <button className="z3-btn" onClick={() => setEdit({ title: '', url: '', active: true })}>Cancelar</button> : null}
+          </div>
+        </div>
+      </Card>
+      <Card>
+        <input className="z3-input mb-3" placeholder="Buscar vídeo" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <ErrorNote error={library.error} />
+        {shown.length === 0 && !library.isLoading ? <EmptyState icon={<Video size={20} />} title="Nenhum vídeo na biblioteca" /> : null}
+        <ul className="divide-y divide-[var(--z3-border)]" data-testid="videos-list">
+          {shown.map((v) => (
+            <li key={v.id} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <div className={v.active ? '' : 'opacity-50'}><VideoLink video={v} onOpen={() => setPreview(v)} /></div>
+                <p className="mt-0.5 truncate text-[11px] text-[var(--z3-text-3)]">{v.url}{v.active ? '' : ' · indisponível'}</p>
+              </div>
+              <button className="z3-btn !min-h-8 !text-xs" onClick={() => setEdit({ id: v.id, title: v.title, url: v.url, active: v.active })}>Editar</button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      {preview ? <VideoOverlay video={preview} onClose={() => setPreview(null)} /> : null}
     </div>
   );
 }

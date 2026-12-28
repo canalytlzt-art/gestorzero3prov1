@@ -1,4 +1,4 @@
-import { DATE_RE, addDays, isValidDate, programContentSchema, publicProgramContent, type ProgramContent, zonedParts } from "@workspace/timer-engine";
+import { DATE_RE, addDays, categoryLabel, isValidDate, programContentSchema, publicProgramContent, type ProgramContent, zonedParts } from "@workspace/timer-engine";
 import { z } from "zod";
 import { apiError, json, readJson } from "../http";
 import type { AuthContext, WorkerEnv } from "../types";
@@ -14,6 +14,10 @@ import { audit, httpError } from "./store";
  * - O aluno não é um perfil do Timer: só usa as rotas /timer/student/*, nunca salas, TV ou aulas.
  * - Situação de cada treino: "done" (concluído), "missed" (o dia passou sem conclusão, horário de
  *   Brasília) ou "pending". O aluno só marca no próprio dia; depois disso fica registrado como não feito.
+ * - Vídeos: biblioteca reutilizável (timer_videos). No envio os vídeos escolhidos são congelados no
+ *   treino (videos_json), gerais ou de uma etapa. Só links https.
+ * - Comentários: gerais ou de uma etapa (o nome da etapa é resolvido no servidor a partir do treino).
+ *   Todos os alunos que receberam o treino e a equipe veem. Não geram notificação (sem "flood").
  */
 
 export type WorkoutStatus = "pending" | "done" | "missed";
@@ -27,6 +31,9 @@ export interface Student {
   groupIds: string[];
   createdAt: string;
 }
+export interface WorkoutVideo { title: string; url: string; blockId: string | null; blockLabel: string | null }
+export interface LibraryVideo { id: string; title: string; url: string; active: boolean; createdAt: string }
+export interface WorkoutComment { id: string; authorKind: "student" | "staff"; authorName: string; mine: boolean; blockId: string | null; blockLabel: string | null; text: string; createdAt: string }
 export interface StudentGroup { id: string; name: string; active: boolean; studentIds: string[] }
 export interface WorkoutRecipient { studentId: string; name: string; status: WorkoutStatus; doneAt: string | null; comment: string | null }
 export interface WorkoutAssignment {
@@ -41,6 +48,8 @@ export interface WorkoutAssignment {
   status: "active" | "cancelled";
   createdByName: string | null;
   createdAt: string;
+  videos: WorkoutVideo[];
+  commentCount: number;
   recipients: WorkoutRecipient[];
 }
 export interface StudentWorkout {
@@ -55,11 +64,15 @@ export interface StudentWorkout {
   doneAt: string | null;
   comment: string | null;
   canMark: boolean;
+  videos: WorkoutVideo[];
+  commentCount: number;
 }
 
 const nowIso = () => new Date().toISOString();
 const newId = () => crypto.randomUUID();
 const today = () => zonedParts(Date.now()).date;
+/** Nome da equipe exibido ao aluno: o do profissional; administradores aparecem como "Equipe Zero3" (sem expor e-mail). */
+const staffName = (actor: TimerActor) => (actor.role === "admin" ? "Equipe Zero3" : actor.name?.trim() || "Equipe Zero3");
 
 export function workoutStatus(date: string, doneAt: string | null, todayDate = today()): WorkoutStatus {
   if (doneAt) return "done";
@@ -163,6 +176,87 @@ export async function saveGroup(env: WorkerEnv, input: z.output<typeof groupInpu
   return (await listGroups(env)).find((g) => g.id === id)!;
 }
 
+// ------------------------------------------------------------------ biblioteca de vídeos
+
+const httpsUrl = z.string().trim().max(500).url("Informe um link válido.").refine((u) => /^https:\/\//i.test(u), "Use um link https.");
+const videoInput = z.object({
+  title: z.string().trim().min(1, "Informe o título do vídeo.").max(60),
+  url: httpsUrl,
+  active: z.boolean().default(true),
+});
+
+export async function listVideos(env: WorkerEnv): Promise<LibraryVideo[]> {
+  const { results = [] } = await env.DB.prepare("SELECT id, title, url, active, created_at FROM timer_videos ORDER BY title COLLATE NOCASE").all<{ id: string; title: string; url: string; active: number; created_at: string }>();
+  return results.map((v) => ({ id: v.id, title: v.title, url: v.url, active: v.active === 1, createdAt: v.created_at }));
+}
+
+export async function saveVideo(env: WorkerEnv, input: z.output<typeof videoInput> & { id?: string }, actorId: string): Promise<LibraryVideo> {
+  const taken = await env.DB.prepare("SELECT id FROM timer_videos WHERE title = ? COLLATE NOCASE").bind(input.title).first<{ id: string }>();
+  if (taken && taken.id !== input.id) throw httpError(409, "Já existe um vídeo com este título na biblioteca.", "video_title_taken");
+  const ts = nowIso();
+  let id = input.id;
+  if (id) {
+    const res = await env.DB.prepare("UPDATE timer_videos SET title = ?, url = ?, active = ?, updated_at = ? WHERE id = ?").bind(input.title, input.url, input.active ? 1 : 0, ts, id).run();
+    if (!res.meta?.changes) throw httpError(404, "Vídeo não encontrado.", "video_not_found");
+  } else {
+    id = newId();
+    await env.DB.prepare("INSERT INTO timer_videos (id, title, url, active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, input.title, input.url, input.active ? 1 : 0, actorId, ts, ts).run();
+  }
+  return (await listVideos(env)).find((v) => v.id === id)!;
+}
+
+const parseVideos = (text: string | null): WorkoutVideo[] => {
+  if (!text) return [];
+  try {
+    const list = JSON.parse(text);
+    return Array.isArray(list) ? list.filter((v) => v && typeof v.url === "string" && typeof v.title === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+const blockLabelOf = (content: ProgramContent | null, blockId: string | null): string | null => {
+  if (!blockId || !content) return null;
+  const block = content.blocks.find((b) => b.id === blockId);
+  return block ? block.name.trim() || categoryLabel(block) : null;
+};
+
+// ------------------------------------------------------------------ comentários
+
+const commentInput = z.object({
+  text: z.string().trim().min(1, "Escreva o comentário.").max(500),
+  blockId: z.string().max(64).nullable().default(null),
+});
+const MAX_COMMENTS_PER_WORKOUT = 300;
+
+type CommentRow = { id: string; author_kind: "student" | "staff"; author_id: string; author_name: string; block_id: string | null; block_label: string | null; text: string; created_at: string };
+
+export async function listComments(env: WorkerEnv, assignmentId: string, viewerId: string): Promise<WorkoutComment[]> {
+  const { results = [] } = await env.DB.prepare("SELECT * FROM timer_workout_comments WHERE assignment_id = ? ORDER BY created_at, id").bind(assignmentId).all<CommentRow>();
+  return results.map((c) => ({ id: c.id, authorKind: c.author_kind, authorName: c.author_name, mine: c.author_id === viewerId, blockId: c.block_id, blockLabel: c.block_label, text: c.text, createdAt: c.created_at }));
+}
+
+async function addComment(env: WorkerEnv, assignmentId: string, input: z.output<typeof commentInput>, author: { kind: "student" | "staff"; id: string; name: string }): Promise<WorkoutComment[]> {
+  const a = await env.DB.prepare("SELECT content_json FROM timer_workout_assignments WHERE id = ? AND status = 'active'").bind(assignmentId).first<{ content_json: string | null }>();
+  if (!a) throw httpError(404, "Treino não encontrado.", "workout_not_found");
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM timer_workout_comments WHERE assignment_id = ?").bind(assignmentId).first<{ n: number }>();
+  if ((count?.n ?? 0) >= MAX_COMMENTS_PER_WORKOUT) throw httpError(409, "Este treino atingiu o limite de comentários.", "comments_full");
+  const label = blockLabelOf(parseContent(a.content_json), input.blockId);
+  if (input.blockId && !label) throw httpError(400, "Etapa não encontrada neste treino.", "block_not_found");
+  await env.DB.prepare("INSERT INTO timer_workout_comments (id, assignment_id, author_kind, author_id, author_name, block_id, block_label, text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(newId(), assignmentId, author.kind, author.id, author.name, input.blockId, label, input.text, nowIso()).run();
+  return listComments(env, assignmentId, author.id);
+}
+
+async function commentCounts(env: WorkerEnv, ids: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (!ids.length) return map;
+  const { results = [] } = await env.DB.prepare(`SELECT assignment_id, COUNT(*) AS n FROM timer_workout_comments WHERE assignment_id IN (${ids.map(() => "?").join(",")}) GROUP BY assignment_id`)
+    .bind(...ids).all<{ assignment_id: string; n: number }>();
+  for (const r of results) map.set(r.assignment_id, r.n);
+  return map;
+}
+
 // ------------------------------------------------------------------ treinos enviados
 
 const assignmentInput = z.object({
@@ -172,11 +266,12 @@ const assignmentInput = z.object({
   content: programContentSchema.nullable().default(null),
   targetType: z.enum(["student", "group"]),
   targetId: z.string().min(1).max(64),
+  videos: z.array(z.object({ title: z.string().trim().min(1).max(60), url: httpsUrl, blockId: z.string().max(64).nullable().default(null) })).max(20).default([]),
 });
 
 type AssignmentRow = {
   id: string; workout_date: string; title: string; notes: string; content_json: string | null; target_type: "student" | "group"; target_id: string;
-  target_name: string; status: "active" | "cancelled"; created_by_name: string | null; created_at: string;
+  target_name: string; status: "active" | "cancelled"; created_by_name: string | null; created_at: string; videos_json: string | null;
 };
 const parseContent = (text: string | null): ProgramContent | null => {
   if (!text) return null;
@@ -210,11 +305,17 @@ export async function createAssignment(env: WorkerEnv, input: z.output<typeof as
   const id = newId();
   const ts = nowIso();
   // O aluno vê só o conteúdo público (sem notas e anexos internos da equipe).
-  const content = input.content ? JSON.stringify(publicProgramContent(input.content)) : null;
+  const publicContent = input.content ? publicProgramContent(input.content) : null;
+  const content = publicContent ? JSON.stringify(publicContent) : null;
+  // Vídeo de etapa só vale se a etapa existir no treino; senão vira vídeo geral.
+  const videos: WorkoutVideo[] = input.videos.map((v) => {
+    const blockLabel = blockLabelOf(publicContent, v.blockId);
+    return { title: v.title, url: v.url, blockId: blockLabel ? v.blockId : null, blockLabel };
+  });
   await env.DB.prepare(
-    `INSERT INTO timer_workout_assignments (id, workout_date, title, notes, content_json, target_type, target_id, target_name, status, created_by, created_by_name, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
-  ).bind(id, input.date, input.title, input.notes, content, input.targetType, input.targetId, targetName, actor.userId, actor.name, ts, ts).run();
+    `INSERT INTO timer_workout_assignments (id, workout_date, title, notes, content_json, target_type, target_id, target_name, status, created_by, created_by_name, created_at, updated_at, videos_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
+  ).bind(id, input.date, input.title, input.notes, content, input.targetType, input.targetId, targetName, actor.userId, staffName(actor), ts, ts, videos.length ? JSON.stringify(videos) : null).run();
   for (const studentId of studentIds) {
     await env.DB.prepare("INSERT OR IGNORE INTO timer_workout_recipients (assignment_id, student_id) VALUES (?, ?)").bind(id, studentId).run();
   }
@@ -232,9 +333,11 @@ export async function listAssignments(env: WorkerEnv, from: string, to: string):
      WHERE a.workout_date BETWEEN ? AND ? ORDER BY s.display_name COLLATE NOCASE`,
   ).bind(from, to).all<{ assignment_id: string; student_id: string; done_at: string | null; comment: string | null; display_name: string }>();
   const day = today();
+  const counts = await commentCounts(env, results.map((a) => a.id));
   return results.map((a) => ({
     id: a.id, date: a.workout_date, title: a.title, notes: a.notes, content: parseContent(a.content_json), targetType: a.target_type, targetId: a.target_id,
     targetName: a.target_name, status: a.status, createdByName: a.created_by_name, createdAt: a.created_at,
+    videos: parseVideos(a.videos_json), commentCount: counts.get(a.id) ?? 0,
     recipients: recs.filter((r) => r.assignment_id === a.id).map((r) => ({
       studentId: r.student_id, name: r.display_name, status: workoutStatus(a.workout_date, r.done_at, day), doneAt: r.done_at, comment: r.comment,
     })),
@@ -248,7 +351,7 @@ export async function routeStudentsStaff(request: Request, env: WorkerEnv, actor
   const seg = path.split("/").filter(Boolean);
   const method = request.method;
   const url = new URL(request.url);
-  if (!["students", "student-groups", "workouts"].includes(seg[1] ?? "")) return null;
+  if (!["students", "student-groups", "workouts", "videos"].includes(seg[1] ?? "")) return null;
   const denied = deny();
   if (denied) return denied;
 
@@ -280,6 +383,21 @@ export async function routeStudentsStaff(request: Request, env: WorkerEnv, actor
       await audit(env, { actorId: actor.userId, actorName: actor.name, action: "workout.assign", summary: `Treino "${created.title}" enviado para ${created.targetName} (${created.date})`, after: { id: created.id, recipients: created.recipients.length } });
       return json(created, 201);
     }
+  }
+  if (path === "/timer/videos") {
+    if (method === "GET") return json(await listVideos(env));
+    if (method === "POST") {
+      const created = await saveVideo(env, await parse(request, videoInput), actor.userId);
+      await audit(env, { actorId: actor.userId, actorName: actor.name, action: "video.create", summary: `Vídeo salvo na biblioteca: ${created.title}`, after: { id: created.id } });
+      return json(created, 201);
+    }
+  }
+  if (seg[1] === "videos" && seg[2] && seg.length === 3 && method === "PATCH") {
+    return json(await saveVideo(env, { id: seg[2], ...(await parse(request, videoInput)) }, actor.userId));
+  }
+  if (seg[1] === "workouts" && seg[2] && seg[3] === "comments" && seg.length === 4) {
+    if (method === "GET") return json(await listComments(env, seg[2], actor.userId));
+    if (method === "POST") return json(await addComment(env, seg[2], await parse(request, commentInput), { kind: "staff", id: actor.userId, name: staffName(actor) }), 201);
   }
   if (seg[1] === "workouts" && seg[2] && seg[3] === "cancel" && seg.length === 4 && method === "POST") {
     const res = await env.DB.prepare("UPDATE timer_workout_assignments SET status = 'cancelled', updated_at = ? WHERE id = ?").bind(nowIso(), seg[2]).run();
@@ -318,10 +436,11 @@ export async function studentWorkouts(env: WorkerEnv, studentId: string, from: s
      WHERE r.student_id = ? AND a.status = 'active' AND a.workout_date BETWEEN ? AND ? ORDER BY a.workout_date DESC, a.created_at DESC`,
   ).bind(studentId, from, to).all<AssignmentRow & { done_at: string | null; comment: string | null }>();
   const day = today();
+  const counts = await commentCounts(env, results.map((a) => a.id));
   return results.map((a) => ({
     id: a.id, date: a.workout_date, title: a.title, notes: a.notes, content: parseContent(a.content_json), targetName: a.target_name,
     createdByName: a.created_by_name, status: workoutStatus(a.workout_date, a.done_at, day), doneAt: a.done_at, comment: a.comment,
-    canMark: a.workout_date === day,
+    canMark: a.workout_date === day, videos: parseVideos(a.videos_json), commentCount: counts.get(a.id) ?? 0,
   }));
 }
 
@@ -348,6 +467,15 @@ export async function handleStudentRequest(request: Request, env: WorkerEnv, aut
     return json(await studentWorkouts(env, student.id, from, to));
   }
   const seg = path.split("/").filter(Boolean); // ["timer","student","workouts",id,"done"]
+  if (seg[2] === "workouts" && seg[3] && seg[4] === "comments" && seg.length === 5) {
+    // Só quem recebeu o treino lê e comenta.
+    const recipient = await env.DB.prepare(
+      "SELECT 1 AS ok FROM timer_workout_recipients r JOIN timer_workout_assignments a ON a.id = r.assignment_id WHERE r.assignment_id = ? AND r.student_id = ? AND a.status = 'active'",
+    ).bind(seg[3], student.id).first<{ ok: number }>();
+    if (!recipient) return apiError(404, "Treino não encontrado.", "workout_not_found");
+    if (method === "GET") return json(await listComments(env, seg[3], student.id));
+    if (method === "POST") return json(await addComment(env, seg[3], await parse(request, commentInput), { kind: "student", id: student.id, name: student.display_name }), 201);
+  }
   if (seg[2] === "workouts" && seg[3] && seg[4] === "done" && seg.length === 5 && method === "POST") {
     const input = await parse(request, z.object({ done: z.boolean(), comment: z.string().trim().max(400).nullable().default(null) }));
     const row = await env.DB.prepare(

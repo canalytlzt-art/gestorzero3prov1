@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
-import { zonedParts } from '@workspace/timer-engine';
+import { Check, ChevronLeft, ChevronRight, LogOut, Maximize2, MessageCircle, PlayCircle } from 'lucide-react';
+import { categoryLabel, zonedParts } from '@workspace/timer-engine';
 import { BrandLogo } from '@/components/brand-logo';
 import type { StudentWorkout, TimerBackend } from '../backend/types';
 import { ErrorNote } from '../components/ui';
-import { STATUS_CLASS, STATUS_LABEL, WorkoutBody } from './students';
+import { VideoLink, VideoOverlay, WorkoutTablet } from '../components/workout-tablet';
+import { STATUS_CLASS, STATUS_LABEL } from './students';
 
 const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -56,7 +57,7 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
           {onSignOut ? <button onClick={onSignOut} className="grid h-9 w-9 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Sair da conta" data-testid="student-sign-out"><LogOut size={16} /></button> : null}
         </div>
         <div className="mx-auto mt-4 flex max-w-xl items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--z3-cyan,#04bedf)] text-lg font-extrabold text-[#15171d]">{(me.data?.name ?? '?').slice(0, 1).toUpperCase()}</span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#04bedf] to-[#8455ea] text-lg font-extrabold text-white ring-2 ring-white/15">{(me.data?.name ?? '?').slice(0, 1).toUpperCase()}</span>
           <div className="min-w-0">
             <p className="truncate text-lg font-extrabold" data-testid="student-name">{me.data?.name ?? 'Carregando…'}</p>
             <p className="truncate text-xs text-white/60">{me.data?.groups.length ? me.data.groups.join(' · ') : 'Aluno Zero3 PRO'}</p>
@@ -126,31 +127,70 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
   );
 }
 
-function WorkoutCard({ w, backend, onSaved }: { w: StudentWorkout; backend: TimerBackend; onSaved: () => void }) {
+function MarkControls({ w, backend, onSaved }: { w: StudentWorkout; backend: TimerBackend; onSaved: () => void }) {
   const [comment, setComment] = useState(w.comment ?? '');
   const mark = useMutation({ mutationFn: (done: boolean) => backend.markStudentWorkout(w.id, done, comment.trim() || null), onSuccess: onSaved });
+  if (!w.canMark) return w.comment ? <p className="text-xs text-[var(--z3-text-2)]">💬 {w.comment}</p> : null;
   return (
-    <article className="rounded-2xl border border-[var(--z3-border)] bg-white p-4" data-testid="student-workout">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-extrabold">{w.title}</p>
-          <p className="text-xs text-[var(--z3-text-3)]">{w.createdByName ? `${w.createdByName} · ` : ''}{w.targetName}</p>
-        </div>
-        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[w.status]}`} data-testid="student-workout-status">{STATUS_LABEL[w.status]}</span>
-      </div>
-      <WorkoutBody notes={w.notes} content={w.content} />
-      {w.canMark ? (
-        <div className="mt-3 space-y-2">
-          {w.status !== 'done' ? <input className="z3-input" placeholder="Comentário (opcional): carga, tempo, como foi…" value={comment} maxLength={400} onChange={(e) => setComment(e.target.value)} /> : w.comment ? <p className="text-xs text-[var(--z3-text-2)]">💬 {w.comment}</p> : null}
-          <ErrorNote error={mark.error} />
-          {w.status === 'done' ? (
-            <button className="z3-btn w-full" disabled={mark.isPending} onClick={() => mark.mutate(false)} data-testid="button-unmark-workout">Desmarcar</button>
-          ) : (
-            <button className="z3-btn z3-btn-primary w-full" disabled={mark.isPending} onClick={() => mark.mutate(true)} data-testid="button-mark-workout"><Check size={16} /> Marcar como concluído</button>
-          )}
-        </div>
-      ) : w.comment ? <p className="mt-2 text-xs text-[var(--z3-text-2)]">💬 {w.comment}</p> : null}
-    </article>
+    <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+      {w.status !== 'done' ? <input className="z3-input" placeholder="Como foi? Carga, tempo… (opcional)" value={comment} maxLength={400} onChange={(e) => setComment(e.target.value)} /> : w.comment ? <p className="text-xs text-[var(--z3-text-2)]">💬 {w.comment}</p> : null}
+      <ErrorNote error={mark.error} />
+      {w.status === 'done' ? (
+        <button className="z3-btn w-full" disabled={mark.isPending} onClick={() => mark.mutate(false)} data-testid="button-unmark-workout">Desmarcar</button>
+      ) : (
+        <button className="z3-btn z3-btn-primary w-full" disabled={mark.isPending} onClick={() => mark.mutate(true)} data-testid="button-mark-workout"><Check size={16} /> Marcar como concluído</button>
+      )}
+    </div>
   );
 }
 
+/** Resumo do treino; tocar abre o "tablet" (tela cheia, com vídeos e comentários). */
+function WorkoutCard({ w, backend, onSaved }: { w: StudentWorkout; backend: TimerBackend; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [video, setVideo] = useState<StudentWorkout['videos'][number] | null>(null);
+  const blocks = w.content?.blocks ?? [];
+  const status = <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[w.status]}`} data-testid="student-workout-status">{STATUS_LABEL[w.status]}</span>;
+  return (
+    <article className="overflow-hidden rounded-2xl border border-[var(--z3-border)] bg-white" data-testid="student-workout">
+      <button type="button" className="block w-full p-4 text-left transition hover:bg-[var(--z3-bg,#f3f5f8)]/60" onClick={() => setOpen(true)} data-testid="button-open-tablet">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-extrabold">{w.title}</p>
+            <p className="text-xs text-[var(--z3-text-3)]">{w.createdByName ? `${w.createdByName} · ` : ''}{w.targetName}</p>
+          </div>
+          {status}
+        </div>
+        {blocks.length ? (
+          <ol className="mt-3 flex flex-wrap gap-1.5">
+            {blocks.map((b, i) => <li key={b.id} className="rounded-lg bg-[var(--z3-bg,#f3f5f8)] px-2 py-1 text-[11px] font-semibold"><span className="mr-1 text-[var(--z3-cyan-ink,#056f83)]">{String(i + 1).padStart(2, '0')}</span>{b.name || categoryLabel(b)}</li>)}
+          </ol>
+        ) : w.notes ? <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm text-[var(--z3-text-2)]">{w.notes}</p> : null}
+        <p className="mt-3 flex flex-wrap items-center gap-3 text-xs font-semibold text-[var(--z3-text-2)]">
+          <span className="inline-flex items-center gap-1 text-[var(--z3-cyan-ink,#056f83)]"><Maximize2 size={13} /> Abrir treino</span>
+          {w.videos.length ? <span className="inline-flex items-center gap-1 text-[var(--z3-purple-ink,#6a3bd6)]"><PlayCircle size={13} /> {w.videos.length} vídeo{w.videos.length === 1 ? '' : 's'}</span> : null}
+          <span className="inline-flex items-center gap-1"><MessageCircle size={13} /> {w.commentCount ? `${w.commentCount} comentário${w.commentCount === 1 ? '' : 's'}` : 'Comentar'}</span>
+        </p>
+      </button>
+      {w.videos.length ? (
+        <div className="flex flex-wrap gap-1.5 px-4 pb-3">{w.videos.map((v, i) => <VideoLink key={`${v.url}-${i}`} video={v} onOpen={() => setVideo(v)} />)}</div>
+      ) : null}
+      <div className="px-4 pb-4"><MarkControls w={w} backend={backend} onSaved={onSaved} /></div>
+      {video ? <VideoOverlay video={video} onClose={() => setVideo(null)} /> : null}
+      {open ? (
+        <WorkoutTablet
+          workoutId={w.id}
+          as="student"
+          backend={backend}
+          title={w.title}
+          subtitle={[fmtLong(w.date), w.createdByName, w.targetName].filter(Boolean).join(' · ')}
+          badge={status}
+          notes={w.notes}
+          content={w.content}
+          videos={w.videos}
+          footer={<MarkControls w={w} backend={backend} onSaved={onSaved} />}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </article>
+  );
+}

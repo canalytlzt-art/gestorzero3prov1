@@ -272,18 +272,26 @@ export interface CommandResponse {
 export type WorkoutStatus = 'pending' | 'done' | 'missed';
 export interface Student { id: string; displayName: string; email: string; active: boolean; linked: boolean; groupIds: string[]; createdAt: string }
 export interface StudentGroup { id: string; name: string; active: boolean; studentIds: string[] }
+/** Vídeo anexado ao treino (geral quando blockId é null). */
+export interface WorkoutVideo { title: string; url: string; blockId: string | null; blockLabel: string | null }
+/** Vídeo da biblioteca reutilizável ("SNATCH" → link). */
+export interface LibraryVideo { id: string; title: string; url: string; active: boolean; createdAt: string }
+/** Comentário geral (blockId null) ou de uma etapa; visível a todos que receberam o treino. */
+export interface WorkoutComment { id: string; authorKind: 'student' | 'staff'; authorName: string; mine: boolean; blockId: string | null; blockLabel: string | null; text: string; createdAt: string }
 export interface WorkoutRecipient { studentId: string; name: string; status: WorkoutStatus; doneAt: string | null; comment: string | null }
 export interface WorkoutAssignment {
   id: string; date: string; title: string; notes: string; content: ProgramContent | null;
   targetType: 'student' | 'group'; targetId: string; targetName: string; status: 'active' | 'cancelled';
   createdByName: string | null; createdAt: string; recipients: WorkoutRecipient[];
+  videos: WorkoutVideo[]; commentCount: number;
 }
 export interface StudentMe { id: string; name: string; email: string; groups: string[]; today: string }
 export interface StudentWorkout {
   id: string; date: string; title: string; notes: string; content: ProgramContent | null; targetName: string;
   createdByName: string | null; status: WorkoutStatus; doneAt: string | null; comment: string | null; canMark: boolean;
+  videos: WorkoutVideo[]; commentCount: number;
 }
-export type WorkoutInput = { date: string; title: string; notes: string; content: ProgramContent | null; targetType: 'student' | 'group'; targetId: string };
+export type WorkoutInput = { date: string; title: string; notes: string; content: ProgramContent | null; targetType: 'student' | 'group'; targetId: string; videos: Array<{ title: string; url: string; blockId: string | null }> };
 
 export interface TimerBackend {
   listStudents(): Promise<Student[]>;
@@ -296,6 +304,11 @@ export interface TimerBackend {
   studentMe(): Promise<StudentMe>;
   studentWorkouts(from: string, to: string): Promise<StudentWorkout[]>;
   markStudentWorkout(id: string, done: boolean, comment: string | null): Promise<StudentWorkout>;
+  listVideos(): Promise<LibraryVideo[]>;
+  saveVideo(input: { id?: string; title: string; url: string; active: boolean }): Promise<LibraryVideo>;
+  /** Comentários do treino: `as` = 'staff' (Gestor) ou 'student' (app do aluno). */
+  listWorkoutComments(id: string, as: 'staff' | 'student'): Promise<WorkoutComment[]>;
+  addWorkoutComment(id: string, as: 'staff' | 'student', input: { text: string; blockId: string | null }): Promise<WorkoutComment[]>;
   readonly kind: 'http' | 'demo';
   me(): Promise<TimerMe>;
   listMembers(): Promise<Member[]>;

@@ -97,4 +97,53 @@ describe("Alunos e treinos enviados", () => {
     await call(admin, "PATCH", `/timer/students/${bia.id}`, { displayName: "Bia", email: "bia@example.invalid", active: false });
     expect((await asUser(linkedOnly, "GET", "/timer/student/me")).data.code).toBe("student_inactive");
   });
+
+  it("biblioteca de vídeos, vídeos no treino e comentários gerais e por etapa visíveis a quem recebeu", async () => {
+    const snatch = await call(coach, "POST", "/timer/videos", { title: "SNATCH", url: "https://www.youtube.com/watch?v=abcdefghijk" });
+    expect(snatch.status).toBe(201);
+    expect((await call(coach, "POST", "/timer/videos", { title: "snatch", url: "https://youtu.be/x" })).status).toBe(409);
+    expect((await call(coach, "POST", "/timer/videos", { title: "HTTP", url: "http://exemplo.invalid/v" })).status).toBe(400);
+    expect((await call(display, "GET", "/timer/videos")).status).toBe(403);
+    expect((await call(coach, "GET", "/timer/videos")).data.map((v: any) => v.title)).toContain("SNATCH");
+
+    const duda = (await call(admin, "POST", "/timer/students", { displayName: "Duda", email: "duda@example.invalid" })).data;
+    const enzo = (await call(admin, "POST", "/timer/students", { displayName: "Enzo", email: "enzo@example.invalid" })).data;
+    const fora = (await call(admin, "POST", "/timer/students", { displayName: "Fora", email: "fora@example.invalid" })).data;
+    const grupo = (await call(admin, "POST", "/timer/student-groups", { name: "Turma 7h", studentIds: [duda.id, enzo.id] })).data;
+    const sent = await call(admin, "POST", "/timer/workouts", {
+      date: today, title: "Técnica", targetType: "group", targetId: grupo.id, content: { blocks: [block] },
+      videos: [{ title: "SNATCH", url: snatch.data.url, blockId: "b1" }, { title: "Geral", url: "https://vimeo.com/123456789", blockId: "nao-existe" }],
+    });
+    expect(sent.status).toBe(201);
+    expect(sent.data.videos).toEqual([
+      { title: "SNATCH", url: snatch.data.url, blockId: "b1", blockLabel: "WOD" },
+      { title: "Geral", url: "https://vimeo.com/123456789", blockId: null, blockLabel: null },
+    ]);
+    // Administrador aparece ao aluno como "Equipe Zero3" (sem expor o e-mail).
+    expect(sent.data.createdByName).toBe("Equipe Zero3");
+
+    const dudaAuth: AuthContext = { userId: "clerk_duda", email: "duda@example.invalid", authorized: false };
+    const enzoAuth: AuthContext = { userId: "clerk_enzo", email: "enzo@example.invalid", authorized: false };
+    const foraAuth: AuthContext = { userId: "clerk_fora", email: "fora@example.invalid", authorized: false };
+    const id = sent.data.id;
+    const c1 = await asUser(dudaAuth, "POST", `/timer/student/workouts/${id}/comments`, { text: "Posso usar a barra de 15 kg?", blockId: "b1" });
+    expect(c1.status).toBe(201);
+    expect(c1.data[0]).toMatchObject({ authorKind: "student", authorName: "Duda", mine: true, blockId: "b1", blockLabel: "WOD" });
+    expect((await asUser(dudaAuth, "POST", `/timer/student/workouts/${id}/comments`, { text: "x", blockId: "zzz" })).status).toBe(400);
+    expect((await asUser(dudaAuth, "POST", `/timer/student/workouts/${id}/comments`, { text: "   " })).status).toBe(400);
+    await call(coach, "POST", `/timer/workouts/${id}/comments`, { text: "Pode sim!", blockId: null });
+
+    // O colega do grupo vê tudo; quem não recebeu o treino não vê.
+    const seen = (await asUser(enzoAuth, "GET", `/timer/student/workouts/${id}/comments`)).data;
+    expect(seen.map((c: any) => `${c.authorKind}:${c.authorName}:${c.blockLabel ?? "geral"}:${c.mine}`)).toEqual(["student:Duda:WOD:false", "staff:Coach Teste:geral:false"]);
+    expect((await asUser(foraAuth, "GET", `/timer/student/workouts/${id}/comments`)).status).toBe(404);
+    expect(fora.id).toBeTruthy();
+
+    // Contagem aparece na lista do aluno e do Gestor.
+    const mine = (await asUser(enzoAuth, "GET", `/timer/student/workouts?from=${today}&to=${today}`)).data.find((w: any) => w.id === id);
+    expect(mine).toMatchObject({ commentCount: 2 });
+    expect(mine.videos).toHaveLength(2);
+    expect((await call(coach, "GET", `/timer/workouts?from=${today}&to=${today}`)).data.find((w: any) => w.id === id).commentCount).toBe(2);
+    expect((await call(display, "GET", `/timer/workouts/${id}/comments`)).status).toBe(403);
+  });
 });
