@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+: "${PORT:?Figma Make must supply PORT}"
+export PORT BASE_PATH=/
+cd "$(dirname "$0")/../../artifacts/zero3-pro-vendas"
+exec node ./node_modules/vite/bin/vite.js --config vite.config.ts --host 0.0.0.0 --port "$PORT" --strictPort
