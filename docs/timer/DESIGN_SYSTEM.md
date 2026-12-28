@@ -11,7 +11,7 @@ Tokens: `artifacts/zero3-pro-vendas/src/styles/zero3-tokens.css` (importado em `
 | `--z3-bg`/`--z3-surface` | #F3F5F8 / #FFFFFF | superfícies frias; cabeçalhos e TV em grafite sólido |
 | Fases | prep amarelo, trabalho ciano, descanso roxo, pausa laranja, fim verde | sempre com rótulo |
 
-Tipografia: Manrope (títulos), DM Sans (texto), Barlow Condensed (dígitos do cronômetro, `tabular-nums`).
+Tipografia: **Montserrat** (fonte da marca, títulos e texto, desde 28/12/2026) e Barlow Condensed (dígitos do cronômetro, `tabular-nums`, legíveis de longe na TV). A Neutra Display Titling da pasta oficial não é usada no app (fonte comercial, sem licença web confirmada).
 Componentes: `z3-btn` (primary/dark/ghost/danger, ≥44 px), `z3-surface`, `z3-chip`, `z3-input`, `z3-eyebrow`, `z3-digits`; React: `PhaseBadge`, `ConnectionPill`, `ConfirmButton`, `EmptyState`, `TvStage`.
 Temas: claro, `data-z3-theme="dark"`, `data-z3-theme="contrast"`. `prefers-reduced-motion` respeitado.
 

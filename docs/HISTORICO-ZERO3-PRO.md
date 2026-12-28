@@ -44,7 +44,7 @@ Este arquivo resume o projeto; os detalhes de cada entrega estão nos relatório
 2. **Avisos com avatares:** estão publicados no teste, mas o módulo está **desligado** (Administrativo → Avisos institucionais e TV → ativar).
 3. **TV por link:** falta testar numa TV real e com a sala Bela Vista no site de teste.
 4. **Produção:** nada do Timer foi publicado. Publicar exige autorização separada, inclusive a de imagem e marca dos avatares.
-5. **Auditoria de 28/12** (`docs/AUDITORIA-2026-12-28.md`): decidir as fontes da marca (Montserrat/Neutra), pattern em SVG, links reais dos vídeos, alunos reais no teste e conferência com login.
+5. **Auditoria de 28/12** (`docs/AUDITORIA-2026-12-28.md`): fonte Montserrat aplicada; falta o pattern em SVG, links reais dos vídeos, alunos reais no teste e conferência com login.
 6. Nota do Orca (23/12): a criação visual dos bonecos passou para o ChatGPT (espaço "Zero3 PRO Gestor ChatGPT").
 
 ## Relatórios detalhados

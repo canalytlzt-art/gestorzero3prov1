@@ -64,9 +64,9 @@
   --z3-space-6: 24px;
   --z3-space-8: 32px;
 
-  --z3-font-display: 'Manrope', 'DM Sans', system-ui, sans-serif;
-  --z3-font-body: 'DM Sans', system-ui, sans-serif;
-  --z3-font-digits: 'Barlow Condensed', 'DM Sans', system-ui, sans-serif;
+  --z3-font-display: 'Montserrat', system-ui, sans-serif;
+  --z3-font-body: 'Montserrat', system-ui, sans-serif;
+  --z3-font-digits: 'Barlow Condensed', 'Montserrat', system-ui, sans-serif;
 }
 
 [data-z3-theme='dark'] {

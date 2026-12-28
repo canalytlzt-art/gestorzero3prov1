@@ -24,7 +24,7 @@ Testes: workers 50/50; node 271 aprovados, 0 falhas, 1 pulado (integração A+B+
 ## 3. O que falta (precisa de informação, decisão ou acesso do responsável)
 | # | Item | Por quê | O que é preciso |
 |---|---|---|---|
-| 1 | **Fontes da marca** | A pasta Fontes traz **Montserrat** (gratuita) e **Neutra Display Titling** (comercial). O app usa Manrope, DM Sans e Barlow Condensed | Decidir se o app passa a usar Montserrat (posso trocar). Para a Neutra, confirmar a licença de uso web |
+| 1 | **Fontes da marca** | **Resolvido em 28/12:** o app passou a usar Montserrat (dígitos do cronômetro seguem em Barlow Condensed). A Neutra Display Titling é comercial | Só se quiser a Neutra no app: confirmar a licença de uso web |
 | 2 | **Pattern "army-background"** | Só existe em `.ai` e `.pdf` (vetor), sem PNG ou SVG | Pedir ao designer uma exportação em SVG ou PNG, se quiser o pattern nos fundos |
 | 3 | **Links reais dos vídeos** | A biblioteca do teste tem só exemplos | Os coaches cadastram na aba Alunos → Vídeos |
 | 4 | **Alunos reais no teste** | Dados reais só com aprovação específica | Autorizar a lista (nome e e-mail) ou cadastrar direto no site de teste |
