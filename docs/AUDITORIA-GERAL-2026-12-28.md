@@ -54,12 +54,14 @@ Testes novos: conversor de CSS legado (5), conexão da TV com rede e relógio si
 | D12 | **Produção** | Nada do Timer foi publicado no `zero3-gestor` | Publicar só depois do teste na TV real e da autorização de imagem e marca dos avatares |
 | D13 | **Música na TV** | Uso em academia exige ECAD; Spotify não serve para uso comercial | Fora do escopo até definir o provedor licenciado |
 | D14 | **Pattern "army" e fonte Neutra** | O pattern só existe em .ai/.pdf; a Neutra é comercial | Pedir o SVG do pattern ao designer; ficar com Montserrat até confirmar a licença web da Neutra |
+| D15 | **Limites das "ações sugeridas" do Dashboard** | Fixos: aula lotada ≥ 90% e vazia < 50%; agregadores ≥ 40% das presenças; origem desconhecida ≥ 20%; estornos ≥ 5%; um produto ≥ 50% do líquido | Conferir com a operação; se precisar, viram configuração no Administrativo |
+| D16 | **Kanban dos lançamentos** | Só para leitura (não muda a situação arrastando) | Manter só leitura; arrastar para mudar a situação pode vir depois, com confirmação |
 
 ## 4. Réplicas e sobras
 | Item | Situação | Recomendação |
 |---|---|---|
 | **Backend de demonstração do Timer** (`demo-backend.ts`, 1.199 linhas) repete a lógica do Worker para a prévia local | Toda função nova é escrita duas vezes, e a prévia pode divergir do site | Etapa futura: a prévia passa a usar a lógica real do Worker, como já acontece com vendas e ocupação (`dev/demo-api-plugin.ts`). Até lá, manter |
-| **API Express/PostgreSQL do Replit** (`artifacts/api-server`, `lib/db`) e `artifacts/mockup-sandbox` | Mantidos por paridade com o Worker; não recebem o Timer | Remover depois que a produção estiver só na Cloudflare (decisão do responsável) |
+| **API Express/PostgreSQL do Replit** (`artifacts/api-server`, `lib/db`) e `artifacts/mockup-sandbox` | Mantidos por paridade com o Worker; não recebem o Timer nem os campos por plataforma do check-in | Remover depois que a produção estiver só na Cloudflare (decisão do responsável) |
 | **44 componentes de interface sem uso** (`src/components/ui/*`: accordion, carousel, sidebar…) e o hook `use-mobile` | Sobra do modelo do Replit; não entram no app publicado | Remover junto com as dependências, depois que a sessão de vendas terminar (ela pode usar algum) |
 | Imagens de evidência duplicadas (`docs/gestor/abertura/evidencias/teste/`) | 3 PNGs iguais aos da pasta acima | Remover na próxima limpeza de documentação |
 | Duas entradas da TV (`tv-entry.tsx` para o link direto, rota dentro do Gestor para quem navega pelo menu) | Intencional | Manter |
@@ -102,10 +104,10 @@ Testes novos: conversor de CSS legado (5), conexão da TV com rede e relógio si
 | PDFs em retrato, com marca e opções | ✅ |
 | Mês do Scoreboard lembrado por 3 h | ✅ |
 | Exportação XLSX sem Python | ✅ |
-| **Lançamentos**: busca por cliente, filtro por mês, Kanban, aba do cliente | 🔀 (sessão paralela de vendas) |
-| **Scoreboard** mais organizado | 🔀 |
-| **Check-in com agregadores** TotalPass, Gympass e ClassPass, refletidos nos gráficos | 🔀 (migration 0021) |
-| **Gráficos** mais legíveis e **dashboard** da operação | 🔀 |
+| **Lançamentos**: busca por cliente (sem acento), filtro e subtotal por mês, Kanban (só leitura) e nova aba **Clientes** | ✅ (eaa4814) |
+| **Scoreboard** mais organizado: busca, filtro de mês, "% do líquido", melhor e pior mês | ✅ |
+| **Check-in com agregadores** TotalPass, Gympass e ClassPass, refletidos nos gráficos e relatórios (registros antigos: "agregador sem detalhe") | ✅ (migration 0021) |
+| **Gráficos** mais legíveis e **Dashboard** da operação (dias e horários mais e menos efetivos, origem dos alunos, arrecadação do mês, ações sugeridas) | ✅ (D15) |
 
 ### Identidade, ambiente e organização
 | Pedido | Situação |
