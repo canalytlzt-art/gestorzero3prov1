@@ -13,6 +13,8 @@ import { ClassPage } from './pages/class-page';
 import { CommandCenterPage } from './pages/command-center';
 import { QuickTimerPage } from './pages/quick-timer';
 import { TvPage } from './pages/tv-page';
+import { TvErrorBoundary, tvFallback } from './live/tv-self-heal';
+import { BrandLogo as TvLogo } from '@/components/brand-logo';
 import { AdminPage, AudioSettingsPage, DevicesPage } from './pages/manage';
 import { LibraryPage, TemplateEditorPage } from './pages/library';
 import { ProfessorsPage } from './pages/professors';
@@ -139,7 +141,7 @@ export default function TimerModule() {
 export function TimerTvRoute() {
   return (
     <TimerProvider backend={getHttpBackend()} base="/timer" tvPath="/tv">
-      <TvPage />
+      <TvErrorBoundary fallback={tvFallback(<TvLogo tone="dark" variant="primary" height="12vh" />)}><TvPage /></TvErrorBoundary>
     </TimerProvider>
   );
 }

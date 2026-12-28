@@ -1,6 +1,5 @@
 import { createRoot } from 'react-dom/client';
 
-import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
 
 import './index.css';
@@ -14,6 +13,9 @@ const root = createRoot(document.getElementById('root')!, {
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const isDemoPath = window.location.pathname.startsWith(`${basePath}/demo`);
+// Tela da TV: entrada própria e leve (sem Clerk/vendas), ver tv-entry.tsx.
+const isTvPath = /^\/tv\/?$/.test(window.location.pathname.slice(basePath.length));
+const loadApp = () => import('./App').then((m) => m.default);
 
 // Prévia local do Timer: só existe quando o build/dev é iniciado com VITE_ZERO3_DEMO=1.
 // Sem essa variável (produção), este ramo é eliminado do bundle.
@@ -21,7 +23,7 @@ if (import.meta.env.VITE_ZERO3_DEMO === '1' && isDemoPath) {
   void import('./features/timer/demo-entry').then(({ renderDemo }) => renderDemo(root));
 } else if (import.meta.env.VITE_ZERO3_DEMO === '1') {
   // Prévia local: Gestor real com usuário fictício (Clerk substituído) e API local com dados fictícios.
-  root.render(
+  void loadApp().then((App) => root.render(
     <ErrorBoundary>
       <div
         role="note"
@@ -31,11 +33,13 @@ if (import.meta.env.VITE_ZERO3_DEMO === '1' && isDemoPath) {
       </div>
       <App />
     </ErrorBoundary>,
-  );
+  ));
+} else if (isTvPath) {
+  void import('./tv-entry').then(({ renderTv }) => renderTv(root, basePath));
 } else {
-  root.render(
+  void loadApp().then((App) => root.render(
     <ErrorBoundary>
       <App />
     </ErrorBoundary>,
-  );
+  ));
 }

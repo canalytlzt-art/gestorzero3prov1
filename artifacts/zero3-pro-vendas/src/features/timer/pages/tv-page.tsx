@@ -9,6 +9,7 @@ import { useNoticeDisplay } from '../components/notice-overlay';
 import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { useCuePlayer, useWakeLock } from '../audio/use-cue-player';
+import { useTvSelfHeal } from '../live/tv-self-heal';
 import { TvStage, TvViewport } from '../components/tv-stage';
 import { TvSetupControls, VideoSoundTest } from '../components/tv-setup-controls';
 import { BrandLogo } from '@/components/brand-logo';
@@ -200,6 +201,8 @@ export function TvPage() {
 
   const session = room?.session ?? null;
   const pos = session ? position(session.timeline, session.clock, now) : null;
+  // TV 24 h: recarrega sozinha se ficar presa sem conexão, com publicação nova ou de madrugada (sem treino rodando).
+  useTvSelfHeal(status, !!session && (session.clock.status === 'running' || session.clock.status === 'paused'), backend.kind === 'http' && !!roomId);
   const notices = normalizeNotices(today.data?.announcements);
   const warningShown = session && pos ? transitionWarning(session.timeline, pos).show : false;
   const activeNotice = useNoticeDisplay(notices, roomId, pos, warningShown, room?.oneShot ?? null, now);

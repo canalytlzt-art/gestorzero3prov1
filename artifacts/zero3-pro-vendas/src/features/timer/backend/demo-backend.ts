@@ -11,7 +11,6 @@ import {
   applyRoomCommand,
   can,
   coachOnDate,
-  findClassConflicts,
   normalizeNotices,
   planGrade,
   slotActiveOn,
@@ -593,7 +592,6 @@ export function createDemoTimerBackend(): TimerBackend {
       const strip = ({ override, hidden: _h, ...c }: DemoClass): ClassItem => ({ ...c, hasOverride: override !== null });
       return delay({ from: strip(from), to: strip(to) });
     },
-    listConflicts: async (from, to) => delay(findClassConflicts(listClasses(from, to).map((c) => ({ ...c, key: c.id ?? `${c.slotId}:${c.date}` })))),
     listRooms: () => delay(DEMO_ROOMS),
     saveRoom: async () => fail(400, 'A demonstração possui salas fixas.', 'demo_fixed_room'),
     listSlots: () => delay(load().slots),

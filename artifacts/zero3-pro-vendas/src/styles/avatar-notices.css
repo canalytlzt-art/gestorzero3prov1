@@ -31,20 +31,20 @@
   padding: 1.6vh 1.6vw 1.8vh;
   border-radius: 1.4vh;
   border: 1px solid rgb(255 255 255 / 0.12);
-  border-left: 0.5vh solid var(--z3-cyan, #00c8ec);
+  border-left: 0.5vh solid var(--z3-cyan, #04bedf);
   background: rgb(21 23 29 / 0.94);
   color: #fff;
   box-shadow: 0 1.2vh 3vh rgb(0 0 0 / 0.35);
   animation: z3av-card-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms both;
 }
-.z3av-prio-3 { border-left-color: var(--z3-purple, #7538eb); }
+.z3av-prio-3 { border-left-color: var(--z3-purple, #8455ea); }
 .z3av-kind {
   display: inline-block;
   font-size: min(1.6vh, 1.1vw);
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--z3-cyan, #00c8ec);
+  color: var(--z3-cyan, #04bedf);
 }
 .z3av-prio-3 .z3av-kind { color: #b79bff; }
 .z3av-title {

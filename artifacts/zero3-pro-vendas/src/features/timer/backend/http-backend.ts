@@ -1,5 +1,5 @@
-import { HEARTBEAT_REQUEST, parseServerMessage, reconnectDelayMs } from '@workspace/timer-engine';
-import { TimerApiError, type RoomConnection, type RoomListener, type TimerBackend } from './types';
+import { browserSocketDeps, connectRoomSocket } from '../live/room-socket';
+import { TimerApiError, type TimerBackend } from './types';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -30,89 +30,6 @@ const q = (params: Record<string, string | undefined>) => {
   const text = search.toString();
   return text ? `?${text}` : '';
 };
-
-/**
- * Conexão WebSocket com reconexão (backoff + jitter), heartbeat leve e
- * ressincronização ao voltar a aba para o primeiro plano.
- */
-function connect(url: string, listener: RoomListener): RoomConnection {
-  let ws: WebSocket | null = null;
-  let attempt = 0;
-  let closed = false;
-  let heartbeat: number | undefined;
-  let retry: number | undefined;
-  const queue: string[] = [];
-
-  const open = () => {
-    if (closed) return;
-    listener.onStatus(attempt === 0 ? 'connecting' : 'reconnecting');
-    const socket = new WebSocket(url);
-    ws = socket;
-    socket.onopen = () => {
-      attempt = 0;
-      listener.onStatus('online');
-      socket.send(JSON.stringify({ type: 'hello', clientId: crypto.randomUUID(), audioCapable: true }));
-      socket.send(JSON.stringify({ type: 'ping', t0: Date.now() }));
-      while (queue.length) socket.send(queue.shift()!);
-      window.clearInterval(heartbeat);
-      // Heartbeat respondido automaticamente pelo runtime (não acorda o Durable Object).
-      heartbeat = window.setInterval(() => socket.readyState === WebSocket.OPEN && socket.send(HEARTBEAT_REQUEST), 25_000);
-    };
-    socket.onmessage = (event) => {
-      if (typeof event.data !== 'string' || event.data.startsWith('z3:hb')) return;
-      const message = parseServerMessage(event.data);
-      if (message) listener.onMessage(message);
-    };
-    socket.onclose = (event) => {
-      window.clearInterval(heartbeat);
-      if (closed) return;
-      if (event.code === 4410) {
-        // Tela da TV por link desativada ou substituída: para de reconectar e avisa a tela.
-        closed = true;
-        listener.onRevoked?.();
-        return;
-      }
-      listener.onStatus(navigator.onLine ? 'reconnecting' : 'offline');
-      retry = window.setTimeout(open, reconnectDelayMs(attempt++));
-    };
-    socket.onerror = () => socket.close();
-  };
-
-  const onVisible = () => {
-    if (document.visibilityState === 'visible' && ws?.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'ping', t0: Date.now() }));
-    }
-  };
-  const onOnline = () => {
-    if (!ws || ws.readyState === WebSocket.CLOSED) {
-      window.clearTimeout(retry);
-      attempt = 0;
-      open();
-    }
-  };
-  document.addEventListener('visibilitychange', onVisible);
-  window.addEventListener('online', onOnline);
-  open();
-
-  return {
-    send(envelope) {
-      const payload = JSON.stringify({ type: 'command', envelope });
-      if (ws?.readyState === WebSocket.OPEN) ws.send(payload);
-      else queue.push(payload);
-    },
-    ping() {
-      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping', t0: Date.now() }));
-    },
-    close() {
-      closed = true;
-      window.clearInterval(heartbeat);
-      window.clearTimeout(retry);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', onOnline);
-      ws?.close(1000, 'bye');
-    },
-  };
-}
 
 export function createHttpTimerBackend(): TimerBackend {
   return {
@@ -183,7 +100,6 @@ export function createHttpTimerBackend(): TimerBackend {
     },
     setMemberAccess: (memberId, status, confirm) => request('POST', `/timer/members/${memberId}/access`, { status, confirm }),
     moveClass: (input) => request('POST', '/timer/classes/move', input),
-    listConflicts: (from, to) => request('GET', `/timer/conflicts${q({ from, to })}`),
     previewGrade: (config) => request('POST', '/timer/grade/preview', config),
     createGrade: (config) => request('POST', '/timer/grade', config),
     changeRecurring: (slotId, date, scope, change) => request('POST', `/timer/slots/${slotId}/change`, { date, scope, change }),
@@ -234,7 +150,9 @@ export function createHttpTimerBackend(): TimerBackend {
     connectRoom: ({ roomId, asDisplay }, listener) => {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const path = asDisplay ? `/api/timer/display/ws${q({ room: roomId })}` : `/api/timer/rooms/${roomId}/ws`;
-      return connect(`${protocol}//${window.location.host}${basePath}${path}`, listener);
+      // TV: plano B por HTTP quando o WebSocket falha (rede que bloqueia WS); ver room-socket.ts.
+      const pollUrl = asDisplay ? `${basePath}/api/timer/display/state${q({ room: roomId })}` : undefined;
+      return connectRoomSocket(`${protocol}//${window.location.host}${basePath}${path}`, listener, { pollUrl }, browserSocketDeps());
     },
     sendCommand: (roomId, envelope) => request('POST', `/timer/rooms/${roomId}/command`, envelope),
   };
