@@ -74,7 +74,7 @@ function Pairing({ onPaired }: { onPaired: () => void }) {
   return (
     <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-pairing">
       <div className="max-w-3xl text-center">
-        <BrandLogo tone="dark" height="6vh" className="mx-auto" />
+        <BrandLogo tone="dark" variant="primary" height="12vh" className="mx-auto" />
         <p className="z3-eyebrow mt-6 !text-[var(--z3-cyan)]">Timer · modo TV</p>
         <h1 className="mt-4 font-[family-name:var(--z3-font-display)] text-[min(6vh,4vw)] font-extrabold">Parear esta TV com uma sala</h1>
         <p className="mt-3 text-[min(2.6vh,1.8vw)] text-white/70">No Gestor, abra <b>Timer → Salas e dispositivos</b> e informe o código abaixo. O código expira em 10 minutos e não dá acesso administrativo.</p>
@@ -104,7 +104,7 @@ function TvBlocked({ code }: { code: LinkProblem }) {
   return (
     <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-link-blocked" data-code={code}>
       <div className="max-w-3xl text-center">
-        <BrandLogo tone="dark" height="6vh" className="mx-auto" />
+        <BrandLogo tone="dark" variant="primary" height="12vh" className="mx-auto" />
         <h1 className="mt-8 font-[family-name:var(--z3-font-display)] text-[min(7vh,5vw)] font-extrabold">{text.title}</h1>
         <p className="mt-4 text-[min(2.8vh,1.9vw)] text-white/70">{text.body}</p>
       </div>
@@ -208,11 +208,11 @@ export function TvPage() {
   const mascote = { pos, alerta: !!warningShown, aviso: !!activeNotice, avatar: !!avatars.active, campanha: !!campaigns.active };
   const campaignTimer = session && pos && pos.phase !== 'waiting' && pos.phase !== 'finished' ? tvPanel(pos, now) : null;
   if (linkPhase === 'exchanging') {
-    return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" height="6vh" /></div>;
+    return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" variant="primary" height="12vh" /></div>;
   }
   if (blocked) return <TvBlocked code={blocked} />;
   // Conexão encerrada pelo servidor: retira o conteúdo enquanto confere o motivo.
-  if (revoked) return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-checking"><BrandLogo tone="dark" height="6vh" /></div>;
+  if (revoked) return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-checking"><BrandLogo tone="dark" variant="primary" height="12vh" /></div>;
   if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
   return (

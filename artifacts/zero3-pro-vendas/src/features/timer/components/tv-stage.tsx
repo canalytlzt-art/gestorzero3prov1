@@ -484,7 +484,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
   } else if (finishedPhase) {
     body = (
       <div className="flex h-full flex-col items-center justify-center gap-[2.4vh] text-center" data-testid="tv-finished">
-        <BrandLogo tone="dark" height="min(7vh, 4.2vw)" />
+        <BrandLogo tone="dark" variant="primary" height="min(14vh, 8vw)" />
         <h1 className="font-[family-name:var(--z3-font-display)] text-[min(10vh,6vw)] font-extrabold tracking-[-0.04em] tv-portrait:text-[min(7vh,11vw)]">Treino concluído</h1>
         <p className="text-[min(3vh,1.9vw)] text-white/70 tv-portrait:text-[min(2.6vh,3.8vw)]">Tempo esportivo <span className="z3-digits ml-[0.6vw] text-[min(5vh,3vw)] font-bold text-[var(--z3-cyan)] tv-portrait:text-[min(4.4vh,6.4vw)]">{formatClock(pos.sportElapsedMs)}</span></p>
         <p className="text-[min(2.4vh,1.5vw)] text-white/55 tv-portrait:text-[min(2.2vh,3.2vw)]">Horário de Brasília <span className="z3-digits ml-[0.4vw] font-bold text-white">{panel.value}</span></p>

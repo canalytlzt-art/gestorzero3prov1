@@ -65,7 +65,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${brandLogoSrc('light')}`,
+    logoImageUrl: `${window.location.origin}${brandLogoSrc('light', 'primary')}`,
   },
   variables: {
     colorPrimary: '#1A717E',
@@ -108,10 +108,10 @@ const clerkAppearance = {
   },
 };
 
-function Brand({ tone = 'light', height = 26 }: { tone?: 'light' | 'dark'; height?: number }) {
+function Brand({ tone = 'light', height = 26, variant = 'line' }: { tone?: 'light' | 'dark'; height?: number; variant?: 'line' | 'primary' }) {
   return (
     <Link href="/" aria-label="Zero3 PRO — início" className="inline-flex items-center no-underline" data-testid="link-brand-home">
-      <BrandLogo tone={tone} height={height} />
+      <BrandLogo tone={tone} height={height} variant={variant} />
     </Link>
   );
 }
@@ -138,7 +138,7 @@ function MetricCard({
   return (
     <article className="flex min-h-[118px] items-center gap-3 rounded-2xl border border-[#dfe3eb] bg-white px-4 py-4 shadow-[0_4px_14px_rgba(31,41,55,.035)] sm:px-5">
       <span
-        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${accent === 'lime' ? 'bg-[#571bda] text-[#26282E]' : 'bg-[#edfafc] text-[#067c8f]'}`}
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${accent === 'lime' ? 'bg-[#8455ea] text-white' : 'bg-[#edfafc] text-[#067c8f]'}`}
         aria-hidden="true"
       >
         {icon}
@@ -904,7 +904,7 @@ function AccessDenied() {
 function AuthLoading() {
   return <main className="grid min-h-[100dvh] place-items-center bg-[#f1f3f7] px-5">
     <div className="w-full max-w-[260px] text-center">
-      <Brand />
+      <div className="flex justify-center"><Brand variant="primary" height={64} /></div>
       <div className="mx-auto mt-8 h-2 w-32 overflow-hidden rounded-full bg-[#dfedef]"><div className="h-full w-1/2 animate-pulse rounded-full bg-[#7e55d7]" /></div>
       <p className="mt-4 text-xs font-medium text-[#7b7f89]">Preparando seu espaço…</p>
     </div>
@@ -912,11 +912,11 @@ function AuthLoading() {
 }
 
 function SignInPage() {
-  return <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f1f3f7] px-4 py-10"><div className="mb-7 text-center"><Brand /><p className="mt-3 text-sm text-[#71757f]">Entre para acompanhar o ritmo das vendas.</p></div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></main>;
+  return <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f1f3f7] px-4 py-10"><div className="mb-7 flex flex-col items-center text-center"><Brand variant="primary" height={60} /><p className="mt-3 text-sm text-[#71757f]">Entre para acompanhar o ritmo das vendas.</p></div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></main>;
 }
 
 function SignUpPage() {
-  return <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f1f3f7] px-4 py-10"><div className="mb-7 text-center"><Brand /><p className="mt-3 text-sm text-[#71757f]">Acesso privado para a equipe Zero3.</p></div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></main>;
+  return <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f1f3f7] px-4 py-10"><div className="mb-7 flex flex-col items-center text-center"><Brand variant="primary" height={60} /><p className="mt-3 text-sm text-[#71757f]">Acesso privado para a equipe Zero3.</p></div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></main>;
 }
 
 function ClerkQueryClientCacheInvalidator() {
