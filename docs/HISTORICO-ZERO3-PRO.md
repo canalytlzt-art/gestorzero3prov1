@@ -29,6 +29,7 @@ Este arquivo resume o projeto; os detalhes de cada entrega estão nos relatório
 | 08/12 | **Nova abertura pública** do Gestor e resumo do mês na home |
 | 08/12 | **Avisos da TV com Gabriel e Guilherme**: motor, rotas, flag, painel e overlay. **Tela da TV por link fixo de sala** (sem código, revogável). **Bonecos animados** (entram rolando, acenam, apontam, sentam no aviso, comemoram) |
 | 23/12 | Trabalho no Orca, em 5 branches (ver abaixo): mascote **03 "Corte ciano"** (14 poses animadas, nas metas, no check-in, no Scoreboard e no cabeçalho da TV); **TV sem sobreposição** a 1920×1080 e em retrato; laboratório de layout da TV; teste de sincronização Coach×PC×TV; **exportação XLSX sem Python**; idioma, metadados e ícones da marca; AUDITORIA-1 |
+| 28/12 | **Alunos e app do aluno** (cadastro por e-mail, grupos, treino do dia, calendário, "Não fez" no Gestor); mascote nas metas e sempre na TV; **PDFs em retrato com diálogo de opções**; mês do Scoreboard lembrado por 3 h; **identidade do Drive** (avatar azul-roxo como ícone, logo primário); **treino em modo tablet** com comentários por etapa e **biblioteca de vídeos**. Ver `docs/AUDITORIA-2026-12-28.md` |
 
 ## Branches e situação (28/12/2026)
 | Branch | Situação |
@@ -43,7 +44,8 @@ Este arquivo resume o projeto; os detalhes de cada entrega estão nos relatório
 2. **Avisos com avatares:** estão publicados no teste, mas o módulo está **desligado** (Administrativo → Avisos institucionais e TV → ativar).
 3. **TV por link:** falta testar numa TV real e com a sala Bela Vista no site de teste.
 4. **Produção:** nada do Timer foi publicado. Publicar exige autorização separada, inclusive a de imagem e marca dos avatares.
-5. Nota do Orca (23/12): a criação visual dos bonecos passou para o ChatGPT (espaço "Zero3 PRO Gestor ChatGPT").
+5. **Auditoria de 28/12** (`docs/AUDITORIA-2026-12-28.md`): decidir as fontes da marca (Montserrat/Neutra), pattern em SVG, links reais dos vídeos, alunos reais no teste e conferência com login.
+6. Nota do Orca (23/12): a criação visual dos bonecos passou para o ChatGPT (espaço "Zero3 PRO Gestor ChatGPT").
 
 ## Relatórios detalhados
 `docs/timer/` (arquitetura, regras, decisões, testes, design system, deploy de teste) · `docs/timer/avatares/RELATORIO.md` · `docs/timer/tv-link/RELATORIO.md` · na branch de integração: `docs/operacao/AUDITORIA-1` e os relatórios do mascote e da Tarefa A.
