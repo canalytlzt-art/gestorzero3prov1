@@ -316,7 +316,7 @@ export interface TimerBackend {
   approveAccessRequest(clerkUserId: string, input: { role: Member['role'] | 'student'; displayName?: string | null }): Promise<{ memberId: string; displayName: string; role: Member['role'] | 'student' }>;
   dismissAccessRequest(clerkUserId: string): Promise<void>;
   setMemberAccess(memberId: string, status: 'active' | 'blocked' | 'deleted', confirm?: string): Promise<{ memberId: string; status: string; future: FutureClasses | null }>;
-  moveClass(input: { classId?: string | null; slotId?: string | null; date: string; toDate: string; toStartTime?: string; toRoomId?: string; toDurationMin?: number }): Promise<{ from: ClassItem; to: ClassItem }>;
+  moveClass(input: { classId?: string | null; slotId?: string | null; date: string; toDate: string; toStartTime?: string; toRoomId?: string; toDurationMin?: number }): Promise<{ from: ClassItem; to: ClassItem }>;
   listRooms(): Promise<Room[]>;
   saveRoom(input: { id?: string; name: string; active: boolean }): Promise<Room>;
   listSlots(): Promise<Slot[]>;
