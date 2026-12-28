@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, LogOut, Maximize2, MessageCircle, PlayCircle } from 'lucide-react';
 import { categoryLabel, zonedParts } from '@workspace/timer-engine';
@@ -23,7 +23,16 @@ const shiftMonth = (ym: string, delta: number) => {
   const d = new Date(Date.UTC(y!, m! - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
-const DOT: Record<StudentWorkout['status'], string> = { done: 'bg-emerald-500', missed: 'bg-red-500', pending: 'bg-[var(--z3-cyan)]' };
+/** Cor do dia no calendário: concluído = azul da marca, em andamento = cinza, não concluído = vermelho (tons claros). */
+const DAY_TONE: Record<StudentWorkout['status'], string> = {
+  done: 'bg-[#dff6fb] text-[#056f83] border-[#9fe3f1]',
+  pending: 'bg-[#eceef2] text-[#3d424d] border-[#d3d7de]',
+  missed: 'bg-[#fdeaea] text-[#b42323] border-[#f5c2c2]',
+};
+const DAY_LABEL: Record<StudentWorkout['status'], string> = { done: 'Concluído', pending: 'Em andamento', missed: 'Não concluído' };
+/** Situação do dia: algum não feito → vermelho; senão algum em andamento → cinza; senão concluído. */
+const dayStatus = (ws: StudentWorkout[]): StudentWorkout['status'] | null =>
+  !ws.length ? null : ws.some((w) => w.status === 'missed') ? 'missed' : ws.some((w) => w.status === 'pending') ? 'pending' : 'done';
 
 /**
  * App do aluno (uma tela): perfil, treino do dia como aparece na aula (sem cronômetro) e
@@ -48,6 +57,12 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
   const firstWeekday = new Date(`${from}T12:00:00Z`).getUTCDay();
   const days = Array.from({ length: Number(lastDay(month).slice(8)) }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   const dayList = selected === today ? todayList.data ?? [] : byDay.get(selected) ?? [];
+  const workoutSection = useRef<HTMLElement>(null);
+  const pickDay = (d: string) => {
+    setSelected(d);
+    // Mostra já o treino do dia escolhido (o que foi escalado, feito ou não).
+    requestAnimationFrame(() => workoutSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   return (
     <div className="min-h-[100dvh] bg-[var(--z3-bg,#f3f5f8)] text-[var(--z3-text)]" data-testid="student-app">
@@ -75,7 +90,7 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
 
       <main className="mx-auto max-w-xl space-y-4 px-4 py-5">
         <ErrorNote error={me.error ?? list.error ?? todayList.error} />
-        <section>
+        <section ref={workoutSection} className="scroll-mt-4">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--z3-cyan-ink,#0a7f95)]">{selected === today ? 'WOD de hoje' : fmtLong(selected)}</p>
           {dayList.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--z3-border)] bg-white p-5 text-center text-sm text-[var(--z3-text-3)]" data-testid="student-no-workout">
@@ -99,31 +114,53 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
             {Array.from({ length: firstWeekday }, (_, i) => <span key={`e${i}`} />)}
             {days.map((d) => {
               const ws = byDay.get(d) ?? [];
+              const st = dayStatus(ws);
               const future = d > today;
+              const tone = st ? DAY_TONE[st] : 'border-transparent hover:bg-[var(--z3-bg,#f3f5f8)]';
               return (
                 <button
                   key={d}
                   disabled={future}
-                  onClick={() => setSelected(d)}
-                  className={`flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-semibold transition ${d === selected ? 'bg-[var(--z3-graphite,#15171d)] text-white' : d === today ? 'border border-[var(--z3-cyan,#04bedf)]' : 'hover:bg-[var(--z3-bg,#f3f5f8)]'} ${future ? 'opacity-30' : ''}`}
+                  onClick={() => pickDay(d)}
+                  className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border text-sm font-semibold transition ${tone} ${d === selected ? 'ring-2 ring-[var(--z3-purple,#8455ea)] ring-offset-1' : ''} ${future ? 'opacity-30' : ''}`}
                   data-testid={`student-day-${d}`}
-                  aria-label={`${fmtLong(d)}${ws.length ? `: ${ws.map((w) => STATUS_LABEL[w.status]).join(', ')}` : ''}`}
+                  data-status={st ?? 'none'}
+                  aria-pressed={d === selected}
+                  aria-label={`${fmtLong(d)}${ws.length ? `: ${ws.map((w) => `${w.title} — ${DAY_LABEL[w.status]}`).join(', ')}` : ''}`}
                 >
                   {Number(d.slice(8))}
-                  <span className="mt-0.5 flex h-1.5 gap-0.5">{ws.slice(0, 3).map((w) => <span key={w.id} className={`h-1.5 w-1.5 rounded-full ${DOT[w.status]}`} />)}</span>
+                  {d === today ? <span className="absolute bottom-1 h-1 w-1 rounded-full bg-current" aria-hidden /> : null}
+                  {ws.length > 1 ? <span className="absolute right-1 top-0.5 text-[9px] font-bold opacity-70">{ws.length}</span> : null}
                 </button>
               );
             })}
           </div>
-          <div className="mt-3 flex justify-center gap-3 text-[11px] text-[var(--z3-text-3)]">
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Fez</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500" /> Não fez</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[var(--z3-cyan,#04bedf)]" /> Hoje</span>
+          <div className="mt-3 flex flex-wrap justify-center gap-3 text-[11px] text-[var(--z3-text-3)]" data-testid="student-calendar-legend">
+            {(['done', 'pending', 'missed'] as const).map((k) => <span key={k} className="flex items-center gap-1"><span className={`h-3 w-3 rounded border ${DAY_TONE[k]}`} /> {DAY_LABEL[k]}</span>)}
           </div>
+          <MonthList list={all} selected={selected} onPick={pickDay} />
         </section>
         {selected !== today ? <button className="z3-btn w-full" onClick={() => { setSelected(today); setMonth(today.slice(0, 7)); }}>Voltar para hoje</button> : null}
       </main>
     </div>
+  );
+}
+
+/** Lista rápida do mês: o que foi escalado e a situação de cada treino. */
+function MonthList({ list, selected, onPick }: { list: StudentWorkout[]; selected: string; onPick: (d: string) => void }) {
+  if (!list.length) return null;
+  return (
+    <ul className="mt-4 space-y-1.5 border-t border-[var(--z3-border)] pt-3" data-testid="student-month-list">
+      {list.map((w) => (
+        <li key={w.id}>
+          <button type="button" onClick={() => onPick(w.date)} className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs ${DAY_TONE[w.status]} ${w.date === selected ? 'ring-2 ring-[var(--z3-purple,#8455ea)]' : ''}`}>
+            <span className="w-12 shrink-0 font-extrabold">{w.date.slice(8)}/{w.date.slice(5, 7)}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{w.title}</span>
+            <span className="shrink-0 font-bold">{DAY_LABEL[w.status]}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
