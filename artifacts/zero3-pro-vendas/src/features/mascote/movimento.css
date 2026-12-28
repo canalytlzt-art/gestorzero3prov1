@@ -1,0 +1,187 @@
+﻿.z3-mascote {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  font:
+    800 1rem Manrope,
+    Arial,
+    sans-serif;
+}
+.z3-mascote svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.z3-mascote g {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.z3-mascote .esquerda {
+  transform-origin: right bottom;
+}
+.z3-mascote .direita {
+  transform-origin: left bottom;
+}
+.z3-mascote .pernas {
+  transform-origin: center bottom;
+}
+.z3-m-erro .visor {
+  transform: rotate(-8deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .z3-m-aquecimento .esquerda {
+    animation: z3-braco 1.6s ease-in-out infinite;
+  }
+  .z3-m-aquecimento .direita {
+    transform-origin: left top;
+    animation: z3-braco 1.6s ease-in-out infinite;
+  }
+  .z3-m-contagem .sinais {
+    animation: z3-pulso 250ms ease-out;
+  }
+  .z3-m-esforco :is(.tronco, .sinais) {
+    animation: z3-flexao 1.2s ease-in-out infinite;
+  }
+  .z3-m-esforco .pernas {
+    animation: z3-joelhos 1.2s ease-in-out infinite;
+  }
+  .z3-m-descanso .tronco {
+    animation: z3-respiro 2s ease-in-out infinite;
+  }
+  .z3-m-ultimo-round .sinais {
+    transform-origin: left bottom;
+    animation: z3-bandeira 450ms ease-in-out 2;
+  }
+  .z3-m-concluido svg {
+    animation: z3-salto 800ms ease-in-out;
+  }
+  .z3-m-concluido .sinais {
+    animation: z3-revelar 800ms ease-out;
+  }
+  .z3-m-pr .sinais {
+    animation: z3-subir 700ms ease-out;
+  }
+  .z3-m-ranking .sinais {
+    animation: z3-subir 450ms ease-out;
+  }
+  .z3-m-meta .sinal3 {
+    animation: z3-flecha 600ms ease-out;
+  }
+  .z3-m-lotado .sinal1 {
+    transform-origin: left;
+    animation: z3-barra 400ms ease-out;
+  }
+  .z3-m-erro .visor {
+    animation: z3-inclinar 300ms ease-out;
+  }
+  .z3-m-erro .sinais {
+    animation: z3-revelar 300ms ease-out;
+  }
+  .z3-m-vazio .esquerda {
+    animation: z3-abrir 550ms ease-out;
+  }
+  .z3-m-vazio .direita {
+    animation: z3-abrir 550ms ease-out;
+    --z3-giro: 75deg;
+  }
+  .z3-m-carregando .sinais g {
+    animation: z3-ponto 900ms ease-in-out infinite;
+  }
+  .z3-m-carregando .sinal1 {
+    animation-delay: -600ms;
+  }
+  .z3-m-carregando .sinal2 {
+    animation-delay: -300ms;
+  }
+  .z3-m-pausa .sinais {
+    animation: z3-revelar 180ms ease-out;
+  }
+}
+@keyframes z3-braco {
+  50% {
+    transform: rotate(-95deg);
+  }
+}
+@keyframes z3-pulso {
+  50% {
+    transform: scale(1.3);
+  }
+}
+@keyframes z3-flexao {
+  50% {
+    transform: translateY(10px);
+  }
+}
+@keyframes z3-joelhos {
+  50% {
+    transform: scaleY(0.7);
+  }
+}
+@keyframes z3-respiro {
+  50% {
+    transform: translateY(-3px) scale(1.04);
+  }
+}
+@keyframes z3-bandeira {
+  50% {
+    transform: rotate(-30deg);
+  }
+}
+@keyframes z3-salto {
+  45% {
+    transform: translateY(-12%);
+  }
+  80% {
+    transform: translateY(2%);
+  }
+}
+@keyframes z3-revelar {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+}
+@keyframes z3-subir {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+}
+@keyframes z3-flecha {
+  from {
+    opacity: 0;
+    transform: translate(24px, -28px);
+  }
+  75% {
+    transform: translate(-3px, 3px);
+  }
+}
+@keyframes z3-barra {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes z3-inclinar {
+  from {
+    transform: rotate(0);
+  }
+}
+@keyframes z3-abrir {
+  from {
+    transform: rotate(var(--z3-giro, -75deg));
+  }
+}
+@keyframes z3-ponto {
+  0%,
+  65%,
+  100% {
+    opacity: 0.65;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}

@@ -490,3 +490,13 @@ export function publicRoomView(room: RoomState): RoomState {
     },
   };
 }
+
+/**
+ * Regra única dos clientes (TV, celular e PC) para estados recebidos do TimerRoom: aceita só o
+ * que não for mais antigo que o estado atual. Vale para o broadcast do WebSocket, para o estado
+ * completo recebido ao reconectar e para a resposta do fallback HTTP (que pode chegar depois de
+ * um broadcast mais novo).
+ */
+export function acceptRoomState(current: RoomState | null, incoming: RoomState): boolean {
+  return !current || incoming.roomId !== current.roomId || incoming.version >= current.version;
+}

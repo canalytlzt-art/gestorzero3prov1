@@ -1,53 +1,25 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from 'wouter';
-import { Maximize2, Volume2, WifiOff } from 'lucide-react';
+import { Maximize2, WifiOff } from 'lucide-react';
 import { normalizeNotices, position, transitionWarning, tvPanel, zonedParts } from '@workspace/timer-engine';
 import { useCampaigns } from '../live/use-campaigns';
 import { useAvatarNotices } from '../live/use-avatar-notices';
-import { NoticeOverlay, useNoticeDisplay } from '../components/notice-overlay';
+import { useNoticeDisplay } from '../components/notice-overlay';
 import { useTimer } from '../context';
 import { useFrame, useRoom } from '../live/use-room';
 import { useCuePlayer, useWakeLock } from '../audio/use-cue-player';
-import { TvStage } from '../components/tv-stage';
+import { TvStage, TvViewport } from '../components/tv-stage';
+import { TvSetupControls, VideoSoundTest } from '../components/tv-setup-controls';
 import { BrandLogo } from '@/components/brand-logo';
 import { demoMusicProvider, noMusicProvider, useMusic } from '../music/music-provider';
 import { TimerApiError } from '../backend/types';
+import { MascoteTimer, mascoteTvVisivel } from '@/features/mascote/timer';
 
 // V1.6: player de campanhas (imagem/YouTube) carregado só quando há campanha na janela.
 const CampaignOverlay = lazy(() => import('../components/campaign-overlay'));
 // Avisos com avatares: só carregado quando há aviso na tela (flag ligada no servidor).
 const AvatarOverlay = lazy(() => import('../components/avatar-overlay'));
-
-/** Teste de vídeo e som (pareamento e TV pareada): carrega o player sob demanda. */
-function VideoSoundTest({ videoId, unlockSound, onResult }: { videoId: string | null; unlockSound: () => Promise<boolean>; onResult?: (text: string) => void }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [result, setResult] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="flex flex-col items-center gap-2" data-testid="video-sound-test">
-      <button
-        className="rounded-lg border border-white/30 px-[1.4vw] py-[1vh] text-[min(2vh,1.3vw)] font-bold text-white hover:bg-white/10"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setResult('Testando…');
-          const soundOk = await unlockSound().catch(() => false);
-          const { testVideoAndSound } = await import('../components/campaign-overlay');
-          const text = await testVideoAndSound(host.current!, videoId, soundOk);
-          setResult(text);
-          onResult?.(text);
-          setBusy(false);
-        }}
-        data-testid="button-test-video"
-      >
-        Testar vídeo e som
-      </button>
-      {result ? <p className="max-w-[60vw] text-center text-[min(1.8vh,1.2vw)] text-white/80" data-testid="video-test-result">{result}</p> : null}
-      <div ref={host} className="pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[320px]" aria-hidden />
-    </div>
-  );
-}
 
 async function beepUnlock(): Promise<boolean> {
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -100,7 +72,7 @@ function Pairing({ onPaired }: { onPaired: () => void }) {
     return () => window.clearInterval(id);
   }, [code, backend, onPaired]);
   return (
-    <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-pairing">
+    <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-pairing">
       <div className="max-w-3xl text-center">
         <BrandLogo tone="dark" height="6vh" className="mx-auto" />
         <p className="z3-eyebrow mt-6 !text-[var(--z3-cyan)]">Timer · modo TV</p>
@@ -130,7 +102,7 @@ function TvBlocked({ code }: { code: LinkProblem }) {
     display_link_unavailable: { title: 'Tela indisponível', body: 'Os links de TV não estão configurados neste ambiente.' },
   }[code];
   return (
-    <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-link-blocked" data-code={code}>
+    <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-link-blocked" data-code={code}>
       <div className="max-w-3xl text-center">
         <BrandLogo tone="dark" height="6vh" className="mx-auto" />
         <h1 className="mt-8 font-[family-name:var(--z3-font-display)] text-[min(7vh,5vw)] font-extrabold">{text.title}</h1>
@@ -233,19 +205,39 @@ export function TvPage() {
   const activeNotice = useNoticeDisplay(notices, roomId, pos, warningShown, room?.oneShot ?? null, now);
   const campaigns = useCampaigns(roomParam, roomId, pos, now);
   const avatars = useAvatarNotices(roomParam, roomId, pos, now, !!campaigns.active);
+  const mascote = { pos, alerta: !!warningShown, aviso: !!activeNotice, avatar: !!avatars.active, campanha: !!campaigns.active };
   const campaignTimer = session && pos && pos.phase !== 'waiting' && pos.phase !== 'finished' ? tvPanel(pos, now) : null;
   if (linkPhase === 'exchanging') {
-    return <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" height="6vh" /></div>;
+    return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" height="6vh" /></div>;
   }
   if (blocked) return <TvBlocked code={blocked} />;
   // Conexão encerrada pelo servidor: retira o conteúdo enquanto confere o motivo.
-  if (revoked) return <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-checking"><BrandLogo tone="dark" height="6vh" /></div>;
+  if (revoked) return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-checking"><BrandLogo tone="dark" height="6vh" /></div>;
   if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--z3-graphite)]" data-testid="tv-page">
-      <div className="w-full max-w-[calc(100dvh*16/9)]">
+    <TvViewport>
         <TvStage
+          fit
+          notice={campaigns.active || avatars.active ? null : activeNotice}
+          headerActions={
+            !unlocked ? (
+              <TvSetupControls
+                onUnlock={async () => { const ok = await cues.unlock(); setUnlocked(ok || cues.audioState === 'unsupported'); requestFullscreen(); }}
+                videoId={campaigns.videoId}
+                unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
+                onTestResult={(text) => campaigns.log('__test__', 'test', text)}
+              />
+            ) : null
+          }
+          status={
+            status !== 'online' ? (
+              <div className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black tv-portrait:text-[min(1.8vh,2.8vw)]" role="status" data-testid="tv-offline">
+                <WifiOff size={16} /> {status === 'offline' ? 'Sem internet — contagem local continua' : 'Reconectando…'}
+              </div>
+            ) : null
+          }
+          mascot={mascoteTvVisivel(mascote) ? <MascoteTimer pos={mascote.pos} /> : null}
           roomName={today.data?.room?.name ?? room?.roomName ?? 'Sala'}
           room={room}
           pos={pos}
@@ -258,7 +250,6 @@ export function TvPage() {
           flash={cues.flash}
           overlay={
             <>
-              {campaigns.active || avatars.active ? null : <NoticeOverlay active={activeNotice} />}
               {avatars.active && !campaigns.active ? (
                 <Suspense fallback={null}>
                   <AvatarOverlay
@@ -286,37 +277,12 @@ export function TvPage() {
                   />
                 </Suspense>
               ) : null}
-              {!unlocked ? (
-                <button
-                  className="absolute right-[3vw] top-[13vh] flex w-fit items-center gap-3 rounded-lg bg-[var(--z3-cyan)] px-[1.6vw] py-[1.2vh] text-[min(2.2vh,1.4vw)] font-extrabold text-[var(--z3-graphite)]"
-                  onClick={async () => { const ok = await cues.unlock(); setUnlocked(ok || cues.audioState === 'unsupported'); requestFullscreen(); }}
-                  data-testid="button-unlock-audio"
-                  autoFocus
-                >
-                  <Volume2 size={22} /> Ativar som e tela cheia
-                </button>
-              ) : null}
-              {!unlocked ? (
-                <div className="absolute right-[3vw] top-[21vh]">
-                  <VideoSoundTest
-                    videoId={campaigns.videoId}
-                    unlockSound={async () => { const ok = await cues.unlock(); return ok; }}
-                    onResult={(text) => campaigns.log('__test__', 'test', text)}
-                  />
-                </div>
-              ) : null}
-              {status !== 'online' ? (
-                <div className="absolute left-1/2 top-[12.5vh] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black" role="status" data-testid="tv-offline">
-                  <WifiOff size={16} /> {status === 'offline' ? 'Sem internet — contagem local continua' : 'Reconectando…'}
-                </div>
-              ) : null}
               {unlocked && !isPrimaryAudio ? <div className="absolute bottom-[2vh] right-[3vw] text-[min(1.6vh,1vw)] text-white/50">Áudio tocando em outro dispositivo</div> : null}
               <button className="absolute bottom-[2vh] right-[1vw] rounded-full p-2 text-white/30 hover:text-white" onClick={requestFullscreen} aria-label="Tela cheia"><Maximize2 size={16} /></button>
               <span className="sr-only">{wake === 'active' ? 'Tela mantida ligada' : wake === 'unsupported' ? 'Este navegador não mantém a tela ligada automaticamente' : ''}</span>
             </>
           }
         />
-      </div>
-    </div>
+    </TvViewport>
   );
 }

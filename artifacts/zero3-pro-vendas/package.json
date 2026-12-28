@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "build": "vite build --config vite.config.ts",
@@ -14,7 +17,7 @@
     "deploy:cloudflare:test": "node scripts/check-test-env.mjs deploy && wrangler d1 migrations apply DB --remote --config wrangler.test.jsonc && wrangler deploy --config wrangler.test.jsonc",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:workers": "vitest run --config vitest.config.ts",
-    "test": "tsx --test src/lib/sales-utils.test.ts src/lib/sales-duplicates.test.ts src/lib/sales-workbook.test.ts src/lib/sales-export.test.ts src/lib/sales-import.test.ts src/lib/sales-channel-report.test.ts src/lib/scoreboard-sales-history.test.ts src/lib/occupancy-calendar.test.ts src/lib/occupancy-filter-store.test.ts src/lib/occupancy-import.test.ts src/lib/occupancy-chart-data.test.ts src/lib/occupancy-report.test.ts src/lib/occupancy-backup-file.test.ts src/lib/spreadsheet-csv-safety.test.ts src/lib/financial-chart-data.test.ts src/lib/active-contracts.test.ts src/lib/access-validation-error.test.ts src/worker/auth.test.ts src/worker/session-token.test.ts src/worker/http.test.ts src/worker/sales.test.ts src/worker/occupancy-backup.test.ts ../../lib/api-client-react/src/custom-fetch.test.ts ../../lib/timer-engine/src/engine.test.ts ../../lib/timer-engine/src/grade-v15.test.ts ../../lib/timer-engine/src/tv-panel.test.ts ../../lib/timer-engine/src/clock-v16.test.ts ../../lib/timer-engine/src/sequence-v16.test.ts ../../lib/timer-engine/src/campaigns-v16.test.ts ../../lib/timer-engine/src/avatar-notices.test.ts src/worker/timer/timer-access.test.ts"
+    "test": "tsx --test src/lib/sales-utils.test.ts src/lib/sales-duplicates.test.ts src/lib/sales-workbook.test.ts src/lib/sales-export.test.ts src/lib/sales-import.test.ts src/lib/sales-channel-report.test.ts src/lib/scoreboard-sales-history.test.ts src/lib/occupancy-calendar.test.ts src/lib/occupancy-filter-store.test.ts src/lib/occupancy-import.test.ts src/lib/occupancy-chart-data.test.ts src/lib/occupancy-report.test.ts src/lib/occupancy-backup-file.test.ts src/lib/spreadsheet-csv-safety.test.ts src/lib/financial-chart-data.test.ts src/lib/active-contracts.test.ts src/lib/access-validation-error.test.ts src/worker/auth.test.ts src/worker/session-token.test.ts src/worker/http.test.ts src/worker/sales.test.ts src/worker/occupancy-backup.test.ts ../../lib/api-client-react/src/custom-fetch.test.ts ../../lib/timer-engine/src/engine.test.ts ../../lib/timer-engine/src/grade-v15.test.ts ../../lib/timer-engine/src/tv-panel.test.ts ../../lib/timer-engine/src/clock-v16.test.ts ../../lib/timer-engine/src/sequence-v16.test.ts ../../lib/timer-engine/src/campaigns-v16.test.ts ../../lib/timer-engine/src/avatar-notices.test.ts ../../lib/timer-engine/src/operacao-a.test.ts src/worker/timer/timer-access.test.ts"
   },
   "devDependencies": {
     "@clerk/localizations": "^4.24.1",
@@ -61,6 +64,8 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@workspace/api-client-react": "workspace:*",
+    "@xmldom/xmldom": "^0.9.12",
+    "adm-zip": "^0.6.1",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "cmdk": "^1.1.1",

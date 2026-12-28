@@ -1,3 +1,4 @@
+import { Mascote } from '@/features/mascote';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ChevronDown, CircleHelp, Gauge, Layers, Pencil, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react';
@@ -113,9 +114,10 @@ export default function OccupancyManagement() {
 
   // ---- form state (independent from filters)
   const [form, setForm] = useState(() => emptyForm());
-  const [editing, setEditing] = useState<{ id: string; version: number; label: string; modalityId: string; modalityName: string; legacy: boolean; reportedPercentage: number | null } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; version: number; label: string; modalityId: string; modalityName: string; full: boolean; legacy: boolean; reportedPercentage: number | null } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [formConflict, setFormConflict] = useState(false);
+  const [becameFull, setBecameFull] = useState(false);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const submitLock = useRef(false);
@@ -237,7 +239,7 @@ export default function OccupancyManagement() {
     const legacy = record.presences === null || record.capacity === null;
     setEditing({
       id: record.id, version: record.version, label: recordLabel(record), modalityId: record.modalityId,
-      modalityName: record.modalityName, legacy, reportedPercentage: record.reportedPercentage,
+      modalityName: record.modalityName, full: !legacy && record.presences! >= record.capacity!, legacy, reportedPercentage: record.reportedPercentage,
     });
     setForm({
       kind: record.kind,
@@ -305,6 +307,7 @@ export default function OccupancyManagement() {
         await createRecord.mutateAsync({ data: input });
         setFormSuccess('Aula registrada.');
       }
+      setBecameFull(!legacyEdit && !editing?.full && presenceCount.value !== null && capacityCount.value !== null && presenceCount.value >= capacityCount.value);
       resetForm();
       await invalidateAll();
     } catch (error) {
@@ -462,11 +465,11 @@ export default function OccupancyManagement() {
 
           {formError && (
             <div role="alert" className="mt-4 rounded-xl border border-[#f1d0ca] bg-[#fff3f1] px-3.5 py-2.5 text-xs font-semibold leading-5 text-[#8e3d33]" data-testid="status-occupancy-form-error">
-              {formError}
+              <Mascote estado="erro" tamanho={48} />{formError}
               {formConflict && <button type="button" onClick={refreshBase} className="ml-2 underline" data-testid="button-occupancy-conflict-refresh">Atualizar base</button>}
             </div>
           )}
-          {formSuccess && <div role="status" className="mt-4 rounded-xl bg-[#eae4f7] px-3.5 py-2.5 text-xs font-semibold text-[#41257e]" data-testid="status-occupancy-form-success">{formSuccess}</div>}
+          {formSuccess && <div role="status" className="mt-4 rounded-xl bg-[#eae4f7] px-3.5 py-2.5 text-xs font-semibold text-[#41257e]" data-testid="status-occupancy-form-success">{becameFull && <><Mascote estado="lotado" tamanho={56} /> Aula lotada. </>}{formSuccess}</div>}
 
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="submit" disabled={isSaving} aria-busy={isSaving} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-[#331d63] transition hover:bg-[#5219cd] disabled:cursor-wait disabled:opacity-60" data-testid="button-submit-occupancy">

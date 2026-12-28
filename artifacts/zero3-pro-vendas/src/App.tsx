@@ -1,3 +1,4 @@
+import { Mascote } from '@/features/mascote';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ClerkProvider, Show, SignIn, SignUp, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
@@ -373,8 +374,8 @@ function ScoreboardContent() {
     setWeekdays([]);
   };
 
-  if (isLoading) return <div className="space-y-4"><div className="skeleton h-44 rounded-[26px]" /><div className="skeleton h-52 rounded-[26px]" /></div>;
-  if (isError) return <div className="grid min-h-[360px] place-items-center rounded-[26px] border border-dashed border-[#dbdde2] bg-white p-6 text-center" data-testid="status-scoreboard-error"><div><CircleHelp className="mx-auto text-[#ad6254]" size={25} /><p className="mt-4 font-bold">O relatório não carregou</p><p className="mt-1 text-sm text-[#7b808b]">Não foi possível consultar as vendas persistidas. Tente atualizar a base.</p><button onClick={refreshScoreboard} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1a717e] px-4 py-2.5 text-xs font-bold text-white" data-testid="button-refresh-scoreboard-error"><RefreshCw size={13} /> Atualizar</button></div></div>;
+  if (isLoading) return <div className="space-y-4"><Mascote estado="carregando" /><div className="skeleton h-44 rounded-[26px]" /><div className="skeleton h-52 rounded-[26px]" /></div>;
+  if (isError) return <div className="grid min-h-[360px] place-items-center rounded-[26px] border border-dashed border-[#dbdde2] bg-white p-6 text-center" data-testid="status-scoreboard-error"><div><Mascote estado="erro" /><p className="mt-4 font-bold">O relatório não carregou</p><p className="mt-1 text-sm text-[#7b808b]">Não foi possível consultar as vendas persistidas. Tente atualizar a base.</p><button onClick={refreshScoreboard} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1a717e] px-4 py-2.5 text-xs font-bold text-white" data-testid="button-refresh-scoreboard-error"><RefreshCw size={13} /> Atualizar</button></div></div>;
 
   return (
     <div className="space-y-5" data-testid="report-scoreboard">
@@ -535,7 +536,7 @@ function ScoreboardContent() {
 
       {report.products.length === 0 && !invalidRange && !invalidMonthSelection && (
         <section className="flex items-start gap-3 rounded-[18px] border border-dashed border-[#d8dadf] bg-[#f9fcfc] px-4 py-4" data-testid="status-scoreboard-empty">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e7f6f8] text-[#1a717e]"><ClipboardList size={17} /></span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e7f6f8] text-[#1a717e]"><Mascote estado="vazio" tamanho={36} /></span>
           <div>
             <p className="text-sm font-bold text-[#3c4049]">{(productRecords ?? []).length ? 'Nenhuma movimentação neste recorte' : 'Ainda não há produtos registrados'}</p>
             <p className="mt-1 text-xs leading-5 text-[#7b808b]">{(productRecords ?? []).length ? 'Altere os filtros para consultar outros períodos ou produtos.' : 'Quando houver vendas e estornos, os totais e as tabelas serão preenchidos aqui.'}</p>
@@ -718,6 +719,9 @@ function ScoreboardContent() {
   );
 }
 
+// Galeria do mascote só na prévia local: fora do gate o build de produção emitiria previa-*.js.
+const PreviaMascote = import.meta.env.DEV && import.meta.env.VITE_ZERO3_DEMO === '1' ? lazy(() => import('@/features/mascote/previa')) : null;
+
 function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
   const [location, setLocation] = useLocation();
   const tab: 'sales' | 'scoreboard' | 'occupancy' | 'charts' | 'timer' = timerOnly || location === '/timer' || location.startsWith('/timer/')
@@ -801,7 +805,9 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
             </div>
             <div className="flex items-center gap-2 text-xs font-medium text-[#797d87]"><CalendarDays size={15} className="text-[#207380]" /> Acompanhe o ritmo do time</div>
           </div>
-          {tab === 'timer'
+          {PreviaMascote && new URLSearchParams(window.location.search).has('mascote')
+            ? <Suspense><PreviaMascote /></Suspense>
+            : tab === 'timer'
             ? <Suspense fallback={<div className="rounded-[22px] border border-[#e1e4e8] bg-[#ffffff] px-5 py-8 text-sm font-semibold text-[#6b7280]" role="status">Carregando Timer…</div>}><TimerModule /></Suspense>
             : tab === 'scoreboard'
             ? <ScoreboardContent />
