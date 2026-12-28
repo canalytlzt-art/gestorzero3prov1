@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import { ArrowDownRight, ArrowRight, BarChart3, CalendarDays, Check, CircleHelp, ClipboardList, FileText, LockKeyhole, LogOut, RefreshCw } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { BrandLogo, brandLogoSrc } from '@/components/brand-logo';
-import { LandingHero } from '@/components/landing-hero';
+import { LandingHero, NeonArtwork } from '@/components/landing-hero';
 import { GestorHomeSummary } from '@/components/gestor-home-summary';
 import { MainNav, type NavGroup, type NavItem } from '@/components/main-nav';
 import { Toaster } from '@/components/ui/toaster';
@@ -880,7 +880,22 @@ function AuthLoading() {
 }
 
 function SignInPage() {
-  return <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f1f3f7] px-4 py-10"><div className="mb-7 text-center"><Brand /><p className="mt-3 text-sm text-[#71757f]">Entre para acompanhar o ritmo das vendas.</p></div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></main>;
+  return (
+    <main className="grid min-h-[100dvh] bg-[var(--z3-bg)] md:grid-cols-2">
+      <div className="z3-neon-login relative isolate min-h-32 overflow-hidden bg-[var(--z3-graphite)] sm:min-h-44 md:min-h-full" aria-hidden="true">
+        <NeonArtwork />
+      </div>
+      <div className="flex min-w-0 flex-col items-center justify-center px-4 py-10 sm:px-8 md:py-14">
+        <div className="mb-7 flex flex-col items-center text-center">
+          <Link href="/" aria-label="Zero3 PRO — início" className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--z3-focus)]">
+            <BrandLogo />
+          </Link>
+          <p className="mt-2 text-sm text-[var(--z3-text-2)]">Entre para acompanhar o ritmo das vendas.</p>
+        </div>
+        <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+      </div>
+    </main>
+  );
 }
 
 function SignUpPage() {
