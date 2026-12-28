@@ -30,6 +30,7 @@ Este arquivo resume o projeto; os detalhes de cada entrega estão nos relatório
 | 08/12 | **Avisos da TV com Gabriel e Guilherme**: motor, rotas, flag, painel e overlay. **Tela da TV por link fixo de sala** (sem código, revogável). **Bonecos animados** (entram rolando, acenam, apontam, sentam no aviso, comemoram) |
 | 23/12 | Trabalho no Orca, em 5 branches (ver abaixo): mascote **03 "Corte ciano"** (14 poses animadas, nas metas, no check-in, no Scoreboard e no cabeçalho da TV); **TV sem sobreposição** a 1920×1080 e em retrato; laboratório de layout da TV; teste de sincronização Coach×PC×TV; **exportação XLSX sem Python**; idioma, metadados e ícones da marca; AUDITORIA-1 |
 | 28/12 | **Alunos e app do aluno** (cadastro por e-mail, grupos, treino do dia, calendário, "Não fez" no Gestor); mascote nas metas e sempre na TV; **PDFs em retrato com diálogo de opções**; mês do Scoreboard lembrado por 3 h; **identidade do Drive** (avatar azul-roxo como ícone, logo primário); **treino em modo tablet** com comentários por etapa e **biblioteca de vídeos**. Ver `docs/AUDITORIA-2026-12-28.md` |
+| 28/12 (noite) | **Auditoria geral** (`docs/AUDITORIA-GERAL-2026-12-28.md`): TV compatível com navegadores de TV antigos, conexão vigiada com plano B por HTTP, autorrecuperação 24 h e entrada leve da TV; calendário do aluno com cores; réplicas e sobras removidas; lista completa de pedidos e decisões pendentes |
 
 ## Branches e situação (28/12/2026)
 | Branch | Situação |
@@ -40,6 +41,8 @@ Este arquivo resume o projeto; os detalhes de cada entrega estão nos relatório
 | `canalytlzt-art/chore-prepare-cloudflare-push`, `docs-inventario-identidade-visual`, `feat-timer-integracao-mascote` | Sem trabalho próprio (iguais à `feat/zero3-timer`) |
 
 ## Pendências e decisões em aberto
+**Lista atual e completa: `docs/AUDITORIA-GERAL-2026-12-28.md` (seções 3 a 6).** Os itens abaixo são o registro anterior.
+
 1. **Integração de 23/12:** juntada em 28/12 e publicada no teste. Conferir na TV real o mascote 03 no cabeçalho e o layout 1080. Numa tela 4:3, o aviso com avatares cobre parte da lista de etapas enquanto aparece (6 s).
 2. **Avisos com avatares:** estão publicados no teste, mas o módulo está **desligado** (Administrativo → Avisos institucionais e TV → ativar).
 3. **TV por link:** falta testar numa TV real e com a sala Bela Vista no site de teste.
