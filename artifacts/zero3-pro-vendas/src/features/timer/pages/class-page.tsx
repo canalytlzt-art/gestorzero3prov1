@@ -59,7 +59,7 @@ export function ClassPage({ id }: { id: string }) {
   if (detail.isLoading) return <div className="skeleton h-64 rounded-3xl" />;
   if (detail.error || !detail.data || !cls) return <ErrorNote error={detail.error ?? new Error('Aula não encontrada.')} />;
   const { content, source, program } = detail.data;
-  const coachName = members.data?.find((m) => m.id === cls.coachId)?.displayName ?? 'Sem coach definido';
+  const coachName = members.data?.find((m) => m.id === cls.coachId)?.displayName ?? 'Sem escala atribuída';
   const live = cls.status === 'live';
 
   return (
@@ -173,7 +173,7 @@ export function ClassPage({ id }: { id: string }) {
             <Card>
               <Field label="Coach responsável">
                 <select className="z3-input" value={cls.coachId ?? ''} disabled={assign.isPending} onChange={(e) => assign.mutate(e.target.value || null)} data-testid="select-class-coach">
-                  <option value="">Sem coach</option>
+                  <option value="">Sem escala atribuída</option>
                   {(members.data ?? []).filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
                 </select>
               </Field>

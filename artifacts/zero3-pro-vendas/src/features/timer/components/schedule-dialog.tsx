@@ -92,7 +92,7 @@ export function ScheduleDialog({ open, onOpenChange, rooms, members, initialDate
           </div>
           <Field label="Professor (opcional)">
             <select className="z3-input" value={form.coachId} onChange={(e) => set({ coachId: e.target.value })} data-testid="schedule-coach">
-              <option value="">A definir</option>
+              <option value="">Sem escala atribuída (definir depois)</option>
               {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
             </select>
           </Field>

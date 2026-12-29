@@ -199,7 +199,7 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, copied, 
   const remove = useMutation({ mutationFn: (p: Program) => backend.archiveProgram(p.id, p.revision), onSuccess: () => void invalidate() });
   const rooms = me.data?.rooms ?? [];
   const roomName = (id: string) => rooms.find((r) => r.id === id)?.name ?? '';
-  const coach = (id: string | null) => (id ? members.find((m) => m.id === id)?.displayName ?? 'Professor indisponível' : 'A definir');
+  const coach = (id: string | null) => (id ? members.find((m) => m.id === id)?.displayName ?? 'Professor indisponível' : 'Sem escala atribuída');
   const conflicts = conflictKeys(classes);
   const main = programs.find((p) => p.kind === 'main') ?? null;
   const lacking = dayLacksTraining(programs, classes);
@@ -263,6 +263,7 @@ function DayPanel({ date, programs, classes, members, onCreate, onCopy, copied, 
                 <span className="block truncate text-sm font-bold">{c.title} · {roomName(c.roomId) || 'Sala não associada'}</span>
                 <span className="flex flex-wrap gap-1">
                   {c.needsSubstitute ? <span className="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-900" data-testid="chip-needs-substitute">Precisa de substituto</span> : null}
+                  {!c.coachId && c.status !== 'cancelled' ? <span className="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-900" data-testid="chip-no-scale">Sem escala</span> : null}
                   {conflicts.has(classKey(c)) ? <span className="rounded bg-red-100 px-1.5 text-[10px] font-bold text-red-800" data-testid="chip-conflict">Conflito</span> : null}
                   {c.movedFromId ? <span className="rounded bg-[var(--z3-surface-2)] px-1.5 text-[10px] font-bold" data-testid="chip-moved">Remarcada</span> : null}
                 </span>

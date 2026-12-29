@@ -172,3 +172,28 @@ describe("V1.5 — grade separada do professor, remarcação e conflitos", () =>
     expect(conflicts.map((c: { reason: string }) => c.reason).sort()).toEqual(["professor", "sala"]);
   });
 });
+
+describe("Grade sem escala atribuída (29/12/2026)", () => {
+  it("escala o professor depois, troca dentro da escala e devolve para sem escala", async () => {
+    const room = (await call(admin, "POST", "/timer/rooms", { name: "Sala sem escala" })).data;
+    const dani = (await call(admin, "POST", "/timer/members", { email: "dani-escala@example.invalid", displayName: "Dani", role: "coach" })).data;
+    const edu = (await call(admin, "POST", "/timer/members", { email: "edu-escala@example.invalid", displayName: "Edu", role: "coach" })).data;
+    const grade = (await call(admin, "POST", "/timer/grade", { memberId: null, title: "CrossFit", roomId: room.id, startDate: "2032-02-02", endDate: null, weekdays: [1], times: ["07:00"], durationMin: 60 })).data;
+    const slot = grade.created[0];
+    expect(slot.defaultCoachId).toBeNull();
+    const ofRoom = async () => (await call(admin, "GET", "/timer/slots")).data.filter((s: { roomId: string; active: boolean }) => s.roomId === room.id && s.active);
+    const coaches = async () => (await call(admin, "GET", "/timer/classes?from=2032-02-01&to=2032-02-29")).data.filter((c: { roomId: string }) => c.roomId === room.id).map((c: { coachId: string | null }) => c.coachId);
+    // Escalar a grade inteira (toda a recorrência) com a Dani.
+    expect((await call(admin, "POST", `/timer/slots/${slot.id}/change`, { date: "2032-02-02", scope: "all", change: { coachId: dani.id } })).status).toBe(200);
+    expect(await coaches()).toEqual([dani.id, dani.id, dani.id, dani.id]);
+    // Trocar dentro da escala: Edu de 16/02 em diante.
+    const current = (await ofRoom()).find((s: { defaultCoachId: string | null }) => s.defaultCoachId === dani.id);
+    await call(admin, "POST", `/timer/slots/${current.id}/change`, { date: "2032-02-16", scope: "following", change: { coachId: edu.id } });
+    expect(await coaches()).toEqual([dani.id, dani.id, edu.id, edu.id]);
+    // Devolver para sem escala a partir de 23/02.
+    const eduSeries = (await ofRoom()).find((s: { defaultCoachId: string | null }) => s.defaultCoachId === edu.id);
+    await call(admin, "POST", `/timer/slots/${eduSeries.id}/change`, { date: "2032-02-23", scope: "following", change: { coachId: null } });
+    expect(await coaches()).toEqual([dani.id, dani.id, edu.id, null]);
+    expect((await ofRoom()).some((s: { defaultCoachId: string | null; startDate: string }) => s.defaultCoachId === null && s.startDate === "2032-02-23")).toBe(true);
+  });
+});

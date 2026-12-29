@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CalendarRange, Plus, Save, Trash2, Users } from 'lucide-react';
+import { CalendarClock, CalendarRange, Plus, Save, Trash2, UserPlus, Users } from 'lucide-react';
 import { WEEKDAY_LABELS, WEEKDAY_SHORT, addDays, type GradePlan, zonedParts } from '@workspace/timer-engine';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
@@ -10,6 +10,17 @@ import type { Absence, ClassItem, GradeConfig, Member, RecurrenceScope, Slot } f
 
 const PRESET_TIMES = ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '12:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
+/** Item da lista para os horários sem professor (escalar depois). */
+const UNASSIGNED = '__sem_escala__';
+export const NO_SCALE_LABEL = 'Sem escala atribuída';
+/** Próxima data do horário (a partir de hoje ou do início da vigência). */
+function nextSlotDate(s: Slot, today: string): string {
+  let date = s.startDate && s.startDate > today ? s.startDate : today;
+  for (let i = 0; i < 7 && new Date(`${date}T12:00:00Z`).getUTCDay() !== s.weekday; i += 1) date = addDays(date, 1);
+  return date;
+}
+/** Horário ativo que ainda tem aula pela frente (uma série dividida pode terminar antes da próxima ocorrência). */
+const slotHasFuture = (s: Slot, today: string) => s.active && (!s.endDate || nextSlotDate(s, today) <= s.endDate);
 
 /** Gestão de Professores: outra interface para a MESMA grade oficial do calendário. */
 export function ProfessorsPage() {
@@ -22,9 +33,12 @@ export function ProfessorsPage() {
   const ownId = me.data?.memberId ?? null;
   const visibleMembers = (members.data ?? []).filter((m) => m.active && (canManage || m.id === ownId));
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = visibleMembers.find((m) => m.id === (selectedId ?? visibleMembers[0]?.id)) ?? null;
+  const unassignedSelected = canManage && selectedId === UNASSIGNED;
+  const selected = unassignedSelected ? null : visibleMembers.find((m) => m.id === (selectedId ?? visibleMembers[0]?.id)) ?? null;
   const [tab, setTab] = useState<'grade' | 'aulas' | 'ferias'>('grade');
   const [wizard, setWizard] = useState(false);
+  const today = zonedParts(Date.now()).date;
+  const unassignedCount = (slots.data ?? []).filter((s) => !s.defaultCoachId && slotHasFuture(s, today)).length;
 
   return (
     <div>
@@ -36,16 +50,28 @@ export function ProfessorsPage() {
         A grade criada aqui é a mesma do calendário: não há cadastro duplicado de aulas. {canManage ? '' : 'Você visualiza apenas a sua grade.'}
       </PageHeader>
       <ErrorNote error={members.error ?? slots.error} />
-      {visibleMembers.length === 0 ? <EmptyState icon={<Users size={20} />} title="Nenhum professor cadastrado">Cadastre profissionais em Configurações → Administrativo.</EmptyState> : null}
+      {visibleMembers.length === 0 && !canManage ? <EmptyState icon={<Users size={20} />} title="Nenhum professor cadastrado">Cadastre profissionais em Configurações → Administrativo.</EmptyState> : null}
       <div className="grid gap-4 xl:grid-cols-[300px_1fr]">
         <Card className="!p-2">
           <ul className="space-y-1" data-testid="professor-list">
+            {canManage ? (
+              <li>
+                <button className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${unassignedSelected ? 'z3-row-selected' : 'hover:bg-[var(--z3-surface-2)]'}`} onClick={() => { setSelectedId(UNASSIGNED); if (tab === 'ferias') setTab('grade'); }} data-testid="professor-unassigned">
+                  <span className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-amber-500 bg-amber-50 text-amber-800"><UserPlus size={15} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{NO_SCALE_LABEL}</span>
+                    <span className="block truncate text-xs text-[var(--z3-text-3)]">{unassignedCount ? `${unassignedCount} horário(s) para escalar` : 'Nenhum horário sem professor'}</span>
+                  </span>
+                </button>
+              </li>
+            ) : null}
+            {visibleMembers.length === 0 ? <li className="px-3 py-2 text-xs text-[var(--z3-text-3)]">Nenhum professor cadastrado. Cadastre em Configurações → Administrativo; os horários podem ficar sem escala até lá.</li> : null}
             {visibleMembers.map((m) => {
-              const count = (slots.data ?? []).filter((s) => s.active && s.defaultCoachId === m.id).length;
+              const count = (slots.data ?? []).filter((s) => s.defaultCoachId === m.id && slotHasFuture(s, zonedParts(Date.now()).date)).length;
               const away = (absences.data ?? []).some((a) => a.memberId === m.id && a.endDate >= zonedParts(Date.now()).date);
               return (
                 <li key={m.id}>
-                  <button className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${selected?.id === m.id ? 'z3-row-selected' : 'hover:bg-[var(--z3-surface-2)]'}`} onClick={() => setSelectedId(m.id)} data-testid="professor-item">
+                  <button className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${!unassignedSelected && selected?.id === m.id ? 'z3-row-selected' : 'hover:bg-[var(--z3-surface-2)]'}`} onClick={() => setSelectedId(m.id)} data-testid="professor-item">
                     <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--z3-graphite)] text-xs font-extrabold text-white">{m.displayName.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{m.displayName}</span>
@@ -57,7 +83,12 @@ export function ProfessorsPage() {
             })}
           </ul>
         </Card>
-        {selected ? (
+        {unassignedSelected ? (
+          <div className="space-y-3" data-testid="unassigned-panel">
+            <SegmentedControl value={tab === 'ferias' ? 'grade' : tab} onChange={(v) => setTab(v as typeof tab)} label="Seção sem escala" options={[{ value: 'grade', label: 'Grade recorrente' }, { value: 'aulas', label: 'Próximas aulas' }]} />
+            {tab === 'aulas' ? <MemberClasses member={null} canManage={canManage} members={members.data ?? []} /> : <MemberSlots member={null} canManage={canManage} />}
+          </div>
+        ) : selected ? (
           <div className="space-y-3">
             <SegmentedControl value={tab} onChange={(v) => setTab(v as typeof tab)} label="Seção do professor" options={[{ value: 'grade', label: 'Grade recorrente' }, { value: 'aulas', label: 'Próximas aulas' }, { value: 'ferias', label: 'Férias e substituições' }]} />
             {tab === 'grade' ? <MemberSlots member={selected} canManage={canManage} /> : null}
@@ -71,7 +102,8 @@ export function ProfessorsPage() {
   );
 }
 
-function MemberSlots({ member, canManage }: { member: Member; canManage: boolean }) {
+/** Grade recorrente de um professor, ou dos horários sem escala (member = null). */
+function MemberSlots({ member, canManage }: { member: Member | null; canManage: boolean }) {
   const { backend } = useTimer();
   const qc = useQueryClient();
   const slots = useQuery({ queryKey: timerKeys.slots(backend.kind), queryFn: () => backend.listSlots() });
@@ -81,15 +113,15 @@ function MemberSlots({ member, canManage }: { member: Member; canManage: boolean
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
   /** Próxima ocorrência do horário (para editar a grade a partir dela). */
   const nextOccurrence = (s: Slot): ClassItem => {
-    let date = s.startDate && s.startDate > today ? s.startDate : today;
-    for (let i = 0; i < 7 && new Date(`${date}T12:00:00Z`).getUTCDay() !== s.weekday; i += 1) date = addDays(date, 1);
+    const date = nextSlotDate(s, today);
     return { id: null, date, slotId: s.id, roomId: s.roomId, startTime: s.startTime, durationMin: s.durationMin, title: s.title, coachId: s.defaultCoachId, programId: null, hasOverride: false, status: 'scheduled', revision: 0, capacity: s.capacity ?? null };
   };
-  const own = (slots.data ?? []).filter((s) => s.defaultCoachId === member.id && s.active && (!s.endDate || s.endDate >= today)).sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
+  const own = (slots.data ?? []).filter((s) => (member ? s.defaultCoachId === member.id : !s.defaultCoachId) && slotHasFuture(s, today)).sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   return (
     <Card>
-      <p className="font-bold">Horários recorrentes de {member.displayName}</p>
-      {own.length === 0 ? <p className="mt-2 text-sm text-[var(--z3-text-3)]">Sem horários ativos. Use “Gerenciar grade”.</p> : null}
+      <p className="font-bold">{member ? `Horários recorrentes de ${member.displayName}` : `Horários recorrentes · ${NO_SCALE_LABEL.toLowerCase()}`}</p>
+      {!member ? <p className="mt-1 text-xs text-[var(--z3-text-3)]">Horários criados sem professor. Use “Escalar professor” para definir quem dá a aula (só um dia ou a grade daqui em diante).</p> : null}
+      {own.length === 0 ? <p className="mt-2 text-sm text-[var(--z3-text-3)]">{member ? 'Sem horários ativos. Use “Gerenciar grade”.' : 'Nenhum horário sem escala.'}</p> : null}
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead><tr className="text-left text-xs text-[var(--z3-text-3)]"><th className="py-1">Dia</th><th>Horário</th><th>Aula</th><th>Vigência</th><th>Vagas</th><th /></tr></thead>
@@ -103,7 +135,11 @@ function MemberSlots({ member, canManage }: { member: Member; canManage: boolean
                 <td>{s.capacity ?? 'Não informado'}</td>
                 <td className="text-right">{canManage ? (
                   <span className="inline-flex gap-1">
-                    <button className="z3-btn z3-btn-ghost !min-h-8" onClick={() => setEditing(nextOccurrence(s))} data-testid="button-edit-slot">Editar</button>
+                    {member ? (
+                      <button className="z3-btn z3-btn-ghost !min-h-8" onClick={() => setEditing(nextOccurrence(s))} data-testid="button-edit-slot">Editar / trocar professor</button>
+                    ) : (
+                      <button className="z3-btn z3-btn-primary !min-h-8" onClick={() => setEditing(nextOccurrence(s))} data-testid="button-assign-slot"><UserPlus size={14} /> Escalar professor</button>
+                    )}
                     <ConfirmButton className="z3-btn z3-btn-ghost !min-h-8" confirmLabel="Excluir da grade a partir de hoje" onConfirm={() => end.mutate(s.id)} testId="button-delete-slot"><Trash2 size={14} /> Excluir</ConfirmButton>
                   </span>
                 ) : null}</td>
@@ -119,16 +155,16 @@ function MemberSlots({ member, canManage }: { member: Member; canManage: boolean
   );
 }
 
-function MemberClasses({ member, canManage, members }: { member: Member; canManage: boolean; members: Member[] }) {
+function MemberClasses({ member, canManage, members }: { member: Member | null; canManage: boolean; members: Member[] }) {
   const { backend } = useTimer();
   const today = zonedParts(Date.now()).date;
   const to = addDays(today, 13);
   const classes = useQuery({ queryKey: timerKeys.classes(backend.kind, today, to), queryFn: () => backend.listClasses(today, to) });
   const [editing, setEditing] = useState<ClassItem | null>(null);
-  const own = (classes.data ?? []).filter((c) => c.coachId === member.id || (c.suspended && c.coachId === member.id));
+  const own = (classes.data ?? []).filter((c) => (member ? c.coachId === member.id : !c.coachId && c.status !== 'cancelled'));
   return (
     <Card>
-      <p className="font-bold">Próximas aulas (14 dias)</p>
+      <p className="font-bold">Próximas aulas (14 dias){member ? '' : ` · ${NO_SCALE_LABEL.toLowerCase()}`}</p>
       <ul className="mt-2 space-y-1.5">
         {own.length === 0 ? <li className="text-sm text-[var(--z3-text-3)]">Nenhuma aula no período.</li> : null}
         {own.map((c) => (
@@ -137,7 +173,11 @@ function MemberClasses({ member, canManage, members }: { member: Member; canMana
             <span className="z3-digits text-2xl font-extrabold">{c.startTime}</span>
             <span className="min-w-0 flex-1 truncate text-sm font-bold">{c.title}{c.substituted ? ' · substituição' : ''}</span>
             <StatusChip status={c.status} />
-            {canManage ? <button className="z3-btn z3-btn-ghost !min-h-8" onClick={() => setEditing(c)} data-testid="button-class-actions">Gerenciar</button> : null}
+            {canManage ? (member ? (
+              <button className="z3-btn z3-btn-ghost !min-h-8" onClick={() => setEditing(c)} data-testid="button-class-actions">Gerenciar</button>
+            ) : (
+              <button className="z3-btn z3-btn-primary !min-h-8" disabled={c.status !== 'scheduled'} onClick={() => setEditing(c)} data-testid="button-assign-class"><UserPlus size={14} /> Escalar professor</button>
+            )) : null}
           </li>
         ))}
       </ul>
@@ -236,8 +276,8 @@ export function ClassActionsDialog({ cls, onClose, members, initialScope = 'this
               <Field label="Horário"><input type="time" className="z3-input" defaultValue={cls?.startTime} onChange={(e) => setChange({ ...change, startTime: e.target.value })} /></Field>
               <Field label="Duração (min)"><input type="number" min={5} max={240} className="z3-input" defaultValue={cls?.durationMin} onChange={(e) => setChange({ ...change, durationMin: Number(e.target.value) || undefined })} /></Field>
               <Field label="Professor">
-                <select className="z3-input" defaultValue={cls?.coachId ?? ''} onChange={(e) => setChange({ ...change, coachId: e.target.value || null })}>
-                  <option value="">A definir</option>
+                <select className="z3-input" defaultValue={cls?.coachId ?? ''} onChange={(e) => setChange({ ...change, coachId: e.target.value || null })} data-testid="class-coach">
+                  <option value="">{NO_SCALE_LABEL}</option>
                   {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
                 </select>
               </Field>
@@ -303,12 +343,14 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
   const settings = useQuery({ queryKey: timerKeys.settings(backend.kind), queryFn: () => backend.getSettings() });
   const canSettings = useCan('settings.manage');
   const today = zonedParts(Date.now()).date;
-  const [config, setConfig] = useState<GradeConfig>({ memberId: initialMemberId, title: 'CrossFit', roomId: me.data?.rooms[0]?.id ?? '', startDate: today, endDate: addDays(today, 30), weekdays: [1, 2, 3, 4, 5], times: [], durationMin: 60, capacity: null });
+  // memberId: undefined = segue o professor selecionado na página; null = escolhido "sem escala".
+  const [config, setConfig] = useState<Omit<GradeConfig, 'memberId'> & { memberId?: string | null }>({ memberId: undefined, title: 'CrossFit', roomId: me.data?.rooms[0]?.id ?? '', startDate: today, endDate: addDays(today, 30), weekdays: [1, 2, 3, 4, 5], times: [], durationMin: 60, capacity: null });
   const [customTime, setCustomTime] = useState('');
   const [plan, setPlan] = useState<GradePlan | null>(null);
-  const cfg = { ...config, memberId: config.memberId ?? initialMemberId, roomId: config.roomId || me.data?.rooms[0]?.id || '' };
+  const [presetId, setPresetId] = useState('');
+  const cfg: GradeConfig = { ...config, memberId: config.memberId === undefined ? initialMemberId : config.memberId, roomId: config.roomId || me.data?.rooms[0]?.id || '' };
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const set = (patch: Partial<GradeConfig>) => {
+  const set = (patch: Partial<typeof config>) => {
     setConfig({ ...config, ...patch });
     setPlan(null);
   };
@@ -322,7 +364,7 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
   });
   const presets = settings.data?.grade_presets ?? [];
   const savePreset = useMutation({
-    mutationFn: () => backend.putSetting('grade_presets', [...presets, { id: crypto.randomUUID(), name: `${members.find((m) => m.id === cfg.memberId)?.displayName ?? 'Grade'} · ${cfg.title} · ${cfg.weekdays.map((d) => WEEKDAY_SHORT[d]).join('/')}`, config: { memberId: cfg.memberId, title: cfg.title, roomId: cfg.roomId, weekdays: cfg.weekdays, times: cfg.times, durationMin: cfg.durationMin, capacity: cfg.capacity ?? null } }].slice(-20)),
+    mutationFn: () => backend.putSetting('grade_presets', [...presets, { id: crypto.randomUUID(), name: `${members.find((m) => m.id === cfg.memberId)?.displayName ?? NO_SCALE_LABEL} · ${cfg.title} · ${cfg.weekdays.map((d) => WEEKDAY_SHORT[d]).join('/')}`, config: { memberId: cfg.memberId, title: cfg.title, roomId: cfg.roomId, weekdays: cfg.weekdays, times: cfg.times, durationMin: cfg.durationMin, capacity: cfg.capacity ?? null } }].slice(-20)),
     onSuccess: () => qc.invalidateQueries({ queryKey: timerKeys.settings(backend.kind) }),
   });
   const rooms = me.data?.rooms ?? [];
@@ -334,18 +376,10 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
           <DialogTitle className="flex items-center gap-2"><CalendarClock size={18} /> Gerenciar grade</DialogTitle>
           <DialogDescription>Crie horários recorrentes na grade oficial. Revise a prévia antes de confirmar; horários já cadastrados não são duplicados.</DialogDescription>
         </DialogHeader>
-        {presets.length ? (
-          <Field label="Usar configuração salva">
-            <select className="z3-input" value="" onChange={(e) => { const p = presets.find((x) => x.id === e.target.value); if (p) set({ ...p.config, startDate: config.startDate, endDate: config.endDate }); }}>
-              <option value="">Selecionar…</option>
-              {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </Field>
-        ) : null}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Professor">
+          <Field label="Professor (opcional)">
             <select className="z3-input" value={cfg.memberId ?? ''} onChange={(e) => set({ memberId: e.target.value || null })} data-testid="grade-member">
-              <option value="">A definir</option>
+              <option value="">{NO_SCALE_LABEL} (definir depois)</option>
               {members.filter((m) => m.active).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
             </select>
           </Field>
@@ -382,8 +416,17 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
         <div className="flex flex-wrap gap-2">
           <button className="z3-btn z3-btn-dark" disabled={preview.isPending || !cfg.times.length || !cfg.weekdays.length || !cfg.roomId} onClick={() => preview.mutate()} data-testid="grade-preview">Pré-visualizar</button>
           {!cfg.times.length ? <span className="self-center text-xs text-[var(--z3-text-3)]" data-testid="grade-hint">Selecione ao menos um horário.</span> : !cfg.roomId ? <span className="self-center text-xs text-[var(--z3-text-3)]">Cadastre uma sala em Salas e TVs.</span> : null}
-          {canSettings ? <button className="z3-btn z3-btn-ghost" disabled={savePreset.isPending || !cfg.times.length} onClick={() => savePreset.mutate()}><Save size={14} /> Salvar configuração</button> : null}
+          {canSettings ? <button className="z3-btn z3-btn-ghost" disabled={savePreset.isPending || !cfg.times.length} onClick={() => savePreset.mutate()} data-testid="grade-save-preset"><Save size={14} /> Salvar configuração</button> : null}
         </div>
+        {presets.length ? (
+          <label className="flex flex-wrap items-center gap-2 text-xs text-[var(--z3-text-3)]" data-testid="grade-preset">
+            <span>Carregar configuração salva <b>(opcional)</b>:</span>
+            <select className="z3-input !min-h-8 !w-auto max-w-full !py-1 text-xs" value={presetId} onChange={(e) => { setPresetId(e.target.value); const p = presets.find((x) => x.id === e.target.value); if (p) set({ ...p.config, startDate: config.startDate, endDate: config.endDate }); }} data-testid="grade-preset-select">
+              <option value="">Não usar</option>
+              {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+        ) : null}
         <ErrorNote error={preview.error ?? create.error ?? savePreset.error} />
         {plan ? (
           <div className="space-y-2 rounded-2xl border border-[var(--z3-border)] p-3" data-testid="grade-plan">
@@ -395,6 +438,7 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
                   <StatTile label="Já cadastradas" value={String(plan.duplicates.length)} tone={plan.duplicates.length ? 'warn' : 'neutral'} />
                   <StatTile label="Conflitos" value={String(plan.conflicts.length)} tone={plan.conflicts.length ? 'danger' : 'neutral'} />
                 </div>
+                {cfg.memberId === null ? <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="grade-no-scale">Os horários ficam <b>sem escala atribuída</b>; escale depois em Gestão de professores → {NO_SCALE_LABEL}.</p> : null}
                 {plan.duplicates.length ? <p className="text-xs text-amber-800">Não serão duplicados: {plan.duplicates.map((d) => `${WEEKDAY_SHORT[d.weekday]} ${d.startTime}`).join(', ')}.</p> : null}
                 {plan.conflicts.length ? <p className="text-xs text-red-700">Conflitos: {plan.conflicts.map((c) => `${WEEKDAY_SHORT[c.weekday]} ${c.startTime} (${c.reason === 'sala' ? 'sala ocupada' : 'professor em outra aula'})`).join(', ')}.</p> : null}
                 <p className="text-xs text-[var(--z3-text-3)]">Períodos suspensos (férias/afastamento): {plan.suspendedDays.length ? plan.suspendedDays.map(fmtDate).join(', ') : 'nenhum'} · Feriados configurados: {plan.holidayDays.length ? plan.holidayDays.map(fmtDate).join(', ') : 'nenhum'}.</p>
