@@ -730,14 +730,15 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       const denied = deny("class.assign");
       if (denied) return denied;
     }
+    const chosen = input.programId ? await getProgram(env, input.programId) : null;
     if (input.programId && !canDrafts) {
-      const program = await getProgram(env, input.programId);
-      if (!program || visiblePrograms([program], false).length === 0) return apiError(403, "Somente treinos publicados podem ser ativados pelo coach.", "program_not_published");
+      if (!chosen || visiblePrograms([chosen], false).length === 0) return apiError(403, "Somente treinos publicados podem ser ativados pelo coach.", "program_not_published");
     }
     const activated = await activateProgram(env, cls.id!, input.programId, input.scope, input.force);
+    const otherDay = chosen && chosen.date !== cls.date ? ` — treino de ${chosen.date.slice(8, 10)}/${chosen.date.slice(5, 7)}` : "";
     await audit(env, {
       actorId: actor.userId, actorName: actor.name, roomId: cls.roomId, classDate: cls.date, classIds: activated.map((c) => c.id!).filter(Boolean),
-      action: "class.activate", summary: `${input.programId ? "Treino vinculado" : (await workoutLinkManual(env)) ? "Treino desvinculado" : "Voltou ao treino padrão"} (${input.scope === "room" ? "sala no dia" : `somente ${cls.startTime}`})${input.force ? " — sessão em andamento" : ""}`,
+      action: "class.activate", summary: `${input.programId ? "Treino vinculado" : (await workoutLinkManual(env)) ? "Treino desvinculado" : "Voltou ao treino padrão"} (${input.scope === "room" ? "sala no dia" : `somente ${cls.startTime}`})${otherDay}${input.force ? " — sessão em andamento" : ""}`,
       before: { programId: cls.programId }, after: { programId: input.programId },
     });
     return json(activated);

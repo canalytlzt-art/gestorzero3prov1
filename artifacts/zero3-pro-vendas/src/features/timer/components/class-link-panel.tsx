@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Check, ChevronDown, Clock3, FileText, Link2, Pencil, Plus, RotateCcw, Send, Unlink, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Clock3, FileText, History, Link2, Pencil, Plus, RotateCcw, Send, Unlink, X } from 'lucide-react';
 import { addDays, categoryLabel } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { ErrorNote } from './ui';
 import { ProgramSheet } from './program-sheet';
+import { teamName } from '../team-name';
 import type { ClassItem, Program } from '../backend/types';
 
 const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const RANGE_DAYS = 14;
+/** Dias anteriores que o coach pode abrir para repetir um treino (acesso global aos dias, 29/12/2026). */
+const PAST_DAYS = 14;
+const ddmm = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const keyOf = (c: Pick<ClassItem, 'id' | 'slotId' | 'date'>) => c.id ?? `${c.slotId}:${c.date}`;
 const dayLabel = (date: string, today: string) => {
   const d = new Date(`${date}T12:00:00Z`);
@@ -20,8 +24,9 @@ const dayLabel = (date: string, today: string) => {
 
 /**
  * App do coach (29/12/2026) — painel principal "Vincular treino".
- * 1. Lista os treinos cadastrados no Calendário (hoje e os próximos 13 dias).
- * 2. O coach escolhe um treino e o horário da aula daquele dia que vai passar o treino na TV.
+ * 1. Lista os treinos cadastrados no Calendário (hoje e os próximos 13 dias; os 14 anteriores sob pedido).
+ * 2. O coach escolhe um treino, o dia e o horário da aula que vai passar o treino na TV. O treino do próprio
+ *    dia é o padrão automático (azul); usar o treino de outro dia pede confirmação da troca.
  * 3. Pode editar o horário (só aquele dia), a descrição do horário ("Turma das 7h") ou criar um horário avulso.
  * Treino em rascunho não aparece na TV: o painel avisa e quem pode publica dali mesmo.
  * Permissões conferidas no servidor: coach só nas próprias aulas; head coach/admin em todas.
@@ -42,19 +47,33 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
   const [edit, setEdit] = useState<{ key: string; field: 'label' | 'time'; value: string } | null>(null);
   const [newTime, setNewTime] = useState('');
   const [sheetId, setSheetId] = useState<string | null>(null);
+  const [pickDay, setPickDay] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ p: Program; day: string; c: ClassItem | null; time: string | null } | null>(null);
+  const [showPast, setShowPast] = useState(false);
+  const pastFrom = addDays(today, -PAST_DAYS);
+  const past = useQuery({ queryKey: timerKeys.programs(backend.kind, pastFrom, addDays(today, -1)), queryFn: () => backend.listPrograms(pastFrom, addDays(today, -1)), enabled: showPast });
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers(), enabled: sheetId !== null });
 
+  const usable = (p: Program) => p.status !== 'archived' && (p.status === 'published' || canAssign);
+  const byKind = (a: Program, b: Program) => (a.kind === b.kind ? 0 : a.kind === 'main' ? -1 : 1);
   const visible = useMemo(
-    () => (programs.data ?? [])
-      .filter((p) => p.status !== 'archived' && (p.status === 'published' || canAssign))
-      .sort((a, b) => a.date.localeCompare(b.date) || (a.kind === b.kind ? 0 : a.kind === 'main' ? -1 : 1)),
+    () => (programs.data ?? []).filter(usable).sort((a, b) => a.date.localeCompare(b.date) || byKind(a, b)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [programs.data, canAssign],
   );
-  const byDate = useMemo(() => {
+  // Dias anteriores: do mais recente para o mais antigo.
+  const pastVisible = useMemo(
+    () => (showPast ? (past.data ?? []).filter(usable).sort((a, b) => b.date.localeCompare(a.date) || byKind(a, b)) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [past.data, showPast, canAssign],
+  );
+  const allPrograms = useMemo(() => [...visible, ...pastVisible], [visible, pastVisible]);
+  const group = (list: Program[]) => {
     const map = new Map<string, Program[]>();
-    for (const p of visible) map.set(p.date, [...(map.get(p.date) ?? []), p]);
+    for (const p of list) map.set(p.date, [...(map.get(p.date) ?? []), p]);
     return [...map.entries()];
-  }, [visible]);
+  };
+  const byDate = useMemo(() => [...group(visible), ...group(pastVisible)], [visible, pastVisible]);
   const roomClasses = useMemo(
     () => (classes.data ?? []).filter((c) => c.roomId === roomId && c.status !== 'cancelled').sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)),
     [classes.data, roomId],
@@ -65,14 +84,26 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
   const refresh = () => void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
   const ensure = async (c: ClassItem) => (c.id ? c : backend.ensureClass(c.slotId!, c.date));
   // Treino que a aula mostra hoje: vínculo explícito, senão o principal do dia (modo automático).
-  const shownProgram = (c: ClassItem) => (c.programId ? visible.find((p) => p.id === c.programId) ?? null : manual ? null : visible.find((p) => p.date === c.date && p.kind === 'main') ?? null);
+  const shownProgram = (c: ClassItem) => (c.programId ? allPrograms.find((p) => p.id === c.programId) ?? null : manual ? null : visible.find((p) => p.date === c.date && p.kind === 'main') ?? null);
+  /** Treino padrão do dia (automático): o principal daquela data. */
+  const dayDefault = (date: string) => visible.find((p) => p.date === date && p.kind === 'main') ?? null;
+  // Dias com aula nesta sala (hoje em diante): o coach pode pôr o treino escolhido em qualquer um deles.
+  const classDays = useMemo(() => [...new Set(roomClasses.map((c) => c.date))].sort(), [roomClasses]);
+  const daysFor = (p: Program) => [...new Set([...classDays, ...(p.date >= today && p.date <= until ? [p.date] : [])])].sort();
+  const defaultDay = (p: Program) => (p.date >= today && p.date <= until ? p.date : classDays[0] ?? today);
+  /** Vincular: treino do próprio dia vai direto; de outro dia pede confirmação da troca. */
+  const requestLink = (p: Program, c: ClassItem) => (p.date === c.date ? link.mutate({ c, programId: p.id }) : setConfirm({ p, day: c.date, c, time: null }));
+  const requestCreate = (p: Program, day: string, time: string) => (p.date === day ? create.mutate({ p, day, time }) : setConfirm({ p, day, c: null, time }));
 
   const link = useMutation({
     mutationFn: async ({ c, programId }: { c: ClassItem; programId: string | null }) => {
       const real = await ensure(c);
       return backend.activateProgram(real.id!, programId, 'class', false);
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      setConfirm(null);
+      refresh();
+    },
   });
   const saveEdit = useMutation({
     mutationFn: async ({ c, field, value }: { c: ClassItem; field: 'label' | 'time'; value: string }) => {
@@ -85,12 +116,13 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
     },
   });
   const create = useMutation({
-    mutationFn: async ({ p, time }: { p: Program; time: string }) => {
-      const cls = await backend.createClass({ date: p.date, roomId: roomId!, startTime: time, durationMin: 60, title: 'Aula', coachId: me.data?.memberId ?? null, programId: null });
+    mutationFn: async ({ p, day, time }: { p: Program; day: string; time: string }) => {
+      const cls = await backend.createClass({ date: day, roomId: roomId!, startTime: time, durationMin: 60, title: 'Aula', coachId: me.data?.memberId ?? null, programId: null });
       return backend.activateProgram(cls.id!, p.id, 'class', false);
     },
     onSuccess: () => {
       setNewTime('');
+      setConfirm(null);
       refresh();
     },
   });
@@ -102,7 +134,7 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
     <div className="z3-surface space-y-3 p-4" data-testid="class-link-panel">
       <div>
         <p className="z3-eyebrow flex items-center gap-1.5"><Link2 size={13} /> vincular treino ao horário</p>
-        <p className="mt-1 text-xs text-[var(--z3-text-3)]">Treinos cadastrados no Calendário (próximos {RANGE_DAYS} dias). Escolha o treino e o horário da aula: a TV mostra o horário e o treino.</p>
+        <p className="mt-1 text-xs text-[var(--z3-text-3)]">Treinos cadastrados no Calendário. Escolha o treino, o dia e o horário da aula: a TV mostra o horário e o treino. O treino do próprio dia fica como <b className="text-[var(--z3-select-ink)]">padrão do dia</b>; dá para usar o treino de outro dia (com confirmação).</p>
       </div>
 
       {canAssign ? (
@@ -128,23 +160,27 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
       ) : null}
 
       <div className="space-y-4" data-testid="link-programs">
-        {byDate.map(([date, list]) => {
-          const dayClasses = roomClasses.filter((c) => c.date === date);
+        {byDate.map(([date, list], index) => {
+          const firstPast = date < today && (index === 0 || byDate[index - 1][0] >= today);
           return (
             <section key={date} data-testid={`link-date-${date}`}>
+              {firstPast ? <p className="mb-2 flex items-center gap-1.5 border-t border-[var(--z3-border)] pt-3 text-xs font-extrabold text-[var(--z3-text-2)]"><History size={13} /> Dias anteriores</p> : null}
               <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--z3-text-3)]">{dayLabel(date, today)}</p>
               <ul className="space-y-2">
                 {list.map((p) => {
                   const open = openId === p.id;
-                  const linkedTimes = dayClasses.filter((c) => shownProgram(c)?.id === p.id).map((c) => c.startTime);
+                  const day = open && pickDay ? pickDay : defaultDay(p);
+                  const dayClasses = roomClasses.filter((c) => c.date === day);
+                  const linkedTimes = roomClasses.filter((c) => shownProgram(c)?.id === p.id).map((c) => (c.date === p.date ? c.startTime : `${c.startTime} (${ddmm(c.date)})`));
+                  const isDayDefault = p.kind === 'main';
                   const steps = p.content.blocks.map((b) => b.name || categoryLabel(b)).filter(Boolean);
                   return (
                     <li key={p.id} className={`rounded-2xl border ${open ? 'border-[var(--z3-select)]' : 'border-[var(--z3-border)]'}`} data-testid={`link-program-${p.id}`}>
-                      <button type="button" className="flex w-full items-start gap-3 p-3 text-left" aria-expanded={open} onClick={() => { setOpenId(open ? null : p.id); setEdit(null); }} data-testid={`link-open-${p.id}`}>
+                      <button type="button" className="flex w-full items-start gap-3 p-3 text-left" aria-expanded={open} onClick={() => { setOpenId(open ? null : p.id); setEdit(null); setPickDay(null); setConfirm(null); }} data-testid={`link-open-${p.id}`}>
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <b className="truncate text-sm">{p.title}</b>
-                            <span className={`rounded px-1.5 text-[10px] font-bold ${p.kind === 'main' ? 'bg-[var(--z3-select-soft)] text-[var(--z3-select-ink)]' : 'bg-[var(--z3-surface-2)] text-[var(--z3-text-2)]'}`}>{p.kind === 'main' ? 'principal' : 'opcional'}</span>
+                            <span className={`rounded px-1.5 text-[10px] font-bold ${isDayDefault ? 'bg-[var(--z3-select-soft)] text-[var(--z3-select-ink)]' : 'bg-[var(--z3-surface-2)] text-[var(--z3-text-2)]'}`} data-testid="link-kind">{isDayDefault ? 'padrão do dia' : 'opcional'}</span>
                             {p.status !== 'published' ? <span className="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-900">rascunho</span> : null}
                           </span>
                           <span className="mt-0.5 block truncate text-xs text-[var(--z3-text-3)]">{steps.length ? steps.slice(0, 4).join(' · ') : 'sem etapas'}{steps.length > 4 ? ` +${steps.length - 4}` : ''}</span>
@@ -164,6 +200,38 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
                               {canPublish ? <button type="button" className="z3-btn z3-btn-primary !min-h-8 text-xs" disabled={publish.isPending} onClick={() => publish.mutate(p)} data-testid={`link-publish-${p.id}`}><Send size={13} /> Publicar agora</button> : null}
                             </div>
                           ) : null}
+                          <div>
+                            <p className="mb-1 text-[11px] font-bold text-[var(--z3-text-2)]">Dia da aula</p>
+                            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Dia da aula" data-testid="link-days">
+                              {daysFor(p).map((d) => {
+                                const active = d === day;
+                                const own = d === p.date;
+                                return (
+                                  <button key={d} type="button" role="radio" aria-checked={active} className={`shrink-0 rounded-xl border px-2.5 py-1.5 text-left text-[11px] leading-tight ${active ? 'border-[var(--z3-select)] bg-[var(--z3-select-soft)] font-bold' : 'border-[var(--z3-border)]'}`} onClick={() => { setPickDay(d); setConfirm(null); setEdit(null); }} data-testid={`link-day-${d}`}>
+                                    {dayLabel(d, today)}
+                                    <span className={`block text-[10px] font-semibold ${own ? 'text-[var(--z3-select-ink)]' : 'text-[var(--z3-text-3)]'}`}>{own ? 'dia do treino' : 'outro dia'}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          {day !== p.date ? (
+                            <p className="rounded-xl bg-[var(--z3-surface-2)] p-2 text-[11px] text-[var(--z3-text-2)]" data-testid="link-other-day-note">
+                              Treino de <b>{ddmm(p.date)}</b> numa aula de <b>{ddmm(day)}</b>. O padrão deste dia é {dayDefault(day) ? <b className="text-[var(--z3-select-ink)]">{dayDefault(day)!.title}</b> : 'nenhum treino'}; ao vincular, você confirma a troca.
+                            </p>
+                          ) : null}
+                          {confirm && confirm.p.id === p.id ? (
+                            <div className="space-y-2 rounded-xl border border-[var(--z3-purple)] bg-[var(--z3-surface-2)] p-2.5 text-xs" role="group" aria-live="polite" aria-label="Confirmar troca de treino" data-testid="link-confirm">
+                              <p>
+                                Trocar o treino da aula de <b>{ddmm(confirm.day)} às {confirm.c?.startTime ?? confirm.time}</b>?
+                                {' '}Sai <b>{(confirm.c ? shownProgram(confirm.c) : dayDefault(confirm.day))?.title ?? 'nenhum treino'}</b> e entra <b>{p.title}</b> (treino de {ddmm(p.date)}). A TV mostra o novo treino nesse horário.
+                              </p>
+                              <div className="flex gap-1.5">
+                                <button type="button" className="z3-btn z3-btn-primary !min-h-9 flex-1 text-xs" disabled={busy} onClick={() => (confirm.c ? link.mutate({ c: confirm.c, programId: p.id }) : create.mutate({ p, day: confirm.day, time: confirm.time! }))} data-testid="link-confirm-yes"><Check size={13} /> Confirmar troca</button>
+                                <button type="button" className="z3-btn z3-btn-ghost !min-h-9 text-xs" onClick={() => setConfirm(null)} data-testid="link-confirm-no">Cancelar</button>
+                              </div>
+                            </div>
+                          ) : null}
                           {dayClasses.length === 0 ? <p className="text-xs text-[var(--z3-text-3)]">Nenhum horário de aula {canAssign ? 'nesta sala' : 'seu'} neste dia.</p> : null}
                           <ul className="space-y-1.5">
                             {dayClasses.map((c) => {
@@ -172,6 +240,8 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
                               const shown = shownProgram(c);
                               const here = shown?.id === p.id;
                               const explicit = c.programId === p.id;
+                              const auto = !!shown && !c.programId;
+                              const shownNote = shown && shown.date !== c.date ? ` · treino de ${ddmm(shown.date)}` : '';
                               const editing = edit?.key === key ? edit : null;
                               return (
                                 <li key={key} className={`rounded-xl border p-2 ${here ? 'border-[var(--z3-select)] bg-[var(--z3-select-soft)]' : 'border-[var(--z3-border)]'}`} data-testid={`link-time-${c.startTime}`}>
@@ -180,14 +250,14 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
                                     <span className="min-w-0 flex-1">
                                       <span className="block truncate text-xs font-bold" data-testid="link-label">{c.label || c.title}</span>
                                       <span className="block truncate text-[11px] text-[var(--z3-text-3)]">
-                                        {here ? (explicit ? 'este treino' : 'este treino (automático)') : shown ? `outro treino: ${shown.title}` : 'sem treino'}
+                                        {here ? (auto ? <span className="font-semibold text-[var(--z3-select-ink)]">este treino · padrão do dia</span> : `este treino${shownNote}`) : shown ? (auto ? <>agora: {shown.title} · <span className="font-semibold text-[var(--z3-select-ink)]">padrão do dia</span></> : `agora: ${shown.title}${shownNote}`) : 'sem treino'}
                                       </span>
                                     </span>
                                     {editable ? (
                                       explicit ? (
-                                        <button type="button" className="z3-btn z3-btn-ghost !min-h-9 !px-2.5 text-xs" disabled={busy} onClick={() => link.mutate({ c, programId: null })} data-testid={`link-unlink-${c.startTime}`}><Unlink size={13} /> Tirar</button>
+                                        <button type="button" className="z3-btn z3-btn-ghost !min-h-9 !px-2.5 text-xs" disabled={busy} onClick={() => link.mutate({ c, programId: null })} data-testid={`link-unlink-${c.startTime}`}>{manual ? <><Unlink size={13} /> Tirar</> : <><RotateCcw size={13} /> Padrão do dia</>}</button>
                                       ) : (
-                                        <button type="button" className="z3-btn z3-btn-primary !min-h-9 !px-3 text-xs" disabled={busy} onClick={() => link.mutate({ c, programId: p.id })} data-testid={`link-pick-${c.startTime}`}><Check size={13} /> Vincular</button>
+                                        <button type="button" className="z3-btn z3-btn-primary !min-h-9 !px-3 text-xs" disabled={busy} onClick={() => requestLink(p, c)} data-testid={`link-pick-${c.startTime}`}><Check size={13} /> Vincular</button>
                                       )
                                     ) : null}
                                   </div>
@@ -197,7 +267,7 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
                                         {editing.field === 'time' ? (
                                           <input type="time" className="z3-input !min-h-9 flex-1" required value={editing.value} onChange={(e) => setEdit({ ...editing, value: e.target.value })} aria-label={`Novo horário da aula das ${c.startTime}`} data-testid="link-time-input" />
                                         ) : (
-                                          <input className="z3-input !min-h-9 flex-1" maxLength={40} autoFocus value={editing.value} placeholder="Ex.: Turma das 7h" onChange={(e) => setEdit({ ...editing, value: e.target.value })} aria-label="Descrição do horário" data-testid="link-label-input" />
+                                          <input className="z3-input !min-h-9 flex-1" maxLength={40} autoFocus value={editing.value} placeholder={`Ex.: Turma Winx (sem nome: ${teamName(null, c.startTime)})`} onChange={(e) => setEdit({ ...editing, value: e.target.value })} aria-label="Descrição do horário" data-testid="link-label-input" />
                                         )}
                                         <button className="z3-btn z3-btn-primary !min-h-9 !px-2.5" type="submit" disabled={saveEdit.isPending} aria-label="Salvar" data-testid="link-edit-save"><Check size={15} /></button>
                                         <button className="z3-btn z3-btn-ghost !min-h-9 !px-2.5" type="button" onClick={() => setEdit(null)} aria-label="Cancelar"><X size={15} /></button>
@@ -215,9 +285,9 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
                             })}
                           </ul>
                           {canCreate && roomId ? (
-                            <form className="flex flex-wrap items-center gap-1.5 pt-1" onSubmit={(e) => { e.preventDefault(); if (newTime) create.mutate({ p, time: newTime }); }} data-testid="link-new-time">
-                              <span className="text-xs font-semibold text-[var(--z3-text-2)]">Outro horário:</span>
-                              <input type="time" className="z3-input !min-h-9 w-[7.5rem]" value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label="Horário avulso para este treino" data-testid="link-new-time-input" />
+                            <form className="flex flex-wrap items-center gap-1.5 pt-1" onSubmit={(e) => { e.preventDefault(); if (newTime) requestCreate(p, day, newTime); }} data-testid="link-new-time">
+                              <span className="text-xs font-semibold text-[var(--z3-text-2)]">Outro horário em {ddmm(day)}:</span>
+                              <input type="time" className="z3-input !min-h-9 w-[7.5rem]" value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label={`Horário avulso em ${ddmm(day)} para este treino`} data-testid="link-new-time-input" />
                               <button type="submit" className="z3-btn z3-btn-ghost !min-h-9 text-xs" disabled={!newTime || create.isPending} data-testid="link-new-time-save"><Plus size={13} /> Criar e vincular</button>
                             </form>
                           ) : null}
@@ -233,8 +303,11 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
           );
         })}
       </div>
-      <ErrorNote error={programs.error ?? classes.error ?? setMode.error} />
-      <ProgramSheet program={visible.find((p) => p.id === sheetId) ?? null} classes={roomClasses.filter((c) => c.date === visible.find((p) => p.id === sheetId)?.date)} members={members.data ?? []} onClose={() => setSheetId(null)} />
+      {!showPast ? (
+        <button type="button" className="z3-btn z3-btn-ghost w-full text-xs" onClick={() => setShowPast(true)} data-testid="link-show-past"><History size={14} /> Ver treinos dos {PAST_DAYS} dias anteriores</button>
+      ) : past.isLoading ? <div className="skeleton h-12 rounded-xl" /> : pastVisible.length === 0 ? <p className="text-center text-xs text-[var(--z3-text-3)]" data-testid="link-no-past">Nenhum treino nos {PAST_DAYS} dias anteriores.</p> : null}
+      <ErrorNote error={programs.error ?? classes.error ?? past.error ?? setMode.error} />
+      <ProgramSheet program={allPrograms.find((p) => p.id === sheetId) ?? null} classes={roomClasses.filter((c) => shownProgram(c)?.id === sheetId)} members={members.data ?? []} onClose={() => setSheetId(null)} />
     </div>
   );
 }

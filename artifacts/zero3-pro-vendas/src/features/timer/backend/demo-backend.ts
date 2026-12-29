@@ -842,7 +842,8 @@ export function createDemoTimerBackend(): TimerBackend {
       if (scope === 'room' || !own) require('class.assign');
       if (programId) {
         const p = db.programs.find((x) => x.id === programId);
-        if (!p || p.date !== cls.date) fail(400, 'O treino precisa ser da mesma data da aula.', 'program_date_mismatch');
+        // Treino de outro dia é permitido (29/12/2026); a confirmação da troca fica na tela.
+        if (!p || p.status === 'archived') fail(400, 'Treino não encontrado ou arquivado.', 'program_not_found');
         if (!can(role(), 'timer.view_drafts') && !isProgramVisible(p!, Date.now())) fail(403, 'Somente treinos publicados podem ser ativados pelo coach.', 'program_not_published');
       }
       if (scope === 'class' && cls.status === 'live' && !force) fail(409, 'A aula está em andamento: confirme a troca da sessão atual.', 'class_live');

@@ -144,3 +144,34 @@ describe("Coach: horário da aula pelo painel de vínculo (29/12/2026)", () => {
     expect(created.data.slotId).toBeNull();
   });
 });
+
+describe("Coach: treino de outro dia (29/12/2026)", () => {
+  it("coach põe na própria aula o treino publicado de outro dia; sem vínculo volta ao padrão do dia", async () => {
+    const { room, bruno, asBruno } = await setup("outrodia");
+    const date = "2033-05-02";
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+    expect((await call(admin, "PUT", "/timer/settings/workout_link", "auto")).status).toBe(200);
+    const grade = (await call(admin, "POST", "/timer/grade", { memberId: bruno.id, title: "CrossFit", roomId: room.id, startDate: date, endDate: date, weekdays: [weekday], times: ["06:00"], durationMin: 60 })).data;
+    const cls = (await call(admin, "POST", "/timer/classes/ensure", { slotId: grade.created[0].id, date })).data;
+    const own = (await call(admin, "POST", "/timer/programs", { date, title: "Treino de segunda", content: { blocks: [block("a", "Do dia")] } })).data;
+    await call(admin, "POST", `/timer/programs/${own.id}/publish`, { expectedRevision: 1 });
+    const other = (await call(admin, "POST", "/timer/programs", { date: "2033-05-03", title: "Treino de terça", content: { blocks: [block("b", "Outro dia")] } })).data;
+    await call(admin, "POST", `/timer/programs/${other.id}/publish`, { expectedRevision: 1 });
+    const draft = (await call(admin, "POST", "/timer/programs", { date: "2033-04-28", title: "Rascunho antigo", content: { blocks: [block("c", "Rascunho")] } })).data;
+    const detail = async () => (await call(admin, "GET", `/timer/classes/${cls.id}`)).data;
+
+    expect((await detail()).content.blocks[0].description).toBe("Do dia");
+    // Treino publicado de outro dia: permitido para o coach da aula.
+    const linked = await call(asBruno, "POST", `/timer/classes/${cls.id}/activate`, { programId: other.id, scope: "class" });
+    expect(linked.status).toBe(200);
+    expect((await detail()).content.blocks[0].description).toBe("Outro dia");
+    // Rascunho de outro dia continua só para quem vê rascunhos.
+    expect((await call(asBruno, "POST", `/timer/classes/${cls.id}/activate`, { programId: draft.id, scope: "class" })).status).toBe(403);
+    // A auditoria registra a data do treino escolhido.
+    const audited = await env.DB.prepare("SELECT summary FROM timer_audit_log WHERE action = 'class.activate' AND summary LIKE ?").bind("%treino de 03/05%").first<{ summary: string }>();
+    expect(audited?.summary).toContain("somente 06:00");
+    // Tirar o vínculo volta ao treino padrão do dia.
+    expect((await call(asBruno, "POST", `/timer/classes/${cls.id}/activate`, { programId: null, scope: "class" })).status).toBe(200);
+    expect((await detail()).content.blocks[0].description).toBe("Do dia");
+  });
+});

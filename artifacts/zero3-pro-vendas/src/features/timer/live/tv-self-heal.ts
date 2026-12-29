@@ -142,4 +142,4 @@ export class TvErrorBoundary extends Component<{ children: ReactNode; fallback: 
 export const tvFallback = (logo: ReactNode) =>
   createElement('div', { className: 'z3-tv-min-h grid place-items-center gap-4 bg-[var(--z3-graphite)] text-white', 'data-testid': 'tv-recovering' },
     createElement('div', { className: 'grid place-items-center gap-[3vh]' }, logo,
-      createElement('p', { className: 'text-[min(3vh,1.9vw)] font-semibold text-white/70' }, 'Reconectando a tela…')));
+      createElement('p', { className: 'text-[min(3vh,1.9vw)] font-semibold text-white/70' }, 'Aguardando o treino…')));

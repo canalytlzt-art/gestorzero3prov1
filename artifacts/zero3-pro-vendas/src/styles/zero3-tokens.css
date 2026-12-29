@@ -330,6 +330,20 @@ input[type='checkbox'].z3-toggle,
 @keyframes z3-tv-wait { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
 .z3-tv-wait-dot { animation: z3-tv-wait 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .z3-tv-wait-dot { animation: none; } }
+/* TV 29/12/2026: tela final "Turma X concluiu o treino" com explosão (anel + pontos), uma vez. */
+.z3-burst-arm { position: absolute; left: 50%; top: 46%; width: 0; height: 0; }
+.z3-burst-dot { position: absolute; left: -0.5vmin; top: -0.5vmin; border-radius: 9999px; opacity: 0; animation: z3-burst-0 1.6s cubic-bezier(0.15, 0.7, 0.3, 1) forwards; }
+.z3-burst-d1 { animation-name: z3-burst-1; }
+.z3-burst-d2 { animation-name: z3-burst-2; }
+@keyframes z3-burst-0 { 0% { opacity: 0; transform: translateY(0) scale(0.3); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(-24vmin) scale(1); } }
+@keyframes z3-burst-1 { 0% { opacity: 0; transform: translateY(0) scale(0.3); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34vmin) scale(1); } }
+@keyframes z3-burst-2 { 0% { opacity: 0; transform: translateY(0) scale(0.3); } 12% { opacity: 1; } 100% { opacity: 0; transform: translateY(-44vmin) scale(1); } }
+.z3-burst-ring { position: absolute; left: 50%; top: 46%; width: 10vmin; height: 10vmin; margin: -5vmin 0 0 -5vmin; border: 0.5vmin solid #04BEDF; border-radius: 9999px; opacity: 0; animation: z3-burst-ring 1.2s ease-out forwards; }
+.z3-burst-ring-2 { border-color: #8455EA; animation-delay: 0.35s; }
+@keyframes z3-burst-ring { 0% { opacity: 0.9; transform: scale(0.2); } 100% { opacity: 0; transform: scale(6); } }
+.z3-finish-pop { animation: z3-finish-pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes z3-finish-pop { 0% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .z3-burst { display: none; } .z3-finish-pop { animation: none; } }
 /* TV V7: troca suave da cor de fundo pela etapa e anel do cronômetro (sem piscar). */
 .z3-tv-layer { transition: opacity 1.2s linear; }
 .z3-ring-arc { transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease; }

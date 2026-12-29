@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ConnectionStatus } from '../backend/types';
-import { DEAD_CONNECTION_MS, LINK_REVOKED_CLOSE, POLL_MS, connectRoomSocket, type RoomSocketDeps, type SocketLike } from './room-socket';
+import { CONNECT_TIMEOUT_MS, DEAD_CONNECTION_MS, LINK_REVOKED_CLOSE, POLL_MS, WATCHDOG_TICK_MS, connectRoomSocket, type RoomSocketDeps, type SocketLike } from './room-socket';
 
 /** Rede e relógio simulados: sockets controláveis, timers executados por `advance`. */
 function harness(options: { pollStatus?: number; pollBody?: unknown } = {}) {
@@ -81,22 +81,21 @@ test('TV 24 h: conexão meio-aberta (sem nenhuma mensagem por 70 s) é descartad
   await h.advance(DEAD_CONNECTION_MS + 20_000);
   assert.equal(first.closedWith, 4000, 'conexão morta é encerrada');
   assert.ok(h.statuses.includes('reconnecting'));
-  assert.equal(h.sockets.length, 2, 'nova conexão aberta');
+  // A nova tentativa simulada não abre sozinha: a cada 12 s presa em "conectando" ela é refeita.
+  assert.ok(h.sockets.length >= 2, 'nova conexão aberta');
   h.openLast();
   assert.equal(h.statuses[h.statuses.length - 1], 'online');
 });
 
-test('TV: 3 falhas seguidas do WebSocket ligam o plano B por HTTP; WebSocket de volta desliga', async () => {
+test('TV: 2 falhas seguidas do WebSocket ligam o plano B por HTTP; WebSocket de volta desliga', async () => {
   const h = harness();
   connectRoomSocket('wss://x/ws', h.listener, { pollUrl: '/api/timer/display/state?room=r1' }, h.deps);
   h.failLast();
   await h.advance(1_000);
-  h.failLast();
-  await h.advance(2_000);
-  assert.equal(h.polls.length, 0, 'duas falhas ainda não usam HTTP');
+  assert.equal(h.polls.length, 0, 'uma falha ainda não usa HTTP');
   h.failLast();
   await h.advance(10);
-  assert.equal(h.polls.length, 1, 'terceira falha busca o estado por HTTP na hora');
+  assert.equal(h.polls.length, 1, 'segunda falha busca o estado por HTTP na hora');
   await h.advance(POLL_MS * 2);
   assert.ok(h.polls.length >= 3, 'continua buscando a cada 4 s');
   assert.ok(h.messages.length >= 3, 'estados entregues à tela');
@@ -137,4 +136,49 @@ test('Coach (sem pollUrl): nunca faz polling, só reconecta', async () => {
   }
   assert.equal(h.polls.length, 0);
   assert.ok(h.sockets.length >= 5);
+});
+
+test('TV: tentativa presa em "conectando" (sem erro nem close) é descartada em 12 s e refeita', async () => {
+  const h = harness();
+  connectRoomSocket('wss://x/ws', h.listener, {}, h.deps);
+  assert.equal(h.sockets.length, 1);
+  await h.advance(CONNECT_TIMEOUT_MS - 2_000);
+  assert.equal(h.sockets.length, 1, 'antes do limite espera');
+  await h.advance(WATCHDOG_TICK_MS + 2_000);
+  assert.equal(h.sockets[0].closedWith, 4000, 'tentativa presa encerrada');
+  await h.advance(2_000);
+  assert.equal(h.sockets.length, 2, 'nova tentativa aberta');
+  h.openLast();
+  assert.equal(h.statuses[h.statuses.length - 1], 'online');
+});
+
+test('TV: com o plano B trazendo o estado, a tela fica "online" mesmo com o WebSocket falhando', async () => {
+  const h = harness();
+  connectRoomSocket('wss://x/ws', h.listener, { pollUrl: '/state' }, h.deps);
+  h.failLast();
+  await h.advance(1_000);
+  h.failLast();
+  await h.advance(10);
+  assert.equal(h.statuses[h.statuses.length - 1], 'online', 'estado chegou por HTTP');
+  const from = h.statuses.length;
+  for (let i = 0; i < 4; i++) {
+    h.failLast();
+    await h.advance(POLL_MS);
+  }
+  assert.ok(!h.statuses.slice(from).includes('reconnecting'), 'sem "Reconectando" enquanto o HTTP responde');
+});
+
+test('TV: tela acordou sem conexão aberta → reconecta na hora, sem esperar o backoff', async () => {
+  const h = harness();
+  let wake: (() => void) | null = null;
+  connectRoomSocket('wss://x/ws', h.listener, {}, { ...h.deps, onVisible: (cb) => { wake = cb; return () => undefined; } });
+  h.openLast();
+  for (let i = 0; i < 4; i++) {
+    h.failLast();
+    await h.advance(5_000);
+  }
+  h.failLast();
+  const count = h.sockets.length;
+  wake!();
+  assert.equal(h.sockets.length, count + 1, 'abriu nova tentativa imediatamente');
 });

@@ -381,6 +381,28 @@ function TimePanel({ panel, pos, extra, className = '', stepLeftMs = null, hero 
 }
 
 /** Sequência de etapas abaixo das colunas: atual em roxo, títulos completos (quebram linha). */
+/** Explosão curta na tela final: anel + 36 pontos nas cores da marca, em duas ondas (sem variáveis CSS na animação). */
+const BURST = Array.from({ length: 36 }, (_, i) => ({
+  angle: i * 10 + (i % 3) * 3,
+  far: i % 3,
+  color: ['#04BEDF', '#8455EA', '#FFFFFF', '#7FE3F2'][i % 4],
+  size: 0.9 + (i % 4) * 0.35,
+  delay: i % 2 ? 0.45 : 0,
+}));
+function FinishBurst() {
+  return (
+    <div className="z3-burst pointer-events-none absolute inset-0" aria-hidden data-testid="tv-finish-burst">
+      <span className="z3-burst-ring" />
+      <span className="z3-burst-ring z3-burst-ring-2" />
+      {BURST.map((p, i) => (
+        <span key={i} className="z3-burst-arm" style={{ transform: `rotate(${p.angle}deg)` }}>
+          <span className={`z3-burst-dot z3-burst-d${p.far}`} style={{ background: p.color, width: `${p.size}vmin`, height: `${p.size}vmin`, animationDelay: `${p.delay}s` }} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function StepSequence({ blocks, currentIndex, finished, durations }: { blocks: Block[]; currentIndex: number; finished: boolean; durations: string[] }) {
   if (!blocks.length) return null;
   return (
@@ -412,7 +434,9 @@ export interface TvStageProps {
   pos: ClockPosition | null;
   nowMs: number;
   /** Conteúdo exibido quando não há sessão (tela de espera). */
-  idle?: { title: string; subtitle?: string; content: ProgramContent | null; coachName?: string | null; /** Aula do horário sem treino vinculado. */ waiting?: boolean } | null;
+  idle?: { title: string; subtitle?: string; content: ProgramContent | null; coachName?: string | null; /** Aula do horário sem treino vinculado. */ waiting?: boolean; /** Texto abaixo de "Aguardando o treino". */ waitingNote?: string } | null;
+  /** Nome da turma na tela final ("Turma Winx"). Sem ele: "Treino concluído". */
+  finishTitle?: string | null;
   nextClass?: string | null;
   announcements?: Announcement[];
   institutional?: string | null;
@@ -492,7 +516,7 @@ function TransitionWarning({ nextBlock, pos, remainingMs, dock }: { nextBlock: B
 }
 
 /** Palco 16:9 da TV (Full HD/4K): grafite sólido, alto contraste, sem menus do Gestor. */
-export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, status, mascot, fit = false, forceLayout, preview, heightClass }: TvStageProps) {
+export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, status, mascot, fit = false, forceLayout, preview, heightClass, finishTitle = null }: TvStageProps) {
   const session = room?.session ?? null;
   const display = room?.display;
   const layout: TvLayout = forceLayout ?? (display ? resolveLayout(display, pos, nowMs) : 'wod_full');
@@ -606,7 +630,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
                 <span className="z3-tv-wait-dot inline-block size-[min(1.6vh,1vw)] shrink-0 rounded-full bg-[var(--z3-cyan)]" aria-hidden />
                 Aguardando o treino
               </p>
-              <p className="text-[min(2.6vh,1.6vw)] text-white/60 tv-portrait:text-[min(2.3vh,3.4vw)]">{institutional ?? 'Zero3 PRO Timer · o coach vincula o treino deste horário pelo app.'}</p>
+              <p className="text-[min(2.6vh,1.6vw)] text-white/60 tv-portrait:text-[min(2.3vh,3.4vw)]">{idle.waitingNote ?? institutional ?? 'Zero3 PRO Timer · o coach vincula o treino deste horário pelo app.'}</p>
             </div>
           ) : (
             <p className="text-[min(3vh,1.9vw)] text-white/65 tv-portrait:text-[min(2.6vh,3.8vw)]" data-testid="tv-empty">{institutional ?? 'Nenhuma programação publicada para este horário.'}</p>
@@ -621,9 +645,17 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     );
   } else if (finishedPhase) {
     body = (
-      <div className="flex h-full flex-col items-center justify-center gap-[2.4vh] text-center" data-testid="tv-finished">
-        <BrandLogo tone="dark" variant="primary" height="min(14vh, 8vw)" />
-        <h1 className="font-[family-name:var(--z3-font-display)] text-[min(10vh,6vw)] font-extrabold tracking-[-0.04em] tv-portrait:text-[min(7vh,11vw)]">Treino concluído</h1>
+      <div className="relative flex h-full flex-col items-center justify-center gap-[2.4vh] overflow-hidden text-center" data-testid="tv-finished">
+        {/* 29/12/2026: sem a marca; a turma (descrição do horário ou "Turma das 6") concluiu o treino, com explosão de efeitos. */}
+        <FinishBurst key={session.id} />
+        {finishTitle ? (
+          <div className="z3-finish-pop relative">
+            <h1 className="break-words font-[family-name:var(--z3-font-display)] text-[min(12vh,7vw)] font-extrabold leading-[0.95] tracking-[-0.04em] tv-portrait:text-[min(8vh,12vw)]" data-testid="tv-finish-team">{finishTitle}</h1>
+            <p className="mt-[1.4vh] font-[family-name:var(--z3-font-display)] text-[min(6vh,3.8vw)] font-extrabold tracking-[-0.02em] text-[var(--z3-cyan)] tv-portrait:text-[min(4.6vh,7vw)]">concluiu o treino!</p>
+          </div>
+        ) : (
+          <h1 className="z3-finish-pop relative font-[family-name:var(--z3-font-display)] text-[min(10vh,6vw)] font-extrabold tracking-[-0.04em] tv-portrait:text-[min(7vh,11vw)]" data-testid="tv-finish-team">Treino concluído</h1>
+        )}
         <p className="text-[min(3vh,1.9vw)] text-white/70 tv-portrait:text-[min(2.6vh,3.8vw)]">Tempo esportivo <span className="z3-digits ml-[0.6vw] text-[min(5vh,3vw)] font-bold text-[var(--z3-cyan)] tv-portrait:text-[min(4.4vh,6.4vw)]">{formatClock(pos.sportElapsedMs)}</span></p>
         <p className="text-[min(2.4vh,1.5vw)] text-white/55 tv-portrait:text-[min(2.2vh,3.2vw)]">Horário de Brasília <span className="z3-digits ml-[0.4vw] font-bold text-white">{panel.value}</span></p>
       </div>

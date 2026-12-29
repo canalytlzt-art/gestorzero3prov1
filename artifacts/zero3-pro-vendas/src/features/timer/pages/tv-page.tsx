@@ -16,6 +16,10 @@ import { BrandLogo } from '@/components/brand-logo';
 import { demoMusicProvider, noMusicProvider, useMusic } from '../music/music-provider';
 import { TimerApiError } from '../backend/types';
 import { MascoteTimer, mascoteTvVisivel } from '@/features/mascote/timer';
+import { startTimeOfTitle, teamName } from '../team-name';
+
+/** "Reconectando…" só aparece com treino em andamento e depois de 10 s sem conexão (quedas curtas não piscam). */
+const STATUS_GRACE_MS = 10_000;
 
 // V1.6: player de campanhas (imagem/YouTube) carregado só quando há campanha na janela.
 const CampaignOverlay = lazy(() => import('../components/campaign-overlay'));
@@ -195,16 +199,26 @@ export function TvPage() {
     const current = data.classes.find((c) => key(c) === data.currentKey) ?? null;
     const next = data.classes.find((c) => key(c) === data.nextKey) ?? null;
     // Fora do horário de uma aula a TV fica em Tela Livre: o treino do próximo horário NÃO é puxado para a tela.
+    // Sem treino para mostrar (aula sem vínculo ou fora de horário): "Aguardando o treino" (29/12/2026).
     return {
       idle: current
         ? { title: `${current.startTime} · ${current.label || current.title}`, subtitle: 'Aula deste horário', content: current.content, coachName: current.coachName, waiting: !current.content?.blocks.length }
-        : { title: 'Tela livre', subtitle: 'Sem aula neste horário', content: null },
+        : { title: data.room?.name ?? 'Zero3 PRO Timer', subtitle: 'Sem aula neste horário', content: null, waiting: true, waitingNote: next ? `Próxima aula: ${next.startTime} · ${next.label || next.title}` : 'O treino aparece aqui quando o coach iniciar a aula.' },
       nextClass: next && next !== current ? `${next.startTime} · ${next.label || next.title}` : null,
     };
   }, [today.data]);
 
   const session = room?.session ?? null;
   const pos = session ? position(session.timeline, session.clock, now) : null;
+  // Desde quando a sala está sem conexão (para o aviso só aparecer depois de 10 s, com treino rodando).
+  const offlineSince = useRef<number | null>(null);
+  if (status === 'online') offlineSince.current = null;
+  else if (offlineSince.current === null) offlineSince.current = Date.now();
+  const sessionRunning = !!session && !!pos && pos.phase !== 'waiting' && pos.phase !== 'finished' && pos.phase !== 'cancelled';
+  const showStatus = sessionRunning && offlineSince.current !== null && Date.now() - offlineSince.current > STATUS_GRACE_MS;
+  // Tela final: nome da turma (descrição do horário) ou "Turma das 6" pelo horário.
+  const sessionClass = session?.classInstanceId ? today.data?.classes.find((c) => c.id === session.classInstanceId) ?? null : null;
+  const finishTitle = session?.kind === 'class' ? teamName(sessionClass?.label, sessionClass?.startTime ?? startTimeOfTitle(session.title)) : null;
   // TV 24 h: recarrega sozinha se ficar presa sem conexão, com publicação nova ou de madrugada (sem treino rodando).
   useTvSelfHeal(status, !!session && (session.clock.status === 'running' || session.clock.status === 'paused'), backend.kind === 'http' && !!roomId);
   const notices = normalizeNotices(today.data?.announcements);
@@ -218,7 +232,7 @@ export function TvPage() {
     return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" variant="primary" height="12vh" /></div>;
   }
   if (linkPhase === 'retrying') {
-    return <TvMessage testId="tv-link-retrying" title="Conectando a tela…" body={<p>Sem resposta do servidor agora (internet da TV ou instabilidade). A TV tenta de novo sozinha a cada 10 segundos.</p>} />;
+    return <TvMessage testId="tv-link-retrying" title="Aguardando o treino" body={<p>A TV está se conectando ao servidor e tenta de novo sozinha a cada 10 segundos.</p>} />;
   }
   if (blocked) return <TvBlocked code={blocked} />;
   if (notConnected && backend.kind === 'http') return <TvNotConnected hasRoom={!!roomParam} />;
@@ -240,8 +254,9 @@ export function TvPage() {
               />
             ) : null
           }
+          finishTitle={finishTitle}
           status={
-            status !== 'online' ? (
+            showStatus ? (
               <div className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-amber-400 px-4 py-1.5 text-[min(2vh,1.3vw)] font-bold text-black tv-portrait:text-[min(1.8vh,2.8vw)]" role="status" data-testid="tv-offline">
                 <WifiOff size={16} /> {status === 'offline' ? 'Sem internet — contagem local continua' : 'Reconectando…'}
               </div>
@@ -252,7 +267,7 @@ export function TvPage() {
           room={room}
           pos={pos}
           nowMs={now}
-          idle={session ? null : idle?.idle ?? { title: 'Sem aula no momento', subtitle: today.isLoading ? 'Carregando programação…' : 'Sem aula programada', content: null }}
+          idle={session ? null : idle?.idle ?? { title: today.data?.room?.name ?? 'Zero3 PRO Timer', subtitle: today.isLoading ? 'Carregando programação…' : 'Sem aula no momento', content: null, waiting: true, waitingNote: 'O treino aparece aqui quando o coach iniciar a aula.' }}
           nextClass={idle?.nextClass ?? null}
           announcements={normalizeNotices(today.data?.announcements).filter((a) => a.active)}
           institutional={today.data?.institutional?.message ?? null}

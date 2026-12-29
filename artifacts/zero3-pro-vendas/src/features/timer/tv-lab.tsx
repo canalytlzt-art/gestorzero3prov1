@@ -17,6 +17,7 @@ import {
 import { TvStage, TvViewport } from './components/tv-stage';
 import { TvSetupControls } from './components/tv-setup-controls';
 import { MascoteTimer, mascoteTvVisivel } from '@/features/mascote/timer';
+import { teamName } from './team-name';
 
 /**
  * Laboratório da TV (somente na prévia local, VITE_ZERO3_DEMO=1; nunca entra no build de produção).
@@ -106,6 +107,7 @@ const NOTICES = (long: boolean): Notice[] => normalizeNotices([
   { id: 'n2', title: 'Hidratação', message: 'Hidrate-se entre os blocos. (aviso fictício)', mode: 'interval', intervalMin: 20, durationSec: 12, presentation: 'side' },
 ]);
 
+/** ?turma=Winx (descrição do horário) e ?hora=06:00 controlam o nome na tela final. */
 export function TvLab() {
   const search = new URLSearchParams(useSearch());
   const estado = search.get('estado') ?? 'andamento';
@@ -139,7 +141,8 @@ export function TvLab() {
         room={room}
         pos={pos}
         nowMs={now}
-        idle={idleState ? (estado === 'espera' ? { title: '09:30 · CrossFit', subtitle: 'Aula deste horário', content: idleContent, coachName: 'Gabriel' } : { title: 'Tela livre', subtitle: 'Sem aula neste horário', content: null }) : null}
+        idle={idleState ? (estado === 'espera' ? { title: '09:30 · CrossFit', subtitle: 'Aula deste horário', content: idleContent, coachName: 'Gabriel' } : { title: 'Box Principal (demo)', subtitle: 'Sem aula neste horário', content: null, waiting: true, waitingNote: 'Próxima aula: 18:00 · CrossFit' }) : null}
+        finishTitle={teamName(search.get('turma'), search.get('hora') ?? '06:00')}
         nextClass="18:00 · CrossFit"
         announcements={notices}
         institutional="Zero3 PRO · treine com intenção."

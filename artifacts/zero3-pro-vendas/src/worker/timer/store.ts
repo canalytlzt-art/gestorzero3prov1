@@ -778,13 +778,15 @@ export async function cancelOrRemoveClass(env: WorkerEnv, classId: string, mode:
  * - class: somente a aula selecionada;
  * - room: todas as aulas ainda não iniciadas da sala na mesma data.
  * O treino principal continua padrão para as demais aulas.
+ * Desde 29/12/2026 o treino pode ser de outro dia (o coach escolhe qualquer treino do Calendário;
+ * a confirmação da troca fica na tela). Treino arquivado continua recusado.
  */
 export async function activateProgram(env: WorkerEnv, classId: string, programId: string | null, scope: "class" | "room", force = false) {
   const cls = await getClass(env, classId);
   if (!cls) throw httpError(404, "Aula não encontrada.", "class_not_found");
   if (programId) {
     const program = await getProgram(env, programId);
-    if (!program || program.date !== cls.date || program.status === "archived") throw httpError(400, "O treino precisa ser da mesma data da aula.", "program_date_mismatch");
+    if (!program || program.status === "archived") throw httpError(400, "Treino não encontrado ou arquivado.", "program_not_found");
   }
   if (scope === "class") {
     if (cls.status === "live" && !force) throw httpError(409, "A aula está em andamento: confirme a troca da sessão atual.", "class_live");
