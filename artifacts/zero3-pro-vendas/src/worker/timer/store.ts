@@ -4,6 +4,8 @@ import {
   addDays,
   coachOnDate,
   planGrade,
+  planSeriesUpdate,
+  type SeriesUpdate,
   slotActiveOn,
   isProgramVisible,
   isValidDate,
@@ -690,6 +692,23 @@ export async function createGrade(env: WorkerEnv, config: GradeConfig) {
     "INSERT INTO timer_class_slots (id, room_id, weekday, start_time, duration_min, title, default_coach_id, active, start_date, end_date, capacity, series_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
   ).bind(slot.id, slot.roomId, slot.weekday, slot.startTime, slot.durationMin, slot.title, slot.defaultCoachId, slot.startDate, slot.endDate, slot.capacity, slot.seriesId, ts, ts)));
   return { plan, created, seriesId };
+}
+
+/** Edita uma recorrência inteira (grupo do mesmo seriesId) a partir de uma data, numa só gravação. */
+export async function updateSeries(env: WorkerEnv, seriesKey: string, input: SeriesUpdate, today: string) {
+  const plan = planSeriesUpdate(await listSlots(env), seriesKey, input, today, newId);
+  if (plan.errors.length) throw httpError(400, plan.errors.join(" "), "invalid_series");
+  const ts = nowIso();
+  const stmts = [
+    ...plan.updates.map((u) => env.DB.prepare(
+      "UPDATE timer_class_slots SET weekday = ?, start_time = ?, duration_min = ?, title = ?, default_coach_id = ?, active = ?, start_date = ?, end_date = ?, capacity = ?, series_id = ?, updated_at = ? WHERE id = ?",
+    ).bind(u.weekday, u.startTime, u.durationMin, u.title, u.defaultCoachId, u.active ? 1 : 0, u.startDate ?? null, u.endDate ?? null, u.capacity ?? null, u.seriesId ?? null, ts, u.id)),
+    ...plan.inserts.map((s) => env.DB.prepare(
+      "INSERT INTO timer_class_slots (id, room_id, weekday, start_time, duration_min, title, default_coach_id, active, start_date, end_date, capacity, series_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+    ).bind(s.id, s.roomId, s.weekday, s.startTime, s.durationMin, s.title, s.defaultCoachId, s.startDate ?? null, s.endDate ?? null, s.capacity ?? null, s.seriesId ?? null, ts, ts)),
+  ];
+  if (stmts.length) await env.DB.batch(stmts);
+  return { summary: plan.summary };
 }
 
 export type RecurrenceScope = "this" | "following" | "all";

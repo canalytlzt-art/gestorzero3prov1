@@ -121,6 +121,7 @@ export function createHttpTimerBackend(options: { previewStudentId?: string } = 
     createGrade: (config) => request('POST', '/timer/grade', config),
     changeRecurring: (slotId, date, scope, change) => request('POST', `/timer/slots/${slotId}/change`, { date, scope, change }),
     endRecurring: (slotId, date, scope) => request('POST', `/timer/slots/${slotId}/end`, { date, scope }),
+    updateSeries: (seriesKey, input) => request('POST', `/timer/series/${encodeURIComponent(seriesKey)}`, input),
     listTemplates: () => request('GET', '/timer/templates'),
     saveTemplate: ({ id, ...input }) => (id ? request('PATCH', `/timer/templates/${id}`, input) : request('POST', '/timer/templates', input)),
     deleteTemplate: async (id) => {

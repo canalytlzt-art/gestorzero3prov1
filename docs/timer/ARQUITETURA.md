@@ -34,8 +34,8 @@ SQLite-backed (disponível no plano Free), WebSocket Hibernation (`acceptWebSock
 | Perfil | Origem | Pode |
 |---|---|---|
 | Administrador | allowlist `ZERO3_ALLOWED_EMAILS` (existente) | tudo do Timer + módulos atuais |
-| Head Coach | `timer_members.role=head_coach` | programar, publicar, modelos, atribuir aulas, assumir sessões |
-| Coach | `timer_members.role=coach` | ver publicadas, adaptar/operar a própria aula, cronômetro rápido, biblioteca própria |
+| Head Coach | `timer_members.role=head_coach` | programar, publicar, modelos, atribuir aulas, assumir sessões, Área do profissional (alunos e treinos de aluno) |
+| Coach | `timer_members.role=coach` | ver publicadas, adaptar/operar a própria aula, cronômetro rápido, biblioteca própria (sem Área do profissional desde 29/12/2026) |
 | TV | link fixo da sala (`/tv?sala=…#tv=…`, trocado por sessão HttpOnly; desativar/trocar no Gestor) | somente leitura de conteúdo público da sua sala |
 | TV do aluno | link temporário de 3 h (`/tv/aluno?tela=…#t=…`, HMAC do id da tela, sem segredo guardado) | somente leitura do cronômetro que o aluno abriu; consulta `POST /api/timer/screen/view` a cada 2 s |
 

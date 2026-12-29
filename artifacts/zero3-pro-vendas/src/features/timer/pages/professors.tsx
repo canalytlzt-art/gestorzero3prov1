@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CalendarRange, Plus, Save, Trash2, UserPlus, Users } from 'lucide-react';
-import { WEEKDAY_LABELS, WEEKDAY_SHORT, addDays, type GradePlan, zonedParts } from '@workspace/timer-engine';
+import { CalendarClock, CalendarRange, ChevronRight, Layers, Plus, Save, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { WEEKDAY_LABELS, WEEKDAY_SHORT, addDays, planSeriesUpdate, seriesKeyOf, type GradePlan, type SeriesUpdate, zonedParts } from '@workspace/timer-engine';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader, StatusChip } from '../components/ui';
@@ -117,16 +117,37 @@ function MemberSlots({ member, canManage }: { member: Member | null; canManage: 
     return { id: null, date, slotId: s.id, roomId: s.roomId, startTime: s.startTime, durationMin: s.durationMin, title: s.title, coachId: s.defaultCoachId, programId: null, hasOverride: false, status: 'scheduled', revision: 0, capacity: s.capacity ?? null };
   };
   const own = (slots.data ?? []).filter((s) => (member ? s.defaultCoachId === member.id : !s.defaultCoachId) && slotHasFuture(s, today)).sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
+  // Recorrências em grupo: horários criados juntos (mesmo seriesId) ficam num cartão só.
+  const groups = useMemo(() => {
+    const map = new Map<string, Slot[]>();
+    for (const s of own) map.set(seriesKeyOf(s), [...(map.get(seriesKeyOf(s)) ?? []), s]);
+    return [...map.entries()].map(([key, items]) => ({ key, items }));
+  }, [own]);
+  const [series, setSeries] = useState<string | null>(null);
+  const [seriesDone, setSeriesDone] = useState<string | null>(null);
+  useEffect(() => setSeriesDone(null), [member?.id]);
   return (
     <Card>
       <p className="font-bold">{member ? `Horários recorrentes de ${member.displayName}` : `Horários recorrentes · ${NO_SCALE_LABEL.toLowerCase()}`}</p>
       {!member ? <p className="mt-1 text-xs text-[var(--z3-text-3)]">Horários criados sem professor. Use “Escalar professor” para definir quem dá a aula (só um dia ou a grade daqui em diante).</p> : null}
       {own.length === 0 ? <p className="mt-2 text-sm text-[var(--z3-text-3)]">{member ? 'Sem horários ativos. Use “Gerenciar grade”.' : 'Nenhum horário sem escala.'}</p> : null}
-      <div className="mt-2 overflow-x-auto">
+      <div className="mt-3 space-y-3">
+      {groups.map((g) => (
+      <div key={g.key} className="rounded-2xl border border-[var(--z3-border)]" data-testid="series-group">
+        <button type="button" className="flex w-full items-center gap-3 rounded-t-2xl bg-[var(--z3-surface-2)] px-3 py-2.5 text-left transition hover:bg-[var(--z3-cyan-soft)] disabled:cursor-default disabled:hover:bg-[var(--z3-surface-2)]" disabled={!canManage} onClick={() => setSeries(g.key)} aria-label={canManage ? 'Editar esta recorrência' : undefined} data-testid="button-open-series">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--z3-purple)] text-white"><Layers size={16} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-extrabold">Recorrência · {g.items[0].title} · {g.items[0].durationMin} min</span>
+            <span className="block truncate text-xs text-[var(--z3-text-2)]">{seriesDays(g.items)}</span>
+            <span className="block truncate text-[11px] text-[var(--z3-text-3)]">{g.items.length} horário(s) · {periodLabel(g.items)}</span>
+          </span>
+          {canManage ? <span className="hidden shrink-0 items-center gap-1 text-xs font-bold text-[var(--z3-cyan-ink)] sm:inline-flex">Editar recorrência <ChevronRight size={14} /></span> : null}
+        </button>
+      <div className="overflow-x-auto px-2 pb-1">
         <table className="w-full min-w-[560px] text-sm">
           <thead><tr className="text-left text-xs text-[var(--z3-text-3)]"><th className="py-1">Dia</th><th>Horário</th><th>Aula</th><th>Vigência</th><th>Vagas</th><th /></tr></thead>
           <tbody>
-            {own.map((s) => (
+            {g.items.map((s) => (
               <tr key={s.id} className="border-t border-[var(--z3-border)]" data-testid="member-slot-row">
                 <td className="py-1.5">{WEEKDAY_LABELS[s.weekday]}</td>
                 <td className="z3-digits text-lg font-bold">{s.startTime}</td>
@@ -148,10 +169,144 @@ function MemberSlots({ member, canManage }: { member: Member | null; canManage: 
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-[var(--z3-text-3)]">Excluir remove o horário da grade semanal a partir de hoje. Aulas já realizadas, treinos e histórico são preservados.</p>
+      </div>
+      ))}
+      </div>
+      <p className="mt-2 text-xs text-[var(--z3-text-3)]">{canManage ? 'Clique na recorrência para mudar tudo de uma vez (professor, horários, dias, período). ' : ''}Excluir remove o horário da grade semanal a partir de hoje. Aulas já realizadas, treinos e histórico são preservados.</p>
       <ErrorNote error={end.error} />
       <ClassActionsDialog cls={editing} onClose={() => setEditing(null)} members={members.data ?? []} initialScope="following" />
+      {seriesDone ? <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" role="status" data-testid="series-done">{seriesDone}</p> : null}
+      {series ? <SeriesDialog seriesKey={series} slots={slots.data ?? []} members={members.data ?? []} onClose={() => setSeries(null)} onSaved={(msg) => { setSeries(null); setSeriesDone(msg); }} /> : null}
     </Card>
+  );
+}
+
+const byDayTime = (a: { weekday: number; startTime: string }, b: { weekday: number; startTime: string }) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime);
+/** "Seg 11:30, 12:00 · Qua 11:30" */
+function seriesDays(items: Array<{ weekday: number; startTime: string }>) {
+  const days = new Map<number, string[]>();
+  for (const s of [...items].sort(byDayTime)) days.set(s.weekday, [...(days.get(s.weekday) ?? []), s.startTime]);
+  return [...days.entries()].map(([d, t]) => `${WEEKDAY_SHORT[d]} ${t.join(', ')}`).join(' · ');
+}
+function periodLabel(items: Slot[]) {
+  const start = items.map((s) => s.startDate ?? '').sort()[0];
+  const ends = items.map((s) => s.endDate ?? '9999');
+  const end = ends.sort()[ends.length - 1];
+  return `${start ? fmtDate(start) : 'sempre'} → ${end === '9999' ? 'sem fim' : fmtDate(end)}`;
+}
+
+/**
+ * Editar recorrência (29/12/2026): muda o grupo inteiro de uma vez, a partir de uma data.
+ * Aulas antes dessa data, já realizadas, treinos e histórico continuam como estão.
+ */
+function SeriesDialog({ seriesKey, slots, members, onClose, onSaved }: { seriesKey: string; slots: Slot[]; members: Member[]; onClose: () => void; onSaved: (message: string) => void }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const today = zonedParts(Date.now()).date;
+  const [from, setFrom] = useState(today);
+  const current = useMemo(() => slots.filter((s) => seriesKeyOf(s) === seriesKey && s.active && (!s.endDate || s.endDate >= (from < today ? today : from))).sort(byDayTime), [slots, seriesKey, from, today]);
+  const base = current[0] ?? slots.find((s) => seriesKeyOf(s) === seriesKey);
+  const initialEnd = useMemo(() => { const e = current.map((s) => s.endDate ?? '9999').sort(); return e.length ? (e[e.length - 1] === '9999' ? null : e[e.length - 1]) : null; }, [current]);
+  const [coachId, setCoachId] = useState<string | null>(base?.defaultCoachId ?? null);
+  const [title, setTitle] = useState(base?.title ?? '');
+  const [duration, setDuration] = useState(base?.durationMin ?? 60);
+  const [capacity, setCapacity] = useState<string>(base?.capacity ? String(base.capacity) : '');
+  const [endDate, setEndDate] = useState<string | null>(initialEnd);
+  const [wanted, setWanted] = useState(() => current.map((s) => ({ weekday: s.weekday, startTime: s.startTime })));
+  const [addDay, setAddDay] = useState(base?.weekday ?? 1);
+  const [addTime, setAddTime] = useState('');
+  const keyOf = (w: { weekday: number; startTime: string }) => `${w.weekday}|${w.startTime}`;
+  const add = (items: Array<{ weekday: number; startTime: string }>) => setWanted((prev) => { const have = new Set(prev.map(keyOf)); return [...prev, ...items.filter((i) => !have.has(keyOf(i)))].sort(byDayTime); });
+  const days = [...new Set(wanted.map((w) => w.weekday))];
+
+  // Só envia o que mudou: não divide a recorrência à toa.
+  const input: SeriesUpdate = {
+    from,
+    slots: wanted,
+    ...(coachId !== (base?.defaultCoachId ?? null) ? { coachId } : {}),
+    ...(title.trim() !== base?.title ? { title: title.trim() } : {}),
+    ...(duration !== base?.durationMin ? { durationMin: duration } : {}),
+    ...((capacity ? Number(capacity) : null) !== (base?.capacity ?? null) ? { capacity: capacity ? Number(capacity) : null } : {}),
+    ...(endDate !== initialEnd ? { endDate } : {}),
+  };
+  const preview = planSeriesUpdate(slots, seriesKey, input, today, () => 'previa');
+  const nothing = preview.summary.changed + preview.summary.added + preview.summary.removed === 0;
+  const save = useMutation({
+    mutationFn: (payload: SeriesUpdate) => backend.updateSeries(seriesKey, payload),
+    onSuccess: (r, payload) => {
+      void qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
+      const who = payload.coachId !== undefined ? ` Professor: ${members.find((m) => m.id === payload.coachId)?.displayName ?? NO_SCALE_LABEL} (a recorrência aparece na grade dele).` : '';
+      onSaved(payload.slots.length ? `Recorrência atualizada: ${r.summary.changed} alterado(s), ${r.summary.added} novo(s), ${r.summary.removed} retirado(s).${who}` : 'Recorrência encerrada. Aulas anteriores e o histórico foram mantidos.');
+    },
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto" data-testid="series-dialog">
+        <DialogHeader>
+          <DialogTitle>Editar recorrência</DialogTitle>
+          <DialogDescription>Tudo o que mudar aqui vale para o grupo inteiro ({current.length} horário(s)) a partir da data escolhida. Aulas anteriores, realizadas e o histórico não mudam.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Vale a partir de"><input type="date" className="z3-input" value={from} min={today} onChange={(e) => setFrom(e.target.value || today)} data-testid="series-from" /></Field>
+            <Field label="Professor">
+              <select className="z3-input" value={coachId ?? ''} onChange={(e) => setCoachId(e.target.value || null)} data-testid="series-coach">
+                <option value="">{NO_SCALE_LABEL}</option>
+                {members.filter((m) => m.active || m.id === coachId).map((m) => <option key={m.id} value={m.id}>{m.displayName}</option>)}
+              </select>
+            </Field>
+            <Field label="Aula (modalidade)"><input className="z3-input" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} data-testid="series-title" /></Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Duração (min)"><input type="number" className="z3-input" min={5} max={240} value={duration} onChange={(e) => setDuration(Number(e.target.value))} data-testid="series-duration" /></Field>
+              <Field label="Vagas"><input type="number" className="z3-input" min={1} max={500} value={capacity} placeholder="—" onChange={(e) => setCapacity(e.target.value)} data-testid="series-capacity" /></Field>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm" role="group" aria-label="Período">
+            <span className="font-semibold text-[var(--z3-text-2)]">Período</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-[var(--z3-text-2)]">até</span>
+              <input type="date" className="z3-input w-auto" value={endDate ?? ''} min={from} disabled={endDate === null} onChange={(e) => setEndDate(e.target.value || null)} data-testid="series-end" />
+              <label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" checked={endDate === null} onChange={(e) => setEndDate(e.target.checked ? null : addDays(from, 60))} data-testid="series-no-end" /> sem data final</label>
+              {[1, 2, 12].map((m) => <button key={m} type="button" className="z3-chip" onClick={() => setEndDate(addDays(from, m === 12 ? 364 : m * 30))} data-testid={`series-end-${m}`}>{m === 12 ? '1 ano' : `${m} ${m === 1 ? 'mês' : 'meses'}`}</button>)}
+            </div>
+            <span className="text-xs text-[var(--z3-text-3)]">Recorrências de 1, 2 meses ou 1 ano: mude só a data final para estender ou encurtar o grupo todo.</span>
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm" role="group" aria-label="Dias e horários do grupo">
+            <span className="font-semibold text-[var(--z3-text-2)]">Dias e horários do grupo</span>
+            <div className="space-y-2">
+              {wanted.length === 0 ? <p className="text-sm text-amber-800">Sem horários: salvar encerra a recorrência a partir da data escolhida.</p> : null}
+              <ul className="flex flex-wrap gap-1.5" data-testid="series-slots">
+                {wanted.map((w) => (
+                  <li key={keyOf(w)} className="inline-flex items-center gap-1 rounded-full border border-[var(--z3-border)] bg-[var(--z3-surface)] py-1 pl-3 pr-1 text-sm font-bold">
+                    {WEEKDAY_SHORT[w.weekday]} <span className="z3-digits">{w.startTime}</span>
+                    <button type="button" className="grid h-6 w-6 place-items-center rounded-full hover:bg-red-50" onClick={() => setWanted(wanted.filter((x) => keyOf(x) !== keyOf(w)))} aria-label={`Tirar ${WEEKDAY_LABELS[w.weekday]} ${w.startTime}`} data-testid={`series-remove-${w.weekday}-${w.startTime}`}><X size={13} /></button>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <select className="z3-input w-auto" value={addDay} onChange={(e) => setAddDay(Number(e.target.value))} aria-label="Dia da semana" data-testid="series-add-day">
+                  {WEEKDAY_LABELS.map((l, i) => <option key={l} value={i}>{l}</option>)}
+                </select>
+                <input type="time" className="z3-input w-[7.5rem]" value={addTime} onChange={(e) => setAddTime(e.target.value)} aria-label="Horário" data-testid="series-add-time" />
+                <button type="button" className="z3-btn z3-btn-ghost" disabled={!addTime} onClick={() => add([{ weekday: addDay, startTime: addTime }])} data-testid="series-add"><Plus size={14} /> Adicionar</button>
+                {days.length > 1 ? <button type="button" className="z3-btn z3-btn-ghost" disabled={!addTime} onClick={() => add(days.map((d) => ({ weekday: d, startTime: addTime })))} data-testid="series-add-all">Em todos os dias ({days.map((d) => WEEKDAY_SHORT[d]).join(', ')})</button> : null}
+              </div>
+            </div>
+          </div>
+          <div className={`rounded-xl px-3 py-2 text-sm ${preview.errors.length ? 'bg-red-50 text-red-800' : 'bg-[var(--z3-surface-2)]'}`} role="status" data-testid="series-preview">
+            {preview.errors.length ? preview.errors.join(' ') : nothing ? 'Nada mudou ainda.' : `A partir de ${fmtDate(from < today ? today : from)}: ${preview.summary.changed} horário(s) alterado(s), ${preview.summary.added} novo(s), ${preview.summary.removed} retirado(s).`}
+          </div>
+          <ErrorNote error={save.error} />
+          <div className="flex flex-wrap justify-between gap-2">
+            <ConfirmButton className="z3-btn z3-btn-ghost text-red-700" confirmLabel={`Encerrar a recorrência inteira a partir de ${fmtDate(from)}`} onConfirm={() => save.mutate({ from, slots: [] })} testId="button-series-end"><Trash2 size={14} /> Excluir recorrência</ConfirmButton>
+            <div className="flex gap-2">
+              <button type="button" className="z3-btn z3-btn-ghost" onClick={onClose}>Fechar</button>
+              <button type="button" className="z3-btn z3-btn-primary" disabled={nothing || preview.errors.length > 0 || save.isPending} onClick={() => save.mutate(input)} data-testid="button-series-save"><Save size={15} /> Salvar no grupo todo</button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

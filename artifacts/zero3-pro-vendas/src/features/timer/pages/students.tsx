@@ -7,6 +7,7 @@ import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '.
 import { SegmentedControl, StatTile } from '../components/ds';
 import type { LibraryVideo, Student, StudentGroup, WorkoutAssignment, WorkoutStatus } from '../backend/types';
 import { VideoLink, VideoOverlay, WorkoutTablet, videoEmbedUrl } from '../components/workout-tablet';
+import { StudentWorkoutLibrary, isStudentWorkout } from '../components/student-workout-builder';
 
 const fmtDate = (d: string) => d.split('-').reverse().slice(0, 2).join('/');
 export const STATUS_LABEL: Record<WorkoutStatus, string> = { done: 'Fez', missed: 'Não fez', pending: 'Pendente' };
@@ -19,7 +20,9 @@ export const STATUS_CLASS: Record<WorkoutStatus, string> = {
 /** Alunos, grupos e treinos enviados pelos professores (o aluno vê no app dele). */
 export function StudentsPage() {
   const { backend } = useTimer();
-  const [tab, setTab] = useState<'treinos' | 'alunos' | 'grupos' | 'videos'>('treinos');
+  const [tab, setTab] = useState<'treinos' | 'criar' | 'alunos' | 'grupos' | 'videos'>('treinos');
+  // "Enviar" num treino de aluno abre o envio já com o treino escolhido.
+  const [sendTemplate, setSendTemplate] = useState<{ id: string; n: number } | null>(null);
   const students = useQuery({ queryKey: ['timer', backend.kind, 'students'], queryFn: () => backend.listStudents() });
   const groups = useQuery({ queryKey: ['timer', backend.kind, 'student-groups'], queryFn: () => backend.listStudentGroups() });
   return (
@@ -29,10 +32,11 @@ export function StudentsPage() {
         Quem não marcar o treino no dia aparece aqui como <b>Não fez</b>.
       </PageHeader>
       <div className="mb-4">
-        <SegmentedControl<"treinos" | "alunos" | "grupos" | "videos"> label="Seção" value={tab} onChange={setTab} options={[{ value: 'treinos', label: 'Treinos enviados' }, { value: 'alunos', label: 'Alunos' }, { value: 'grupos', label: 'Grupos' }, { value: 'videos', label: 'Vídeos' }]} />
+        <SegmentedControl<"treinos" | "criar" | "alunos" | "grupos" | "videos"> label="Seção" value={tab} onChange={setTab} options={[{ value: 'treinos', label: 'Treinos enviados' }, { value: 'criar', label: 'Treinos de aluno' }, { value: 'alunos', label: 'Alunos' }, { value: 'grupos', label: 'Grupos' }, { value: 'videos', label: 'Vídeos' }]} />
       </div>
       <ErrorNote error={students.error ?? groups.error} />
-      {tab === 'treinos' ? <WorkoutsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
+      {tab === 'treinos' ? <WorkoutsTab key={sendTemplate?.n ?? 0} students={students.data ?? []} groups={groups.data ?? []} initialTemplateId={sendTemplate?.id ?? null} /> : null}
+      {tab === 'criar' ? <StudentWorkoutLibrary onSend={(id) => { setSendTemplate({ id, n: Date.now() }); setTab('treinos'); }} /> : null}
       {tab === 'alunos' ? <StudentsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
       {tab === 'grupos' ? <GroupsTab students={students.data ?? []} groups={groups.data ?? []} /> : null}
       {tab === 'videos' ? <VideosTab /> : null}
@@ -40,7 +44,7 @@ export function StudentsPage() {
   );
 }
 
-function WorkoutsTab({ students, groups }: { students: Student[]; groups: StudentGroup[] }) {
+function WorkoutsTab({ students, groups, initialTemplateId }: { students: Student[]; groups: StudentGroup[]; initialTemplateId: string | null }) {
   const { backend } = useTimer();
   const qc = useQueryClient();
   const today = zonedParts(Date.now()).date;
@@ -52,7 +56,7 @@ function WorkoutsTab({ students, groups }: { students: Student[]; groups: Studen
   const recs = active.flatMap((w) => w.recipients);
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[380px_minmax(0,1fr)] [&>*]:min-w-0">
-      <SendWorkoutCard students={students} groups={groups} />
+      <SendWorkoutCard students={students} groups={groups} initialTemplateId={initialTemplateId} />
       <div>
         <div className="mb-3 grid grid-cols-3 gap-2">
           <StatTile label="Fizeram" value={String(recs.filter((r) => r.status === 'done').length)} tone="cyan" testId="stat-workouts-done" />
@@ -138,7 +142,7 @@ export function WorkoutBody({ notes, content }: { notes: string; content: Progra
   );
 }
 
-function SendWorkoutCard({ students, groups }: { students: Student[]; groups: StudentGroup[] }) {
+function SendWorkoutCard({ students, groups, initialTemplateId }: { students: Student[]; groups: StudentGroup[]; initialTemplateId: string | null }) {
   const { backend } = useTimer();
   const qc = useQueryClient();
   const today = zonedParts(Date.now()).date;
@@ -146,8 +150,8 @@ function SendWorkoutCard({ students, groups }: { students: Student[]; groups: St
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [target, setTarget] = useState('');
-  const [source, setSource] = useState<'texto' | 'programa' | 'modelo'>('programa');
-  const [templateId, setTemplateId] = useState('');
+  const [source, setSource] = useState<'texto' | 'programa' | 'modelo'>(initialTemplateId ? 'modelo' : 'programa');
+  const [templateId, setTemplateId] = useState(initialTemplateId ?? '');
   const [ok, setOk] = useState<string | null>(null);
   const [videos, setVideos] = useState<Array<{ title: string; url: string; blockId: string | null }>>([]);
   const [pickVideo, setPickVideo] = useState('');
@@ -190,7 +194,8 @@ function SendWorkoutCard({ students, groups }: { students: Student[]; groups: St
         {source === 'modelo' ? (
           <select className="z3-input" value={templateId} onChange={(e) => setTemplateId(e.target.value)} data-testid="workout-template">
             <option value="">Escolha um modelo…</option>
-            {(templates.data ?? []).filter((t) => t.kind !== 'quick_timer').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <optgroup label="Treinos de aluno">{(templates.data ?? []).filter(isStudentWorkout).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+            <optgroup label="Biblioteca geral">{(templates.data ?? []).filter((t) => t.kind !== 'quick_timer' && !isStudentWorkout(t)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
           </select>
         ) : null}
         <Field label="Título">

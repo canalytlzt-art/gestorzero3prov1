@@ -44,7 +44,7 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
   const programs = useQuery({ queryKey: timerKeys.programs(backend.kind, today, until), queryFn: () => backend.listPrograms(today, until) });
   const classes = useQuery({ queryKey: timerKeys.classes(backend.kind, today, until), queryFn: () => backend.listClasses(today, until) });
   const [openId, setOpenId] = useState<string | null>(null);
-  const [edit, setEdit] = useState<{ key: string; field: 'label' | 'time'; value: string } | null>(null);
+  const [edit, setEdit] = useState<{ key: string; field: 'label' | 'time'; value: string; confirming?: boolean } | null>(null);
   const [newTime, setNewTime] = useState('');
   const [sheetId, setSheetId] = useState<string | null>(null);
   const [pickDay, setPickDay] = useState<string | null>(null);
@@ -263,15 +263,32 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
                                   </div>
                                   {editable ? (
                                     editing ? (
-                                      <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); saveEdit.mutate({ c, field: editing.field, value: editing.value }); }}>
+                                      <>
+                                      <form className="mt-2 flex gap-1.5" onSubmit={(e) => {
+                                        e.preventDefault();
+                                        // Mudar o horário pergunta antes (29/12/2026): o coach confirma sabendo o que muda.
+                                        if (editing.field === 'time' && editing.value !== c.startTime && !editing.confirming) return setEdit({ ...editing, confirming: true });
+                                        saveEdit.mutate({ c, field: editing.field, value: editing.value });
+                                      }}>
                                         {editing.field === 'time' ? (
-                                          <input type="time" className="z3-input !min-h-9 flex-1" required value={editing.value} onChange={(e) => setEdit({ ...editing, value: e.target.value })} aria-label={`Novo horário da aula das ${c.startTime}`} data-testid="link-time-input" />
+                                          <input type="time" className="z3-input !min-h-9 flex-1" required value={editing.value} onChange={(e) => setEdit({ ...editing, value: e.target.value, confirming: false })} aria-label={`Novo horário da aula das ${c.startTime}`} data-testid="link-time-input" />
                                         ) : (
                                           <input className="z3-input !min-h-9 flex-1" maxLength={40} autoFocus value={editing.value} placeholder={`Ex.: Turma Winx (sem nome: ${teamName(null, c.startTime)})`} onChange={(e) => setEdit({ ...editing, value: e.target.value })} aria-label="Descrição do horário" data-testid="link-label-input" />
                                         )}
                                         <button className="z3-btn z3-btn-primary !min-h-9 !px-2.5" type="submit" disabled={saveEdit.isPending} aria-label="Salvar" data-testid="link-edit-save"><Check size={15} /></button>
                                         <button className="z3-btn z3-btn-ghost !min-h-9 !px-2.5" type="button" onClick={() => setEdit(null)} aria-label="Cancelar"><X size={15} /></button>
                                       </form>
+                                      {editing.confirming ? (
+                                        <div className="mt-2 rounded-xl border border-[#f2c94c] bg-[#fff8e1] p-2.5 text-xs text-[#5c4400]" role="alertdialog" aria-label="Confirmar mudança de horário" data-testid="time-confirm">
+                                          <p className="font-extrabold">Tem certeza de mudar o horário?</p>
+                                          <p className="mt-0.5">A aula das <b>{c.startTime}</b> passa para <b>{editing.value}</b> só em {ddmm(c.date)}, com o mesmo treino. A grade da semana e os outros horários continuam iguais.</p>
+                                          <div className="mt-2 flex flex-wrap gap-1.5">
+                                            <button type="button" className="z3-btn z3-btn-dark !min-h-9 text-xs" disabled={saveEdit.isPending} onClick={() => saveEdit.mutate({ c, field: 'time', value: editing.value })} data-testid="time-confirm-yes">Sim, mudar para {editing.value}</button>
+                                            <button type="button" className="z3-btn z3-btn-ghost !min-h-9 text-xs" onClick={() => setEdit({ ...editing, confirming: false })} data-testid="time-confirm-no">Voltar</button>
+                                          </div>
+                                        </div>
+                                      ) : null}
+                                      </>
                                     ) : (
                                       <div className="mt-1.5 flex flex-wrap gap-1">
                                         <button type="button" className="rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--z3-text-2)] hover:bg-[var(--z3-surface-2)]" onClick={() => setEdit({ key, field: 'time', value: c.startTime })} data-testid={`link-edit-time-${c.startTime}`}><Clock3 size={12} className="mr-1 inline" />Editar horário</button>

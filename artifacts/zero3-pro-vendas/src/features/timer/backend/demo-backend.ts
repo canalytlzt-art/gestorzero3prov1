@@ -13,6 +13,7 @@ import {
   coachOnDate,
   normalizeNotices,
   planGrade,
+  planSeriesUpdate,
   slotActiveOn,
   initialRoom,
   isProgramVisible,
@@ -1037,6 +1038,15 @@ export function createDemoTimerBackend(): TimerBackend {
       const from = scope === 'following' ? date : zonedParts(Date.now()).date;
       save({ ...db, slots: db.slots.map((s) => (s.id !== slotId ? s : slot.startDate && slot.startDate >= from ? { ...s, active: false } : { ...s, endDate: addDays(from, -1) })) });
       return delay({ scope });
+    },
+    updateSeries: async (seriesKey, input) => {
+      require('class.assign');
+      const db = load();
+      const plan = planSeriesUpdate(db.slots, seriesKey, input, zonedParts(Date.now()).date, () => uid('slot'));
+      if (plan.errors.length) fail(400, plan.errors.join(' '), 'invalid_series');
+      const byId = new Map(plan.updates.map((u) => [u.id, u]));
+      save({ ...db, slots: [...db.slots.map((s) => (byId.has(s.id) ? ({ ...s, ...byId.get(s.id)! } as Slot) : s)), ...(plan.inserts as Slot[])] });
+      return delay({ summary: plan.summary });
     },
     listTemplates: async () => {
       require('library.use');

@@ -197,3 +197,38 @@ describe("Grade sem escala atribuída (29/12/2026)", () => {
     expect((await ofRoom()).some((s: { defaultCoachId: string | null; startDate: string }) => s.defaultCoachId === null && s.startDate === "2032-02-23")).toBe(true);
   });
 });
+
+describe("Recorrência em grupo (29/12/2026)", () => {
+  it("edita o grupo inteiro de uma vez: professor, horário a mais/a menos, data final e encerramento", async () => {
+    const room = (await call(admin, "POST", "/timer/rooms", { name: "Sala recorrência grupo" })).data;
+    const ana = (await call(admin, "POST", "/timer/members", { email: "ana-serie@example.invalid", displayName: "Ana Série", role: "coach" })).data;
+    const yuri = (await call(admin, "POST", "/timer/members", { email: "yuri-serie@example.invalid", displayName: "Yuri Série", role: "coach" })).data;
+    const grade = (await call(admin, "POST", "/timer/grade", { memberId: ana.id, title: "CrossFit", roomId: room.id, startDate: "2031-01-06", endDate: "2031-03-31", weekdays: [1, 3], times: ["11:30", "12:00"], durationMin: 60 })).data;
+    const sid = grade.seriesId as string;
+    const slotsOf = async () => ((await call(admin, "GET", "/timer/slots")).data as Array<{ id: string; seriesId: string; weekday: number; startTime: string; defaultCoachId: string; active: boolean; startDate: string; endDate: string | null }>).filter((s) => s.seriesId === sid);
+    expect(await slotsOf()).toHaveLength(4);
+
+    // Coach não edita a grade.
+    const coach: TimerActor = { ...admin, role: "coach", userId: "user_coach_serie", memberId: ana.id };
+    expect((await call(coach, "POST", `/timer/series/${sid}`, { from: "2031-01-06", slots: [] })).status).toBe(403);
+
+    // Troca para Yuri, tira seg 12:00, coloca sex 12:00 e estende até dezembro.
+    const wanted = [{ weekday: 1, startTime: "11:30" }, { weekday: 3, startTime: "11:30" }, { weekday: 3, startTime: "12:00" }, { weekday: 5, startTime: "12:00" }];
+    const res = await call(admin, "POST", `/timer/series/${sid}`, { from: "2031-01-06", coachId: yuri.id, endDate: "2031-12-31", slots: wanted });
+    expect(res.status).toBe(200);
+    expect(res.data.summary).toMatchObject({ changed: 3, added: 1, removed: 1 });
+    const running = (await slotsOf()).filter((s) => s.active && (!s.endDate || s.endDate >= "2031-01-06"));
+    expect(running.map((s) => `${s.weekday}-${s.startTime}`).sort()).toEqual(["1-11:30", "3-11:30", "3-12:00", "5-12:00"]);
+    expect(running.every((s) => s.defaultCoachId === yuri.id && s.endDate === "2031-12-31")).toBe(true);
+
+    // Sala ocupada por outra recorrência: recusa sem gravar nada.
+    await call(admin, "POST", "/timer/grade", { memberId: ana.id, title: "LPO", roomId: room.id, startDate: "2031-01-06", endDate: null, weekdays: [2], times: ["07:00"], durationMin: 60 });
+    const clash = await call(admin, "POST", `/timer/series/${sid}`, { from: "2031-01-06", slots: [...wanted, { weekday: 2, startTime: "07:00" }] });
+    expect(clash.status).toBe(400);
+
+    // Encerrar a recorrência inteira.
+    expect((await call(admin, "POST", `/timer/series/${sid}`, { from: "2031-02-01", slots: [] })).status).toBe(200);
+    const after = (await slotsOf()).filter((s) => s.active && (!s.endDate || s.endDate >= "2031-02-01"));
+    expect(after).toHaveLength(0);
+  });
+});

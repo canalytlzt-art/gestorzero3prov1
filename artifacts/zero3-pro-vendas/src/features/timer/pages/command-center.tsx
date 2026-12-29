@@ -480,6 +480,24 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
       return result;
     },
   });
+  // Trocar o horário da TV (29/12/2026): sempre pergunta "tem certeza" quando outra aula está na TV e
+  // oferece finalizar a anterior (fica registrada como encerrada) antes de carregar a nova.
+  const [pending, setPending] = useState<{ c: ClassItem; at: 'top' | 'selected' } | null>(null);
+  const requestLoad = (c: ClassItem, at: 'top' | 'selected' = 'top') => {
+    const other = session && !(c.id && session.classInstanceId === c.id);
+    if (other) setPending({ c, at });
+    else load.mutate({ c, force: false });
+  };
+  const switchClass = useMutation({
+    mutationFn: async ({ c, finishPrevious }: { c: ClassItem; finishPrevious: boolean }) => {
+      if (finishPrevious && session && isLiveStatus(session.clock.status)) {
+        const done = await send({ type: 'clock', action: 'finish' }, { label: 'Finalizar aula anterior' });
+        if (!done.ok) throw new Error(done.message ?? 'Não foi possível finalizar a aula anterior.');
+      }
+      return load.mutateAsync({ c, force: true });
+    },
+    onSuccess: () => setPending(null),
+  });
   const activate = useMutation({
     mutationFn: async ({ c, programId }: { c: ClassItem; programId: string | null }) => {
       const real = await ensure(c);
@@ -501,6 +519,26 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
   const suggestion = canControl && !loading ? suggestClassSwitch(roomClasses.map((c) => ({ ...c, key: keyOf(c) })), currentTime.slice(0, 5), loadedKey) : null;
   const showSuggestion = suggestion && dismissed !== suggestion.cls.key && !(session && session.clock.status === 'running' && suggestion.reason === 'upcoming' && !loadedKey);
 
+  // A confirmação aparece junto do botão que o coach tocou.
+  const switchBox = (at: 'top' | 'selected') => (pending && pending.at === at && session ? (() => {
+        const prev = session.classInstanceId ? roomClasses.find((x) => x.id === session.classInstanceId) : null;
+        const prevLabel = prev ? `a aula das ${prev.startTime}` : session.kind === 'quick' ? 'o cronômetro rápido' : `“${session.title}”`;
+        const state = onAir ? (session.clock.status === 'paused' ? 'pausada' : 'em andamento') : session.clock.status === 'finished' ? 'concluída' : 'carregada, ainda não iniciada';
+        const noWorkout = !pending.c.programId && (manualLink || !(programs.data ?? []).some((p) => p.kind === 'main' && p.status === 'published'));
+        return (
+          <div className="rounded-2xl border border-[#f2c94c] bg-[#fff8e1] p-3 text-sm text-[#5c4400]" role="alertdialog" aria-label="Confirmar troca de horário" data-testid="switch-confirm">
+            <p className="font-extrabold">Tem certeza de mudar o horário da TV?</p>
+            <p className="mt-1 text-xs">A TV está com {prevLabel} ({state}). Ao confirmar, {onAir ? <><b>{prevLabel} é finalizada</b> e </> : null}a aula das <b>{pending.c.startTime}</b> fica pronta na TV. O cronômetro só começa em “Iniciar”.</p>
+            {noWorkout ? <p className="mt-1 text-xs font-bold" data-testid="switch-no-workout">Atenção: a aula das {pending.c.startTime} ainda não tem treino vinculado. Vincule o treino antes de carregar.</p> : null}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button className="z3-btn z3-btn-dark !min-h-9" disabled={switchClass.isPending || noWorkout} onClick={() => switchClass.mutate({ c: pending.c, finishPrevious: true })} data-testid="switch-confirm-yes">{onAir ? `Sim, finalizar ${prev?.startTime ?? 'a anterior'} e carregar ${pending.c.startTime}` : `Sim, carregar ${pending.c.startTime}`}</button>
+              <button className="z3-btn z3-btn-ghost !min-h-9" onClick={() => setPending(null)} data-testid="switch-confirm-cancel">Cancelar</button>
+            </div>
+            <ErrorNote error={switchClass.error} />
+          </div>
+        );
+      })() : null);
+
   return (
     <div className="z3-surface space-y-3 p-4" data-testid="tv-remote">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -516,19 +554,16 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
             {' '}{session ? <>A TV está com <b>{session.title}</b>.</> : 'A TV está em Tela Livre.'} A troca é manual.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {onAir ? (
-              <ConfirmButton className="z3-btn z3-btn-dark !min-h-9" confirmLabel={`Encerrar “${session?.title}” e carregar ${suggestion.cls.startTime}`} onConfirm={() => load.mutate({ c: suggestion.cls, force: true })} testId="button-switch-class">Trocar para {suggestion.cls.startTime}</ConfirmButton>
-            ) : (
-              <button className="z3-btn z3-btn-primary !min-h-9" disabled={load.isPending} onClick={() => load.mutate({ c: suggestion.cls, force: false })} data-testid="button-switch-class"><Play size={14} /> Carregar {suggestion.cls.startTime}</button>
-            )}
+            <button className={`z3-btn ${onAir ? 'z3-btn-dark' : 'z3-btn-primary'} !min-h-9`} disabled={load.isPending} onClick={() => requestLoad(suggestion.cls)} data-testid="button-switch-class">{onAir ? <>Trocar para {suggestion.cls.startTime}</> : <><Play size={14} /> Carregar {suggestion.cls.startTime}</>}</button>
             <button className="z3-btn z3-btn-ghost !min-h-9" onClick={() => setDismissed(suggestion.cls.key)} data-testid="button-dismiss-switch">Agora não</button>
           </div>
           {!selected ? <ErrorNote error={load.error} /> : null}
         </div>
       ) : null}
+      {switchBox('top')}
       {session && !onAir ? (
         <div className="flex flex-wrap gap-2">
-          {nextClass ? <button className="z3-btn z3-btn-primary" disabled={load.isPending} onClick={() => load.mutate({ c: nextClass, force: false })} data-testid="button-load-next">Carregar próximo horário ({nextClass.startTime})</button> : null}
+          {nextClass ? <button className="z3-btn z3-btn-primary" disabled={load.isPending} onClick={() => requestLoad(nextClass)} data-testid="button-load-next">Carregar próximo horário ({nextClass.startTime})</button> : null}
           <button className="z3-btn z3-btn-ghost" onClick={() => void send({ type: 'session.close' }, { label: 'Tela Livre' })} data-testid="button-free-screen"><Monitor size={15} /> Voltar à Tela Livre</button>
         </div>
       ) : null}
@@ -580,13 +615,12 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
           </ul>
           <p className="text-[11px] text-[var(--z3-text-3)]">Ativar um opcional muda só este horário; o treino padrão e os outros horários continuam iguais.</p>
           <div className="flex flex-wrap gap-2">
-            {selectedIsOnAir ? null : onAir ? (
-              <ConfirmButton className="z3-btn z3-btn-dark" confirmLabel={`Substituir “${session?.title}” e carregar ${selected.startTime}`} onConfirm={() => load.mutate({ c: selected, force: true })} testId="button-load-selected">Carregar {selected.startTime}</ConfirmButton>
-            ) : (
-              <button className="z3-btn z3-btn-primary" disabled={load.isPending || selected.status === 'cancelled'} onClick={() => load.mutate({ c: selected, force: false })} data-testid="button-load-selected"><Play size={15} /> Carregar {selected.startTime} na TV</button>
+            {selectedIsOnAir ? null : (
+              <button className={`z3-btn ${onAir ? 'z3-btn-dark' : 'z3-btn-primary'}`} disabled={load.isPending || selected.status === 'cancelled'} onClick={() => requestLoad(selected, 'selected')} data-testid="button-load-selected"><Play size={15} /> Carregar {selected.startTime} na TV</button>
             )}
             {!selectedIsOnAir && selected.status === 'scheduled' ? <button className="z3-btn z3-btn-ghost" disabled={openEditor.isPending} onClick={() => openEditor.mutate(selected)} data-testid="button-edit-steps-selected"><PenSquare size={15} /> Editar etapas</button> : null}
           </div>
+          {switchBox('selected')}
           <p className="text-[11px] text-[var(--z3-text-3)]">Carregar deixa a aula pronta na TV; o cronômetro só começa em “Iniciar”.</p>
           <ErrorNote error={load.error ?? activate.error ?? openEditor.error} />
         </div>

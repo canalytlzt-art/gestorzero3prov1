@@ -371,6 +371,8 @@ export interface TimerBackend {
   createGrade(config: GradeConfig): Promise<{ plan: import('@workspace/timer-engine').GradePlan; created: Slot[]; seriesId: string | null }>;
   changeRecurring(slotId: string, date: string, scope: RecurrenceScope, change: ClassChange): Promise<unknown>;
   endRecurring(slotId: string, date: string, scope: 'following' | 'all'): Promise<unknown>;
+  /** Edita a recorrência inteira (mesmo seriesId) a partir de `from`; `slots` vazio encerra. */
+  updateSeries(seriesKey: string, input: import('@workspace/timer-engine').SeriesUpdate): Promise<{ summary: { kept: number; changed: number; added: number; removed: number } }>;
   listTemplates(): Promise<Template[]>;
   saveTemplate(input: { id?: string; name: string; category: string; description: string; content: ProgramContent; favorite: boolean; kind: Template['kind'] }): Promise<Template>;
   deleteTemplate(id: string): Promise<void>;

@@ -63,6 +63,7 @@ import {
   workoutLinkManual,
   cancelOrRemoveClass,
   changeRecurring,
+  updateSeries,
   copyProgram,
   copyWeek,
   createAbsence,
@@ -339,6 +340,15 @@ const classChangeInput = z.object({
     title: z.string().trim().min(1).max(60).optional(),
     capacity: z.number().int().min(1).max(500).nullable().optional(),
   }),
+});
+const seriesInput = z.object({
+  from: z.string().regex(DATE_RE, "Data inválida."),
+  coachId: z.string().max(64).nullable().optional(),
+  title: z.string().trim().min(1, "Informe a modalidade.").max(60).optional(),
+  durationMin: z.number().int().min(5).max(240).optional(),
+  capacity: z.number().int().min(1).max(500).nullable().optional(),
+  endDate: z.string().regex(DATE_RE, "Data final inválida.").nullable().optional(),
+  slots: z.array(z.object({ weekday: z.number().int().min(0).max(6), startTime: z.string().regex(TIME_RE, "Horário inválido (use HH:MM).") })).max(84),
 });
 const absenceInput = z.object({
   memberId: z.string().min(1).max(64),
@@ -979,6 +989,15 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     const result = await changeRecurring(env, seg[2], input.date, input.scope, input.change, zonedParts(Date.now()).date);
     const scopeLabel = { this: "somente este dia", following: "este e os próximos", all: "toda a recorrência futura" }[input.scope];
     await audit(env, { actorId: actor.userId, actorName: actor.name, classDate: input.date, classIds: [], action: "grade.change", summary: `Horário da grade alterado (${scopeLabel})`, before: { slotId: seg[2] }, after: input.change });
+    return json(result);
+  }
+  if (seg[1] === "series" && seg[2] && !seg[3] && method === "POST") {
+    const denied = deny("class.assign");
+    if (denied) return denied;
+    const input = await body(request, seriesInput);
+    const result = await updateSeries(env, seg[2], input, zonedParts(Date.now()).date);
+    const s = result.summary;
+    await audit(env, { actorId: actor.userId, actorName: actor.name, classDate: input.from, classIds: [], action: "grade.change", summary: input.slots.length ? `Recorrência editada em grupo (${s.changed} alterados, ${s.added} novos, ${s.removed} retirados)` : "Recorrência encerrada em grupo", before: { seriesId: seg[2] }, after: input });
     return json(result);
   }
   if (seg[1] === "slots" && seg[2] && seg[3] === "end" && method === "POST") {

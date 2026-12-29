@@ -11,7 +11,8 @@ import { workoutStatus } from "./students";
 const env = rawEnv as unknown as WorkerEnv;
 const ORIGIN = "https://zero3.test";
 const admin: TimerActor = { role: "admin", userId: "user_admin", email: "worker-test@example.invalid", name: "Admin", memberId: null, roomId: null, deviceId: null };
-const coach: TimerActor = { role: "coach", userId: "user_coach_s", email: null, name: "Coach Teste", memberId: "mem-x", roomId: null, deviceId: null };
+// A "Área do profissional" é do Head Coach (29/12/2026); o coach comum recebe 403.
+const coach: TimerActor = { role: "head_coach", userId: "user_coach_s", email: null, name: "Coach Teste", memberId: "mem-x", roomId: null, deviceId: null };
 const display: TimerActor = { role: "display", userId: "device:x", email: null, name: "TV", memberId: null, roomId: "r", deviceId: "x" };
 const today = zonedParts(Date.now()).date;
 
@@ -51,7 +52,14 @@ describe("Alunos e treinos enviados", () => {
     expect(workoutStatus("2026-12-28", null, "2026-12-29")).toBe("missed");
   });
 
-  it("coach cadastra aluno e grupo; TV não acessa; e-mail não se repete", async () => {
+  it("coach comum não entra na Área do profissional (só Head Coach e administrador)", async () => {
+    const plain: TimerActor = { ...coach, role: "coach", userId: "user_coach_plain" };
+    expect((await call(plain, "GET", "/timer/students")).status).toBe(403);
+    expect((await call(plain, "POST", "/timer/students", { displayName: "X", email: "x.plain@example.invalid" })).status).toBe(403);
+    expect((await call(plain, "GET", `/timer/workouts?from=${today}&to=${today}`)).status).toBe(403);
+  });
+
+  it("head coach cadastra aluno e grupo; TV não acessa; e-mail não se repete", async () => {
     const ana = await call(coach, "POST", "/timer/students", { displayName: "Ana Aluna", email: "Ana.Aluna@example.invalid" });
     expect(ana.status).toBe(201);
     expect(ana.data).toMatchObject({ email: "ana.aluna@example.invalid", linked: false, active: true });

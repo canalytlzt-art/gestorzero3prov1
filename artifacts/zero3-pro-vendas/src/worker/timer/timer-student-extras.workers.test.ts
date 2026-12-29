@@ -10,7 +10,8 @@ import { handleTimerPublicRequest, handleTimerRequest, routeTimer } from "./rout
 const env = rawEnv as unknown as WorkerEnv;
 const ORIGIN = "https://zero3.test";
 const admin: TimerActor = { role: "admin", userId: "user_admin_x", email: "worker-test@example.invalid", name: "Admin", memberId: null, roomId: null, deviceId: null };
-const coach: TimerActor = { role: "coach", userId: "user_coach_x", email: null, name: "Coach Extra", memberId: "mem-y", roomId: null, deviceId: null };
+// A "Área do profissional" é do Head Coach (29/12/2026); o coach comum recebe 403.
+const coach: TimerActor = { role: "head_coach", userId: "user_coach_x", email: null, name: "Coach Extra", memberId: "mem-y", roomId: null, deviceId: null };
 const today = zonedParts(Date.now()).date;
 
 const req = (method: string, path: string, body?: unknown) =>

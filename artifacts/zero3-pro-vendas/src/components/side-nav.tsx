@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { ExternalLink, Menu, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Menu, Pin, PinOff, X } from 'lucide-react';
 
 /**
  * Menu lateral do Gestor e do Timer (29/12/2026).
- * - Computador (lg+): fixo à esquerda.
+ * - Computador (lg+): escondido por padrão (29/12/2026). Abre ao levar o mouse à borda esquerda ou pela setinha;
+ *   fecha ao tirar o mouse. O alfinete deixa o menu fixo (lembrado neste navegador).
+ * - Grupos (Gestor, Timer, Treino dos alunos) abrem e fecham ao clicar; o grupo da tela atual começa aberto.
  * - Celular e tablet: abre na frente (gaveta), pelo botão ☰ ou arrastando a partir da borda esquerda; fecha
  *   arrastando para a esquerda, tocando fora, com Esc ou ao escolher uma área.
  * As rotas não mudam: é só a organização da navegação.
@@ -30,6 +32,17 @@ const isActive = (item: SideItem, location: string) =>
   item.match ? item.match(location) : item.path === '/' ? location === '/' : location === item.path || location.startsWith(`${item.path}/`);
 
 const EDGE_PX = 28;
+const HOVER_EDGE_PX = 6;
+const PIN_KEY = 'z3.sideNav.pinned';
+const GROUPS_KEY = 'z3.sideNav.groups';
+const readJson = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
 const SWIPE_PX = 56;
 
 export function SideNavLayout({ groups, location, onNavigate, hrefFor, topbar, children, footer }: {
@@ -45,6 +58,49 @@ export function SideNavLayout({ groups, location, onNavigate, hrefFor, topbar, c
 }) {
   const [open, setOpen] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
+  // Computador: menu escondido; "peek" = aberto pelo mouse/setinha; "pinned" = fixo.
+  const [pinned, setPinnedState] = useState<boolean>(() => readJson(PIN_KEY, false));
+  const [peek, setPeek] = useState(false);
+  const setPinned = (value: boolean) => {
+    setPinnedState(value);
+    setPeek(false);
+    try { localStorage.setItem(PIN_KEY, JSON.stringify(value)); } catch { /* sem armazenamento: só nesta visita */ }
+  };
+  const railShown = pinned || peek;
+  // Grupos que abrem e fecham. O grupo da tela atual começa aberto.
+  const activeGroup = groups.find((g) => g.items.some((i) => !i.external && isActive(i, location)))?.id ?? null;
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => readJson(GROUPS_KEY, {}));
+  const isOpenGroup = (id: string) => expanded[id] ?? id === activeGroup;
+  const toggleGroup = (id: string) => setExpanded((prev) => {
+    const next = { ...prev, [id]: !(prev[id] ?? id === activeGroup) };
+    try { localStorage.setItem(GROUPS_KEY, JSON.stringify(next)); } catch { /* ignora */ }
+    return next;
+  });
+  useEffect(() => setPeek(false), [location]);
+  // Mouse na borda esquerda abre o menu (só computador, quando não está fixo).
+  useEffect(() => {
+    if (pinned) return;
+    const onMove = (e: MouseEvent) => {
+      if (e.clientX <= HOVER_EDGE_PX && e.clientY > 72 && window.matchMedia('(min-width: 1024px)').matches) setPeek(true);
+    };
+    document.addEventListener('mousemove', onMove, { passive: true });
+    return () => document.removeEventListener('mousemove', onMove);
+  }, [pinned]);
+  useEffect(() => {
+    if (!peek) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPeek(false);
+    // Clique fora do menu (aberto pela setinha) também fecha.
+    const outside = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (t && !t.closest('#side-nav, [data-testid="side-nav-handle"]')) setPeek(false);
+    };
+    document.addEventListener('keydown', esc);
+    document.addEventListener('mousedown', outside);
+    return () => {
+      document.removeEventListener('keydown', esc);
+      document.removeEventListener('mousedown', outside);
+    };
+  }, [peek]);
   const close = useCallback(() => setOpen(false), []);
   useEffect(() => setOpen(false), [location]);
   useEffect(() => {
@@ -92,11 +148,24 @@ export function SideNavLayout({ groups, location, onNavigate, hrefFor, topbar, c
   );
 
   const list = (variant: 'rail' | 'drawer') => (
-    <nav aria-label="Navegação principal" className="space-y-5" data-testid={`side-nav-${variant}`}>
-      {groups.map((g) => (
-        <div key={g.id} data-testid={`side-group-${g.id}`}>
-          <p className="px-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--z3-text-3)]">{g.label}</p>
-          <ul className="space-y-0.5">
+    <nav aria-label="Navegação principal" className="space-y-2" data-testid={`side-nav-${variant}`}>
+      {groups.map((g) => {
+        const groupOpen = isOpenGroup(g.id);
+        return (
+        <div key={g.id} data-testid={`side-group-${g.id}`} data-open={groupOpen}>
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[11px] font-extrabold uppercase tracking-[0.16em] text-[var(--z3-text-2)] transition hover:bg-[var(--z3-surface-2)] hover:text-[var(--z3-text)]"
+            aria-expanded={groupOpen}
+            aria-controls={`side-group-items-${variant}-${g.id}`}
+            onClick={() => toggleGroup(g.id)}
+            data-testid={variant === 'drawer' ? `side-group-toggle-${g.id}-mobile` : `side-group-toggle-${g.id}`}
+          >
+            <span className="min-w-0 flex-1 truncate">{g.label}</span>
+            {!groupOpen && g.id === activeGroup ? <span className="h-1.5 w-1.5 rounded-full bg-[var(--z3-purple)]" aria-label="tela atual neste grupo" /> : null}
+            <ChevronDown size={14} className={`shrink-0 transition-transform ${groupOpen ? '' : '-rotate-90'}`} aria-hidden />
+          </button>
+          <ul id={`side-group-items-${variant}-${g.id}`} className={`mt-1 space-y-0.5 ${groupOpen ? '' : 'hidden'}`}>
             {g.items.map((item) => {
               const on = !item.external && isActive(item, location);
               const Icon = item.icon;
@@ -121,14 +190,34 @@ export function SideNavLayout({ groups, location, onNavigate, hrefFor, topbar, c
             })}
           </ul>
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
 
   return (
     <div className="min-h-[100dvh]">
       {topbar(menuButton)}
-      <aside className="fixed bottom-0 left-0 top-[72px] z-10 hidden w-[264px] overflow-y-auto border-r border-[var(--z3-border)] bg-[var(--z3-surface)] px-3 py-5 lg:block" data-testid="side-nav">
+      {/* Computador: setinha na borda esquerda abre o menu escondido. */}
+      {!railShown ? (
+        <button type="button" className="fixed left-0 top-1/2 z-20 hidden h-14 w-5 -translate-y-1/2 place-items-center rounded-r-xl border border-l-0 border-[var(--z3-border)] bg-[var(--z3-surface)] text-[var(--z3-text-2)] shadow-[var(--z3-shadow-sm,0_1px_3px_rgba(0,0,0,0.12))] transition hover:w-7 hover:text-[var(--z3-purple)] lg:grid" aria-label="Abrir menu" aria-controls="side-nav" aria-expanded={false} onClick={() => setPeek(true)} onMouseEnter={() => setPeek(true)} data-testid="side-nav-handle">
+          <ChevronRight size={16} />
+        </button>
+      ) : null}
+      <aside
+        id="side-nav"
+        className={`fixed bottom-0 left-0 top-[72px] z-30 hidden w-[264px] overflow-y-auto border-r border-[var(--z3-border)] bg-[var(--z3-surface)] px-3 py-4 transition-transform duration-200 ease-out lg:block ${railShown ? 'translate-x-0' : '-translate-x-full'} ${peek && !pinned ? 'shadow-[var(--z3-shadow-lg)]' : ''}`}
+        onMouseLeave={() => { if (!pinned) setPeek(false); }}
+        aria-hidden={!railShown}
+        inert={!railShown ? true : undefined}
+        data-testid="side-nav"
+        data-shown={railShown}
+        data-pinned={pinned}
+      >
+        <div className="mb-2 flex items-center justify-end gap-1 px-1">
+          <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-[var(--z3-text-3)] hover:bg-[var(--z3-surface-2)] hover:text-[var(--z3-text)]" onClick={() => setPinned(!pinned)} aria-pressed={pinned} aria-label={pinned ? 'Soltar menu (esconder)' : 'Fixar menu aberto'} title={pinned ? 'Soltar menu (esconder)' : 'Fixar menu aberto'} data-testid="side-nav-pin">{pinned ? <PinOff size={15} /> : <Pin size={15} />}</button>
+          <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-[var(--z3-text-3)] hover:bg-[var(--z3-surface-2)] hover:text-[var(--z3-text)]" onClick={() => (pinned ? setPinned(false) : setPeek(false))} aria-label="Esconder menu" title="Esconder menu" data-testid="side-nav-hide"><ChevronLeft size={16} /></button>
+        </div>
         {list('rail')}
         {footer ? <div className="mt-6 border-t border-[var(--z3-border)] px-3 pt-4">{footer}</div> : null}
       </aside>
@@ -155,7 +244,7 @@ export function SideNavLayout({ groups, location, onNavigate, hrefFor, topbar, c
           {footer ? <div className="mt-6 border-t border-[var(--z3-border)] px-3 pt-4">{footer}</div> : null}
         </div>
       </aside>
-      <div className="lg:pl-[264px]">{children}</div>
+      <div className={`transition-[padding] duration-200 ${pinned ? 'lg:pl-[264px]' : ''}`}>{children}</div>
     </div>
   );
 }

@@ -51,7 +51,8 @@ const MATRIX: Record<TimerRole, readonly TimerPermission[]> = {
     "library.use",
     "students.manage",
   ],
-  coach: ["timer.view", "class.edit_own", "session.control", "library.use", "students.manage"],
+  // 29/12/2026: "Área do profissional" (alunos, grupos, treinos de aluno) é só do Head Coach e do administrador.
+  coach: ["timer.view", "class.edit_own", "session.control", "library.use"],
   display: ["display.read"],
 };
 

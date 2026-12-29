@@ -18,3 +18,4 @@ export * from "./campaigns";
 export * from "./tv-v7";
 export * from "./avatar-notices";
 export * from "./student";
+export * from "./series";
