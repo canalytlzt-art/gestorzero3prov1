@@ -99,7 +99,7 @@ const clerkAppearance = {
     logoBox: 'mb-1',
     logoImage: 'max-h-10',
     socialButtonsBlockButton: 'border-[#e3e5e8] hover:bg-[#f4fafb]',
-    formButtonPrimary: 'bg-[#1a717e] hover:bg-[#186976] text-white font-semibold',
+    formButtonPrimary: 'bg-[var(--z3-cyan-ink)] hover:bg-[#186976] text-white font-semibold',
     formFieldInput: 'bg-[#f8f9fb] border-[#e2e3e7] text-[#144850]',
     footerAction: 'mt-5',
     dividerLine: 'bg-[#e6e7ea]',
@@ -418,7 +418,7 @@ function ScoreboardContent() {
   };
 
   if (isLoading) return <div className="space-y-4"><Mascote estado="carregando" /><div className="skeleton h-44 rounded-[26px]" /><div className="skeleton h-52 rounded-[26px]" /></div>;
-  if (isError) return <div className="grid min-h-[360px] place-items-center rounded-[26px] border border-dashed border-[#dbdde2] bg-white p-6 text-center" data-testid="status-scoreboard-error"><div><Mascote estado="erro" /><p className="mt-4 font-bold">O relatório não carregou</p><p className="mt-1 text-sm text-[#7b808b]">Não foi possível consultar as vendas persistidas. Tente atualizar a base.</p><button onClick={refreshScoreboard} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1a717e] px-4 py-2.5 text-xs font-bold text-white" data-testid="button-refresh-scoreboard-error"><RefreshCw size={13} /> Atualizar</button></div></div>;
+  if (isError) return <div className="grid min-h-[360px] place-items-center rounded-[26px] border border-dashed border-[#dbdde2] bg-white p-6 text-center" data-testid="status-scoreboard-error"><div><Mascote estado="erro" /><p className="mt-4 font-bold">O relatório não carregou</p><p className="mt-1 text-sm text-[#7b808b]">Não foi possível consultar as vendas persistidas. Tente atualizar a base.</p><button onClick={refreshScoreboard} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--z3-cyan-ink)] px-4 py-2.5 text-xs font-bold text-white" data-testid="button-refresh-scoreboard-error"><RefreshCw size={13} /> Atualizar</button></div></div>;
 
   return (
     <div className="space-y-5" data-testid="report-scoreboard">
@@ -434,7 +434,7 @@ function ScoreboardContent() {
             onClick={refreshScoreboard}
             disabled={isRefreshing}
             aria-busy={isRefreshing}
-            className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#d4e7ea] bg-white px-4 text-xs font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] disabled:cursor-wait disabled:opacity-65 lg:self-auto"
+            className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-xs font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa] disabled:cursor-wait disabled:opacity-65 lg:self-auto"
             data-testid="button-refresh-scoreboard"
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
@@ -443,7 +443,7 @@ function ScoreboardContent() {
         </div>
         <div className="mt-5 grid gap-3 border-t border-[#ecedef] pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(170px,.8fr)_minmax(260px,1.5fr)_minmax(200px,1fr)_auto] xl:items-end">
           <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Período
-            <select value={periodMode} onChange={(event) => changePeriodMode(event.target.value as typeof periodMode)} data-testid="select-scoreboard-period-mode" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]">
+            <select value={periodMode} onChange={(event) => changePeriodMode(event.target.value as typeof periodMode)} data-testid="select-scoreboard-period-mode" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]">
               <option value="current">Mês atual</option>
               <option value="single">Mês específico</option>
               <option value="multiple">Vários meses</option>
@@ -462,22 +462,22 @@ function ScoreboardContent() {
             )}
             {periodMode === 'single' && (
               <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Mês específico
-                <input type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)} data-testid="input-scoreboard-month" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]" />
+                <input type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)} data-testid="input-scoreboard-month" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" />
               </label>
             )}
             {periodMode === 'multiple' && (
               <div className="space-y-2">
                 <div className="flex items-end gap-2">
                   <label className="block min-w-0 flex-1 text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Adicionar mês
-                    <input type="month" value={monthToAdd} onChange={(event) => setMonthToAdd(event.target.value)} data-testid="input-scoreboard-month-to-add" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]" />
+                    <input type="month" value={monthToAdd} onChange={(event) => setMonthToAdd(event.target.value)} data-testid="input-scoreboard-month-to-add" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                   </label>
-                  <button type="button" onClick={addSelectedMonth} disabled={!monthToAdd || selectedMonths.includes(monthToAdd)} className="h-10 shrink-0 rounded-lg bg-[#1a717e] px-3 text-xs font-bold text-white transition hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-add-scoreboard-month">Adicionar</button>
+                  <button type="button" onClick={addSelectedMonth} disabled={!monthToAdd || selectedMonths.includes(monthToAdd)} className="h-10 shrink-0 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-xs font-bold text-white transition hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-add-scoreboard-month">Adicionar</button>
                 </div>
                 <div className="flex min-h-7 flex-wrap gap-1.5" aria-label="Meses selecionados" data-testid="list-scoreboard-selected-months">
                   {selectedMonths.map((month) => (
-                    <span key={month} className="inline-flex items-center gap-1 rounded-full bg-[#e7f6f8] py-1 pl-2.5 pr-1 text-[10px] font-semibold text-[#1a5d68]" data-testid={`chip-scoreboard-month-${month}`}>
+                    <span key={month} className="inline-flex items-center gap-1 rounded-full bg-[var(--z3-cyan-soft)] py-1 pl-2.5 pr-1 text-[10px] font-semibold text-[var(--z3-cyan-ink-strong)]" data-testid={`chip-scoreboard-month-${month}`}>
                       {formatMonthKey(month)}
-                      <button type="button" onClick={() => setSelectedMonths((months) => months.filter((item) => item !== month))} aria-label={`Remover ${formatMonthKey(month)}`} className="grid h-5 w-5 place-items-center rounded-full text-[#1a717e] hover:bg-white" data-testid={`button-remove-scoreboard-month-${month}`}>×</button>
+                      <button type="button" onClick={() => setSelectedMonths((months) => months.filter((item) => item !== month))} aria-label={`Remover ${formatMonthKey(month)}`} className="grid h-5 w-5 place-items-center rounded-full text-[var(--z3-cyan-ink)] hover:bg-white" data-testid={`button-remove-scoreboard-month-${month}`}>×</button>
                     </span>
                   ))}
                   {selectedMonths.length === 0 && <span className="self-center text-[10px] text-[#848891]">Selecione ao menos um mês.</span>}
@@ -487,10 +487,10 @@ function ScoreboardContent() {
             {(periodMode === 'quarter' || periodMode === 'year') && (
               <div className={`grid gap-2 ${periodMode === 'quarter' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Ano
-                  <input type="number" min="1000" max="9999" step="1" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)} data-testid="input-scoreboard-year" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]" />
+                  <input type="number" min="1000" max="9999" step="1" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)} data-testid="input-scoreboard-year" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                 </label>
                 {periodMode === 'quarter' && <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Trimestre
-                  <select value={selectedQuarter} onChange={(event) => setSelectedQuarter(event.target.value)} data-testid="select-scoreboard-quarter" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]">
+                  <select value={selectedQuarter} onChange={(event) => setSelectedQuarter(event.target.value)} data-testid="select-scoreboard-quarter" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]">
                     <option value="1">1º trimestre</option><option value="2">2º trimestre</option><option value="3">3º trimestre</option><option value="4">4º trimestre</option>
                   </select>
                 </label>}
@@ -499,10 +499,10 @@ function ScoreboardContent() {
             {periodMode === 'range' && (
               <div className="grid grid-cols-2 gap-2">
                 <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Data inicial
-                  <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} data-testid="filter-scoreboard-date-from" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-2 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]" />
+                  <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} data-testid="filter-scoreboard-date-from" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-2 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                 </label>
                 <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Data final
-                  <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} data-testid="filter-scoreboard-date-to" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-2 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]" />
+                  <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} data-testid="filter-scoreboard-date-to" className="mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-2 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                 </label>
               </div>
             )}
@@ -535,8 +535,8 @@ function ScoreboardContent() {
           <div className="mt-2 flex flex-wrap gap-1.5" data-testid="filters-scoreboard-weekdays">
             {[1, 2, 3, 4, 5, 6, 7].map((weekday) => {
               const selected = weekdays.includes(weekday);
-              return <label key={weekday} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
-                <input type="checkbox" checked={selected} onChange={() => setWeekdays((current) => selected ? current.filter((item) => item !== weekday) : [...current, weekday].sort())} className="accent-[#1a717e]" data-testid={`filter-scoreboard-weekday-${weekday}`} />
+              return <label key={weekday} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
+                <input type="checkbox" checked={selected} onChange={() => setWeekdays((current) => selected ? current.filter((item) => item !== weekday) : [...current, weekday].sort())} className="accent-[var(--z3-cyan-ink)]" data-testid={`filter-scoreboard-weekday-${weekday}`} />
                 {getWeekdayNameForIsoDay(weekday)}
               </label>;
             })}
@@ -579,7 +579,7 @@ function ScoreboardContent() {
 
       {report.products.length === 0 && !invalidRange && !invalidMonthSelection && (
         <section className="flex items-start gap-3 rounded-[18px] border border-dashed border-[#d8dadf] bg-[#f9fcfc] px-4 py-4" data-testid="status-scoreboard-empty">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e7f6f8] text-[#1a717e]"><Mascote estado="vazio" tamanho={36} /></span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]"><Mascote estado="vazio" tamanho={36} /></span>
           <div>
             <p className="text-sm font-bold text-[#3c4049]">{(productRecords ?? []).length ? 'Nenhuma movimentação neste recorte' : 'Ainda não há produtos registrados'}</p>
             <p className="mt-1 text-xs leading-5 text-[#7b808b]">{(productRecords ?? []).length ? 'Altere os filtros para consultar outros períodos ou produtos.' : 'Quando houver vendas e estornos, os totais e as tabelas serão preenchidos aqui.'}</p>
@@ -642,14 +642,14 @@ function ScoreboardContent() {
             <span className="text-[10px] font-semibold text-[#848891]" data-testid="text-scoreboard-product-groups">{scoreboardProductCount} {scoreboardProductCount === 1 ? 'produto' : 'produtos'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-b border-[#eef0f2] px-4 py-2.5 sm:px-5">
-            <input type="search" value={scoreboardProductQuery} onChange={(event) => setScoreboardProductQuery(event.target.value)} placeholder="Buscar produto ou modalidade" aria-label="Buscar produto ou modalidade no Scoreboard" className="h-9 min-w-[200px] flex-1 rounded-lg border border-[#e3e5e8] bg-white px-3 text-xs outline-none focus:border-[#217684]" data-testid="input-scoreboard-product-search" />
+            <input type="search" value={scoreboardProductQuery} onChange={(event) => setScoreboardProductQuery(event.target.value)} placeholder="Buscar produto ou modalidade" aria-label="Buscar produto ou modalidade no Scoreboard" className="h-9 min-w-[200px] flex-1 rounded-lg border border-[#e3e5e8] bg-white px-3 text-xs outline-none focus:border-[var(--z3-cyan-ink)]" data-testid="input-scoreboard-product-search" />
             {scoreboardProductQuery && <span className="text-[10px] font-semibold text-[#6b7280]" data-testid="text-scoreboard-product-search-count">Mostrando {visibleScoreboardProducts.length} de {report.products.length} linhas · o total abaixo é do período inteiro</span>}
           </div>
           <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] border-collapse text-left text-xs">
               <thead><tr className="bg-[#f7f7f8] text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]"><th className="px-4 py-3 sm:px-5">Plano / produto</th><th className="px-4 py-3 text-right">Quantidade</th><th className="px-4 py-3 text-right">Vendas</th><th className="px-4 py-3 text-right">Estornos</th><th className="px-4 py-3 text-right sm:px-5">Após estornos</th><th className="px-4 py-3 text-right">% do líquido</th><th className="px-4 py-3 text-right">Detalhes</th></tr></thead>
               <tbody>
-                 {visibleScoreboardProducts.map((product) => <tr key={`${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}-${product.productName}`} className="border-t border-[#edeef1]" data-testid={`row-scoreboard-product-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><th scope="row" className="max-w-[260px] truncate px-4 py-3.5 font-semibold text-[#434852] sm:px-5">{product.productName}</th><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{product.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.salesCents)}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.refundCents)}</td><td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#3F444E] sm:px-5">{formatCents(product.netCents)}</td><td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[var(--z3-purple-ink)]">{shareOfNet(product.netCents)}</td><td className="px-4 py-3.5 text-right"><button type="button" onClick={() => setDetailProduct(product)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcecee] px-2.5 text-[10px] font-bold text-[#1c6470] transition hover:bg-[#eff7f8]" aria-label={`Ver detalhes de ${product.productName}${product.modalityName ? ` · ${product.modalityName}` : product.explicitlyUnclassified ? ' · sem classificação definida na venda' : ''}`} data-testid={`button-scoreboard-product-details-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><FileText size={12} aria-hidden="true" /> Ver detalhes</button></td></tr>)}
+                 {visibleScoreboardProducts.map((product) => <tr key={`${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}-${product.productName}`} className="border-t border-[#edeef1]" data-testid={`row-scoreboard-product-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><th scope="row" className="max-w-[260px] truncate px-4 py-3.5 font-semibold text-[#434852] sm:px-5">{product.productName}</th><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{product.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.salesCents)}</td><td className="px-4 py-3.5 text-right font-medium tabular-nums text-[#595d67]">{formatCents(product.refundCents)}</td><td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#3F444E] sm:px-5">{formatCents(product.netCents)}</td><td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[var(--z3-purple-ink)]">{shareOfNet(product.netCents)}</td><td className="px-4 py-3.5 text-right"><button type="button" onClick={() => setDetailProduct(product)} className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcecee] px-2.5 text-[10px] font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#eff7f8]" aria-label={`Ver detalhes de ${product.productName}${product.modalityName ? ` · ${product.modalityName}` : product.explicitlyUnclassified ? ' · sem classificação definida na venda' : ''}`} data-testid={`button-scoreboard-product-details-${product.productId ?? 'unlinked'}-${product.modalityId ?? 'unlinked'}-${product.explicitlyUnclassified ? 'explicit-null' : 'inherited'}`}><FileText size={12} aria-hidden="true" /> Ver detalhes</button></td></tr>)}
               </tbody>
               <tfoot><tr className="border-t border-[#e2e3e7] bg-[#f2f8f9] font-extrabold text-[#3a3d46]" data-testid="row-scoreboard-products-total"><th scope="row" className="px-4 py-3.5 sm:px-5">Total</th><td className="px-4 py-3.5 text-right tabular-nums" data-testid="text-scoreboard-product-quantity-total">{report.totals.quantity.toLocaleString('pt-BR')}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.salesCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{formatCents(report.totals.refundCents)}</td><td className="px-4 py-3.5 text-right tabular-nums sm:px-5" data-testid="text-scoreboard-product-net-total">{formatCents(report.totals.netCents)}</td><td className="px-4 py-3.5 text-right tabular-nums">{report.totals.netCents > 0 ? '100%' : '—'}</td><td className="px-4 py-3.5 text-right">—</td></tr></tfoot>
             </table>
@@ -728,7 +728,7 @@ function ScoreboardContent() {
             <p className="text-xs font-semibold text-[#85554e]">
               Não foi possível carregar contratos ativos. {contractsError && typeof contractsError === 'object' && 'message' in contractsError ? String(contractsError.message) : 'Tente atualizar os dados.'}
             </p>
-            <button type="button" onClick={() => void refetchContracts()} className="mt-2 text-xs font-bold text-[#1c6470] underline">Tentar novamente</button>
+            <button type="button" onClick={() => void refetchContracts()} className="mt-2 text-xs font-bold text-[var(--z3-cyan-ink-strong)] underline">Tentar novamente</button>
           </div>
         ) : activeContractRows.length === 0 ? (
           <p className="p-5 text-xs text-[#7b808b]" data-testid="status-scoreboard-contracts-empty">Sem dados cadastrados para o período selecionado.</p>
@@ -749,7 +749,7 @@ function ScoreboardContent() {
                         <td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#3F444E]">{record.activeCount.toLocaleString('pt-BR')}</td>
                         <td className="px-4 py-3.5 text-right tabular-nums text-[#595d67]">{record.targetCount == null ? 'Não definida' : record.targetCount.toLocaleString('pt-BR')}</td>
                         <td className="px-4 py-3.5 text-right tabular-nums text-[#595d67]">{difference == null ? '—' : `${difference > 0 ? '+' : ''}${difference.toLocaleString('pt-BR')}`}</td>
-                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[#1c6470]">{attainment == null ? '—' : `${attainment.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}</td>
+                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[var(--z3-cyan-ink-strong)]">{attainment == null ? '—' : `${attainment.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}</td>
                         <td className="px-4 py-3.5 text-right tabular-nums text-[#595d67] sm:px-5">{changeFromPrevious == null ? '—' : `${changeFromPrevious > 0 ? '+' : ''}${changeFromPrevious.toLocaleString('pt-BR')}`}</td>
                       </>
                     )}
@@ -837,7 +837,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
 
   return (
     <div className="app-shell">
-      <header className="sticky top-0 z-20 border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
+      <header className="z3-brand-header sticky top-0 z-20 border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:px-7 lg:px-10">
           <div className="flex items-center gap-8">
             <Brand tone="dark" height={24} />
@@ -858,7 +858,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
               <p className="eyebrow text-[9px] font-bold text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> {activeTab.eyebrow}</p>
               <h1 className="mt-2 font-[family-name:var(--app-font-serif)] text-[clamp(2.3rem,4vw,3.4rem)] font-extrabold leading-none tracking-[-.075em] text-[#2e3139]">{activeTab.label}<span className="ml-2 text-[var(--z3-cyan)]">.</span></h1>
             </div>
-            <div className="flex items-center gap-2 text-xs font-medium text-[#797d87]"><CalendarDays size={15} className="text-[#207380]" /> Acompanhe o ritmo do time</div>
+            <div className="flex items-center gap-2 text-xs font-medium text-[#797d87]"><CalendarDays size={15} className="text-[var(--z3-cyan-ink)]" /> Acompanhe o ritmo do time</div>
           </div>
           {PreviaMascote && new URLSearchParams(window.location.search).has('mascote')
             ? <Suspense><PreviaMascote /></Suspense>
@@ -900,7 +900,7 @@ function AccessGate() {
           <h1 className="mt-4 text-lg font-bold text-[#154A53]">Não foi possível validar seu acesso</h1>
           <p className="mt-2 text-sm leading-6 text-[#7b808b]">{failure.message}</p>
           <p className="mt-2 text-[11px] text-[#9499a3]" data-testid="status-access-validation-detail">{failure.detail}</p>
-          <button onClick={() => void refetch()} className="mt-5 rounded-full bg-[#1a717e] px-5 py-2.5 text-sm font-bold text-white" data-testid="button-retry-access">Tentar novamente</button>
+          <button onClick={() => void refetch()} className="mt-5 rounded-full bg-[var(--z3-cyan-ink)] px-5 py-2.5 text-sm font-bold text-white" data-testid="button-retry-access">Tentar novamente</button>
         </div>
       </main>
     );
@@ -917,7 +917,7 @@ function AccessDenied() {
   return (
     <main className="grid min-h-[100dvh] place-items-center bg-[#f1f3f7] px-5">
       <div className="max-w-sm rounded-[24px] border border-[#e6e7ea] bg-white p-7 text-center shadow-sm" data-testid="status-access-denied">
-        <LockKeyhole className="mx-auto text-[#1a717e]" size={27} />
+        <LockKeyhole className="mx-auto text-[var(--z3-cyan-ink)]" size={27} />
         <h1 className="mt-4 text-lg font-bold text-[#154A53]">Acesso não autorizado</h1>
         <p className="mt-2 text-sm leading-6 text-[#7b808b]">Esta conta não está na lista de acesso do Zero3 PRO. Fale com o responsável pelo aplicativo.</p>
         <button onClick={() => void signOut({ redirectUrl: basePath || '/' })} className="mt-5 rounded-full border border-[#dbdde2] px-5 py-2.5 text-sm font-bold text-[#565c69] hover:bg-[#f6fafa]" data-testid="button-sign-out-unauthorized">Sair da conta</button>

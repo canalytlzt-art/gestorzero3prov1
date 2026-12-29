@@ -14,7 +14,7 @@ import {
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { formatMonthKey, getSaoPauloMonthKey } from '@/lib/sales-utils';
 
-const inputClass = 'mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-sm font-medium text-[#3f444e] outline-none focus:border-[#217684]';
+const inputClass = 'mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-sm font-medium text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]';
 const labelClass = 'block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]';
 const countFormat = new Intl.NumberFormat('pt-BR');
 
@@ -161,7 +161,7 @@ export default function MonthlyAggregatorAdjustment({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls="monthly-aggregator-adjustment-content"
-        className="flex min-h-12 w-full items-center justify-between gap-3 bg-[#f3fafb] px-4 py-3 text-left text-sm font-extrabold text-[#1a5d68] hover:bg-[#e8f7f9] sm:px-5"
+        className="flex min-h-12 w-full items-center justify-between gap-3 bg-[#f3fafb] px-4 py-3 text-left text-sm font-extrabold text-[var(--z3-cyan-ink-strong)] hover:bg-[#e8f7f9] sm:px-5"
         data-testid="button-toggle-monthly-aggregator-adjustment"
       >
         <span className="flex items-center gap-2"><Sparkles size={16} /> Ajuste Mensal de Agregadores</span>
@@ -192,7 +192,7 @@ export default function MonthlyAggregatorAdjustment({
         {adjustmentQuery.isError && <p className="rounded-lg bg-[#fff3f1] px-3 py-2 text-xs font-semibold text-[#8e3d33]" role="alert" data-testid="error-monthly-aggregator-load">
           {errorMessage(adjustmentQuery.error)} Se a migração aditiva ainda não foi aplicada neste ambiente, o recurso ficará indisponível até sua instalação.
         </p>}
-        {savedAdjustment && <p className={`rounded-lg px-3 py-2 text-xs font-semibold ${savedAdjustment.active ? 'bg-[#eae4f7] text-[#41257e]' : 'bg-[#f0f7f8] text-[#6d7483]'}`} role="status" data-testid="status-saved-monthly-aggregator-adjustment">
+        {savedAdjustment && <p className={`rounded-lg px-3 py-2 text-xs font-semibold ${savedAdjustment.active ? 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]' : 'bg-[#f0f7f8] text-[#6d7483]'}`} role="status" data-testid="status-saved-monthly-aggregator-adjustment">
           {savedAdjustment.active
             ? `Ajuste salvo para ${formatMonthKey(month)}${savedAdjustment.modalityName ? ` · ${savedAdjustment.modalityName}` : ' · todas as modalidades'}: ${countFormat.format(savedAdjustment.targetPresences)} agregadores.`
             : `O último ajuste deste recorte foi desfeito. Histórico preservado.`}
@@ -203,7 +203,7 @@ export default function MonthlyAggregatorAdjustment({
             type="button"
             onClick={() => void requestPreview()}
             disabled={busy || targetCount === null || adjustmentQuery.isError || adjustmentQuery.isLoading}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#cbe5e9] bg-white px-4 py-2 text-xs font-extrabold text-[#1a5d68] hover:bg-[#f3fafb] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#cbe5e9] bg-white px-4 py-2 text-xs font-extrabold text-[var(--z3-cyan-ink-strong)] hover:bg-[#f3fafb] disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="button-preview-monthly-aggregator-adjustment"
           >
             {previewMutation.isPending ? 'Calculando…' : 'Pré-visualizar ajuste'}
@@ -240,7 +240,7 @@ export default function MonthlyAggregatorAdjustment({
               <p className="mt-1 text-sm font-extrabold tabular-nums text-[#3f444e]">{value === null ? '—' : countFormat.format(Number(value))}</p>
             </div>)}
           </div>
-          {preview.previousEstimatedPresences > 0 && <p className="rounded-lg bg-[#ecf7f9] px-3 py-2 text-[11px] text-[#1a5d68]">
+          {preview.previousEstimatedPresences > 0 && <p className="rounded-lg bg-[#ecf7f9] px-3 py-2 text-[11px] text-[var(--z3-cyan-ink-strong)]">
             O ajuste anterior contribuiu com {countFormat.format(preview.previousEstimatedPresences)} agregadores. Esses valores serão recalculados, sem serem somados novamente.
           </p>}
 
@@ -259,7 +259,7 @@ export default function MonthlyAggregatorAdjustment({
                     <td className="px-3 py-2 text-[#6d7483]">{allocation.modalityName}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{countFormat.format(allocation.presences)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{allocation.previousAggregatorPresences === null ? 'Não informado' : countFormat.format(allocation.previousAggregatorPresences)}</td>
-                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[#1c6470]">{countFormat.format(allocation.assignedAggregatorPresences)}</td>
+                    <td className="px-3 py-2 text-right font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]">{countFormat.format(allocation.assignedAggregatorPresences)}</td>
                   </tr>)}
                 </tbody>
               </table>
@@ -267,12 +267,12 @@ export default function MonthlyAggregatorAdjustment({
           </div>}
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => setPreview(null)} disabled={busy} className="min-h-10 rounded-xl border border-[#d4e7ea] bg-white px-4 py-2 text-xs font-bold text-[#1a5d68] hover:bg-[#f4f9fa]" data-testid="button-cancel-monthly-aggregator-preview">Cancelar</button>
-            <button type="button" onClick={() => void saveAdjustment()} disabled={busy || !preview.canSave} className="min-h-10 rounded-xl bg-[#1a717e] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#1c6470] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-save-monthly-aggregator-adjustment">{saveMutation.isPending ? 'Salvando…' : savedAdjustment?.active ? 'Atualizar ajuste' : 'Salvar ajuste'}</button>
+            <button type="button" onClick={() => setPreview(null)} disabled={busy} className="min-h-10 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 py-2 text-xs font-bold text-[var(--z3-cyan-ink-strong)] hover:bg-[#f4f9fa]" data-testid="button-cancel-monthly-aggregator-preview">Cancelar</button>
+            <button type="button" onClick={() => void saveAdjustment()} disabled={busy || !preview.canSave} className="min-h-10 rounded-xl bg-[var(--z3-cyan-ink)] px-4 py-2 text-xs font-extrabold text-white hover:bg-[var(--z3-cyan-ink-strong)] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-save-monthly-aggregator-adjustment">{saveMutation.isPending ? 'Salvando…' : savedAdjustment?.active ? 'Atualizar ajuste' : 'Salvar ajuste'}</button>
           </div>
         </div>}
 
-        {message && <p className={`rounded-lg px-3 py-2 text-xs font-semibold ${message.kind === 'success' ? 'bg-[#eae4f7] text-[#41257e]' : 'bg-[#fff3f1] text-[#8e3d33]'}`} role={message.kind === 'error' ? 'alert' : 'status'} data-testid="status-monthly-aggregator-adjustment">{message.text}</p>}
+        {message && <p className={`rounded-lg px-3 py-2 text-xs font-semibold ${message.kind === 'success' ? 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]' : 'bg-[#fff3f1] text-[#8e3d33]'}`} role={message.kind === 'error' ? 'alert' : 'status'} data-testid="status-monthly-aggregator-adjustment">{message.text}</p>}
       </div>}
 
       <AlertDialog open={undoOpen} onOpenChange={(value) => { if (!busy) setUndoOpen(value); }}>
@@ -285,7 +285,7 @@ export default function MonthlyAggregatorAdjustment({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Manter ajuste</AlertDialogCancel>
-            <AlertDialogAction disabled={busy} onClick={(event) => { event.preventDefault(); void undoAdjustment(); }} className="bg-[#1a717e] hover:bg-[#1c6470]" data-testid="button-confirm-undo-monthly-aggregator-adjustment">{undoMutation.isPending ? 'Desfazendo…' : 'Desfazer estimativas'}</AlertDialogAction>
+            <AlertDialogAction disabled={busy} onClick={(event) => { event.preventDefault(); void undoAdjustment(); }} className="bg-[var(--z3-cyan-ink)] hover:bg-[var(--z3-cyan-ink-strong)]" data-testid="button-confirm-undo-monthly-aggregator-adjustment">{undoMutation.isPending ? 'Desfazendo…' : 'Desfazer estimativas'}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

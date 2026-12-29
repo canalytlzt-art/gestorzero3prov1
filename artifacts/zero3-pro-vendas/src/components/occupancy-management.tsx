@@ -43,7 +43,7 @@ import MonthlyAggregatorAdjustment from '@/components/monthly-aggregator-adjustm
 
 type Kind = 'daily' | 'monthly';
 
-const fieldClass = 'mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[#217684]';
+const fieldClass = 'mt-1.5 h-10 w-full rounded-lg border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-xs font-medium normal-case tracking-normal text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]';
 const labelClass = 'block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]';
 
 export function normalizeModalityName(value: string) {
@@ -386,22 +386,22 @@ export default function OccupancyManagement() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setImportOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-[#331d63] transition hover:bg-[#5219cd]" data-testid="button-import-occupancy"><Upload size={15} /> Importar check-ins</button>
-          <button type="button" onClick={() => setModalitiesOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa]" data-testid="button-manage-modalities"><Layers size={15} /> Modalidades</button>
-          <button type="button" onClick={refreshBase} disabled={isRefreshing} aria-busy={isRefreshing} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] disabled:cursor-wait disabled:opacity-65" data-testid="button-refresh-occupancy"><RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'Atualizando…' : 'Atualizar base'}</button>
+          <button type="button" onClick={() => setModalitiesOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa]" data-testid="button-manage-modalities"><Layers size={15} /> Modalidades</button>
+          <button type="button" onClick={refreshBase} disabled={isRefreshing} aria-busy={isRefreshing} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa] disabled:cursor-wait disabled:opacity-65" data-testid="button-refresh-occupancy"><RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'Atualizando…' : 'Atualizar base'}</button>
           <OccupancyReportsDialog modalities={modalities} allRecords={filterOptions} onRestored={invalidateAll} />
         </div>
       </div>
 
       <div className="space-y-4">
         {/* FORM */}
-        <form id="occupancy-entry-form" onSubmit={(e) => void submit(e)} noValidate className="mx-auto w-full max-w-5xl scroll-mt-24 rounded-[24px] border border-[#d4e7ea] bg-[#fdfdfe] p-4 shadow-[0_12px_36px_rgba(89,65,125,.09)] sm:p-6 lg:p-8" data-testid="form-occupancy" aria-labelledby="occupancy-form-heading">
+        <form id="occupancy-entry-form" onSubmit={(e) => void submit(e)} noValidate className="mx-auto w-full max-w-5xl scroll-mt-24 rounded-[24px] border border-[var(--z3-cyan-line)] bg-[#fdfdfe] p-4 shadow-[0_12px_36px_rgba(89,65,125,.09)] sm:p-6 lg:p-8" data-testid="form-occupancy" aria-labelledby="occupancy-form-heading">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="eyebrow text-[9px] font-bold text-[#848891]">{editing ? 'editando check-in' : 'novo check-in'}</p>
               <h2 id="occupancy-form-heading" className="mt-1 text-xl font-extrabold tracking-[-.04em] text-[#124249]">{editing ? (editing.legacy ? 'Corrigir check-in legado' : 'Corrigir check-in da aula') : 'Registrar check-in / aula'}</h2>
               {editing && <p className="mt-1 text-xs text-[#71757f]" data-testid="text-occupancy-editing">{editing.label}</p>}
             </div>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#e7f6f8] text-[#1a717e]"><Gauge size={18} /></span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]"><Gauge size={18} /></span>
           </div>
 
           {legacyEdit && <div className="mt-4 rounded-xl border border-[#eadfbf] bg-[#f6f7f9] px-3.5 py-2.5 text-[11px] leading-5 text-[#746039]" role="status">
@@ -413,7 +413,7 @@ export default function OccupancyManagement() {
               {legacyEdit && form.kind === 'monthly'
                 ? <input type="month" value={form.month} onChange={(e) => setField('month', e.target.value)} className={fieldClass} data-testid="input-occupancy-period" aria-invalid={!!showErr(validation.period)} />
                 : <input type="date" value={form.day} onChange={(e) => setField('day', e.target.value)} className={fieldClass} data-testid="input-occupancy-period" aria-invalid={!!showErr(validation.period)} />}
-              {form.kind === 'daily' && form.day && getWeekdayName(form.day) && <span className="mt-1 block text-[10px] font-semibold normal-case tracking-normal text-[#1a717e]" data-testid="text-occupancy-form-weekday">{getWeekdayName(form.day)}</span>}
+              {form.kind === 'daily' && form.day && getWeekdayName(form.day) && <span className="mt-1 block text-[10px] font-semibold normal-case tracking-normal text-[var(--z3-cyan-ink)]" data-testid="text-occupancy-form-weekday">{getWeekdayName(form.day)}</span>}
               {showErr(validation.period) && <span className="mt-1 block text-[10px] normal-case tracking-normal text-[#a24f45]" data-testid="error-occupancy-period">{validation.period}</span>}
             </label>
             {legacyEdit ? <label className={labelClass}>Percentual legado
@@ -456,7 +456,7 @@ export default function OccupancyManagement() {
               </label>
               <div className="rounded-xl bg-[#eff7f8] px-3.5 py-3" aria-live="polite" data-testid="text-occupancy-aggregator-calculated">
                 <span className="text-[10px] font-bold uppercase tracking-[.08em] text-[#7b7f89]">Check-in de agregadores</span>
-                <p className="mt-1 text-xs font-semibold text-[#1a5d68]">
+                <p className="mt-1 text-xs font-semibold text-[var(--z3-cyan-ink-strong)]">
                   {aggregatorCount.value === null || presenceCount.value === null
                     ? 'Não informado'
                     : `Demais alunos: ${presenceCount.value - aggregatorCount.value} · Agregadores: ${formatOccupancyPercentage(aggregatorShare ?? 0)}`}
@@ -464,7 +464,7 @@ export default function OccupancyManagement() {
               </div>
               <div className="rounded-xl bg-[#eff7f8] px-3.5 py-3 sm:col-span-2" aria-live="polite" data-testid="text-occupancy-calculated">
                 <span className="text-[10px] font-bold uppercase tracking-[.08em] text-[#7b7f89]">Taxa de ocupação</span>
-                <span className="ml-2 text-sm font-extrabold tabular-nums text-[#1a5d68]">{calculatedPercentage === null ? 'Informe presenças e vagas' : formatOccupancyPercentage(calculatedPercentage)}</span>
+                <span className="ml-2 text-sm font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]">{calculatedPercentage === null ? 'Informe presenças e vagas' : formatOccupancyPercentage(calculatedPercentage)}</span>
               </div>
             </div>}
           </div>
@@ -503,13 +503,13 @@ export default function OccupancyManagement() {
               {formConflict && <button type="button" onClick={refreshBase} className="ml-2 underline" data-testid="button-occupancy-conflict-refresh">Atualizar base</button>}
             </div>
           )}
-          {formSuccess && <div role="status" className="mt-4 rounded-xl bg-[#eae4f7] px-3.5 py-2.5 text-xs font-semibold text-[#41257e]" data-testid="status-occupancy-form-success">{becameFull && <><Mascote estado="lotado" tamanho={56} /> Aula lotada. </>}{formSuccess}</div>}
+          {formSuccess && <div role="status" className="mt-4 rounded-xl bg-[var(--z3-purple-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--z3-purple-deep)]" data-testid="status-occupancy-form-success">{becameFull && <><Mascote estado="lotado" tamanho={56} /> Aula lotada. </>}{formSuccess}</div>}
 
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="submit" disabled={isSaving} aria-busy={isSaving} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-[#331d63] transition hover:bg-[#5219cd] disabled:cursor-wait disabled:opacity-60" data-testid="button-submit-occupancy">
               {isSaving ? 'Salvando…' : editing ? 'Salvar correção' : <><Plus size={16} /> Registrar check-in</>}
             </button>
-            {(editing || touched) && <button type="button" onClick={resetForm} disabled={isSaving} className="h-11 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] hover:bg-[#f4f9fa]" data-testid="button-cancel-occupancy-edit">{editing ? 'Cancelar edição' : 'Limpar'}</button>}
+            {(editing || touched) && <button type="button" onClick={resetForm} disabled={isSaving} className="h-11 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] hover:bg-[#f4f9fa]" data-testid="button-cancel-occupancy-edit">{editing ? 'Cancelar edição' : 'Limpar'}</button>}
           </div>
         </form>
 
@@ -520,7 +520,7 @@ export default function OccupancyManagement() {
           onClick={() => setDetailsOpen((open) => !open)}
           aria-expanded={detailsOpen}
           aria-controls="occupancy-history-details"
-          className="mx-auto flex min-h-11 w-full max-w-5xl items-center justify-center gap-2 rounded-xl border border-[#d4e7ea] bg-[#eef8fa] px-4 py-3 text-sm font-bold text-[#1a5d68] transition hover:border-[#278b9a] hover:bg-[#e7f6f8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a717e] focus-visible:ring-offset-2"
+          className="mx-auto flex min-h-11 w-full max-w-5xl items-center justify-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-[#eef8fa] px-4 py-3 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:border-[#278b9a] hover:bg-[var(--z3-cyan-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--z3-cyan-ink)] focus-visible:ring-offset-2"
           data-testid="button-toggle-occupancy-details"
         >
           <ChevronDown size={16} className={`transition-transform duration-200 ${detailsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -595,13 +595,13 @@ export default function OccupancyManagement() {
                   <div className="space-y-2">
                     <div className="flex max-w-[360px] items-end gap-2">
                       <label className={`${labelClass} min-w-0 flex-1`}>Adicionar mês<input type="month" value={monthToAdd} onChange={(e) => setMonthToAdd(e.target.value)} className={fieldClass} data-testid="filter-occupancy-month-to-add" /></label>
-                      <button type="button" onClick={() => monthToAdd && updateOccupancyFilters({ months: [...new Set([...filterState.months, monthToAdd])].sort() })} disabled={!monthToAdd || filterState.months.includes(monthToAdd)} className="h-10 shrink-0 rounded-lg bg-[#1a717e] px-3 text-xs font-bold text-white hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-add-occupancy-month">Adicionar</button>
+                      <button type="button" onClick={() => monthToAdd && updateOccupancyFilters({ months: [...new Set([...filterState.months, monthToAdd])].sort() })} disabled={!monthToAdd || filterState.months.includes(monthToAdd)} className="h-10 shrink-0 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-xs font-bold text-white hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-add-occupancy-month">Adicionar</button>
                     </div>
                     <div className="flex min-h-7 flex-wrap gap-1.5" data-testid="list-occupancy-selected-months">
                       {filterState.months.map((m) => (
-                        <span key={m} className="inline-flex items-center gap-1 rounded-full bg-[#e7f6f8] py-1 pl-2.5 pr-1 text-[10px] font-semibold capitalize text-[#1a5d68]" data-testid={`chip-occupancy-month-${m}`}>
+                        <span key={m} className="inline-flex items-center gap-1 rounded-full bg-[var(--z3-cyan-soft)] py-1 pl-2.5 pr-1 text-[10px] font-semibold capitalize text-[var(--z3-cyan-ink-strong)]" data-testid={`chip-occupancy-month-${m}`}>
                           {formatMonthKey(m)}
-                          <button type="button" onClick={() => updateOccupancyFilters({ months: filterState.months.filter((x) => x !== m) })} aria-label={`Remover ${formatMonthKey(m)}`} className="grid h-5 w-5 place-items-center rounded-full text-[#1a717e] hover:bg-white" data-testid={`button-remove-occupancy-month-${m}`}><X size={11} /></button>
+                          <button type="button" onClick={() => updateOccupancyFilters({ months: filterState.months.filter((x) => x !== m) })} aria-label={`Remover ${formatMonthKey(m)}`} className="grid h-5 w-5 place-items-center rounded-full text-[var(--z3-cyan-ink)] hover:bg-white" data-testid={`button-remove-occupancy-month-${m}`}><X size={11} /></button>
                         </span>
                       ))}
                     </div>
@@ -616,8 +616,8 @@ export default function OccupancyManagement() {
                 <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="filter-occupancy-times">
                   {startTimeOptions.map((time) => {
                     const selected = filterState.startTimes.includes(time);
-                    return <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold tabular-nums ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
-                      <input type="checkbox" checked={selected} onChange={() => toggleFilterTime(time)} className="accent-[#1a717e]" data-testid={`filter-occupancy-time-${time.replace(':', '')}`} />
+                    return <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold tabular-nums ${selected ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
+                      <input type="checkbox" checked={selected} onChange={() => toggleFilterTime(time)} className="accent-[var(--z3-cyan-ink)]" data-testid={`filter-occupancy-time-${time.replace(':', '')}`} />
                       {time}
                     </label>;
                   })}
@@ -630,8 +630,8 @@ export default function OccupancyManagement() {
                   {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((day, index) => {
                     const weekday = index + 1;
                     const selected = filterState.weekdays.includes(weekday);
-                    return <label key={day} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
-                      <input type="checkbox" checked={selected} onChange={() => toggleFilterWeekday(weekday)} className="accent-[#1a717e]" data-testid={`filter-occupancy-weekday-${weekday}`} />
+                    return <label key={day} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
+                      <input type="checkbox" checked={selected} onChange={() => toggleFilterWeekday(weekday)} className="accent-[var(--z3-cyan-ink)]" data-testid={`filter-occupancy-weekday-${weekday}`} />
                       {day}
                     </label>;
                   })}
@@ -654,8 +654,8 @@ export default function OccupancyManagement() {
           {records.length > 0 && <div className="grid gap-2 border-b border-[#edeef1] bg-[#fafafb] p-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="summary-occupancy-selection">
             <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Aulas com presenças e vagas</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#3f444e]" data-testid="text-occupancy-measured-count">{measuredRecords.toLocaleString('pt-BR')}</p></div>
             <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Presenças / vagas</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#3f444e]" data-testid="text-occupancy-presence-capacity">{totalPresences?.toLocaleString('pt-BR') ?? '—'} / {totalCapacity?.toLocaleString('pt-BR') ?? '—'}</p></div>
-            <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Taxa de ocupação ponderada</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#1a5d68]" data-testid="text-occupancy-weighted-rate">{weightedOccupancy === null ? 'Sem capacidade registrada' : formatOccupancyPercentage(weightedOccupancy)}</p></div>
-            <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Presenças agregadoras</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[#1a5d68]" data-testid="text-occupancy-aggregator-total">{summaryAnalytics.totals.aggregatorPresences?.toLocaleString('pt-BR') ?? 'Não informado'}</p><p className="mt-0.5 text-[9px] text-[#7b7f89]">Informado em {summaryAnalytics.totals.aggregatorInformedClassCount} de {summaryAnalytics.totals.measuredClassCount} aulas</p>{summaryAnalytics.totals.aggregatorBreakdown.detailedClassCount > 0 && <p className="mt-0.5 text-[9px] font-semibold text-[var(--z3-purple-ink)]" data-testid="text-occupancy-aggregator-breakdown-total">TotalPass {summaryAnalytics.totals.aggregatorBreakdown.totalPass.toLocaleString('pt-BR')} · Gympass {summaryAnalytics.totals.aggregatorBreakdown.gympass.toLocaleString('pt-BR')} · ClassPass {summaryAnalytics.totals.aggregatorBreakdown.classPass.toLocaleString('pt-BR')}{summaryAnalytics.totals.aggregatorBreakdown.unspecified > 0 ? ` · sem detalhe ${summaryAnalytics.totals.aggregatorBreakdown.unspecified.toLocaleString('pt-BR')}` : ''}</p>}</div>
+            <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Taxa de ocupação ponderada</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]" data-testid="text-occupancy-weighted-rate">{weightedOccupancy === null ? 'Sem capacidade registrada' : formatOccupancyPercentage(weightedOccupancy)}</p></div>
+            <div className="rounded-xl bg-white px-3 py-2.5"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Presenças agregadoras</p><p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]" data-testid="text-occupancy-aggregator-total">{summaryAnalytics.totals.aggregatorPresences?.toLocaleString('pt-BR') ?? 'Não informado'}</p><p className="mt-0.5 text-[9px] text-[#7b7f89]">Informado em {summaryAnalytics.totals.aggregatorInformedClassCount} de {summaryAnalytics.totals.measuredClassCount} aulas</p>{summaryAnalytics.totals.aggregatorBreakdown.detailedClassCount > 0 && <p className="mt-0.5 text-[9px] font-semibold text-[var(--z3-purple-ink)]" data-testid="text-occupancy-aggregator-breakdown-total">TotalPass {summaryAnalytics.totals.aggregatorBreakdown.totalPass.toLocaleString('pt-BR')} · Gympass {summaryAnalytics.totals.aggregatorBreakdown.gympass.toLocaleString('pt-BR')} · ClassPass {summaryAnalytics.totals.aggregatorBreakdown.classPass.toLocaleString('pt-BR')}{summaryAnalytics.totals.aggregatorBreakdown.unspecified > 0 ? ` · sem detalhe ${summaryAnalytics.totals.aggregatorBreakdown.unspecified.toLocaleString('pt-BR')}` : ''}</p>}</div>
             {legacyRecords > 0 && <p className="text-[10px] font-medium text-[#7b7f89] sm:col-span-3" data-testid="text-occupancy-legacy-count">{legacyRecords} registro(s) legado(s) sem presenças/vagas ficam fora do cálculo ponderado.</p>}
             {filterKind === 'all' && filterState.viewMode !== 'daily' && <p className="text-[10px] font-medium text-[#7b7f89] sm:col-span-3" data-testid="text-occupancy-summary-precedence">No modo mensal ou trimestral, o resumo mensal substitui os detalhes diários da mesma turma e mês para evitar duplicidade.</p>}
           </div>}
@@ -667,11 +667,11 @@ export default function OccupancyManagement() {
               <CircleHelp className="text-[#ad6254]" size={24} />
               <p className="mt-3 text-sm font-bold">O histórico não carregou</p>
               <p className="mt-1 text-xs text-[#7b808b]">{apiErrorMessage(recordsQuery.error, 'record')}</p>
-              <button type="button" onClick={refreshBase} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1a717e] px-4 py-2.5 text-xs font-bold text-white" data-testid="button-retry-occupancy"><RefreshCw size={13} /> Tentar novamente</button>
+              <button type="button" onClick={refreshBase} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--z3-cyan-ink)] px-4 py-2.5 text-xs font-bold text-white" data-testid="button-retry-occupancy"><RefreshCw size={13} /> Tentar novamente</button>
             </div>
           ) : records.length === 0 ? (
             <div className="flex items-start gap-3 p-5" data-testid="status-occupancy-empty">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e7f6f8] text-[#1a717e]"><CalendarDays size={17} /></span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]"><CalendarDays size={17} /></span>
               <div>
                 <p className="text-sm font-bold text-[#3c4049]">{filterInvalid ? 'Complete o filtro para consultar' : 'Sem dados neste recorte'}</p>
                   <p className="mt-1 text-xs leading-5 text-[#7b808b]">Ausência de registro não significa ocupação zero. Registre presenças e capacidade da aula para calcular o percentual.</p>
@@ -682,8 +682,8 @@ export default function OccupancyManagement() {
               {records.map((r) => (
                 <li key={r.id} className={`grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 sm:grid-cols-[130px_minmax(0,1fr)_auto_auto] sm:px-5 ${editing?.id === r.id ? 'bg-[#f5fbfc]' : ''}`} data-testid={`row-occupancy-${r.id}`}>
                   <div className="flex items-center gap-2 sm:block">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[.08em] ${r.kind === 'daily' ? 'bg-[#e7f6f8] text-[#1c6470]' : 'bg-[#e0d6f4] text-[#3c2274]'}`} data-testid={`badge-occupancy-kind-${r.id}`}>{r.kind === 'daily' ? 'Diário' : 'Mensal'}</span>
-                    <span className="text-xs font-bold capitalize tabular-nums text-[#454a55] sm:mt-1 sm:block" data-testid={`text-occupancy-period-${r.id}`}>{r.kind === 'daily' ? <>{formatDay(r.period)}{getWeekdayName(r.period) && <span className="ml-1 font-medium text-[#1a717e]">· {getWeekdayName(r.period)}</span>}</> : formatMonthKey(r.period)}</span>
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[.08em] ${r.kind === 'daily' ? 'bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'bg-[#e0d6f4] text-[#3c2274]'}`} data-testid={`badge-occupancy-kind-${r.id}`}>{r.kind === 'daily' ? 'Diário' : 'Mensal'}</span>
+                    <span className="text-xs font-bold capitalize tabular-nums text-[#454a55] sm:mt-1 sm:block" data-testid={`text-occupancy-period-${r.id}`}>{r.kind === 'daily' ? <>{formatDay(r.period)}{getWeekdayName(r.period) && <span className="ml-1 font-medium text-[var(--z3-cyan-ink)]">· {getWeekdayName(r.period)}</span>}</> : formatMonthKey(r.period)}</span>
                   </div>
                   <p className="row-span-2 text-right font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.04em] tabular-nums text-[#2e3139] sm:order-3 sm:row-span-1" data-testid={`text-occupancy-percentage-${r.id}`}>{formatOccupancyPercentage(r.percentage)}</p>
                   <div className="min-w-0 sm:order-2">
@@ -698,7 +698,7 @@ export default function OccupancyManagement() {
                         : ''}
                     </p>
                     {describeAggregatorBreakdown(r) && <p className="mt-0.5 text-[10px] font-semibold text-[var(--z3-purple-ink)]" data-testid={`text-occupancy-aggregator-breakdown-${r.id}`}>{describeAggregatorBreakdown(r)}</p>}
-                    {r.aggregatorSource === 'monthly_estimated' && <span className="mt-1 inline-flex rounded-full bg-[#eaf7f9] px-2 py-0.5 text-[9px] font-bold text-[#1c6470]" data-testid={`badge-occupancy-aggregator-source-${r.id}`}>Ajuste mensal estimado</span>}
+                    {r.aggregatorSource === 'monthly_estimated' && <span className="mt-1 inline-flex rounded-full bg-[#eaf7f9] px-2 py-0.5 text-[9px] font-bold text-[var(--z3-cyan-ink-strong)]" data-testid={`badge-occupancy-aggregator-source-${r.id}`}>Ajuste mensal estimado</span>}
                     {r.notes && <p className="truncate text-[11px] text-[#848891]" title={r.notes}>{r.notes}</p>}
                   </div>
                   <div className="col-span-2 flex justify-end gap-1 sm:order-4 sm:col-span-1">
@@ -830,10 +830,10 @@ function ModalitiesDialog({ open, onOpenChange, modalities, isLoading, isError, 
           <label className={`${labelClass} min-w-0 flex-1`}>Nova modalidade
             <input value={newName} onChange={(e) => { setNewName(e.target.value); setError(null); }} placeholder="ex.: Pilates" className={fieldClass} data-testid="input-new-modality" />
           </label>
-          <button type="submit" disabled={busy} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#1a717e] px-3 text-xs font-bold text-white hover:bg-[#1a6975] disabled:opacity-60" data-testid="button-create-modality"><Plus size={14} /> Cadastrar</button>
+          <button type="submit" disabled={busy} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-xs font-bold text-white hover:bg-[#1a6975] disabled:opacity-60" data-testid="button-create-modality"><Plus size={14} /> Cadastrar</button>
         </form>
         {error && <p role="alert" className="rounded-xl border border-[#f1d0ca] bg-[#fff3f1] px-3 py-2 text-xs font-semibold text-[#8e3d33]" data-testid="status-modality-error">{error}</p>}
-        {notice && <p role="status" className="rounded-xl bg-[#eae4f7] px-3 py-2 text-xs font-semibold text-[#41257e]" data-testid="status-modality-success">{notice}</p>}
+        {notice && <p role="status" className="rounded-xl bg-[var(--z3-purple-soft)] px-3 py-2 text-xs font-semibold text-[var(--z3-purple-deep)]" data-testid="status-modality-success">{notice}</p>}
         {isLoading ? (
           <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-11 rounded-xl" />)}</div>
         ) : isError ? (
@@ -846,8 +846,8 @@ function ModalitiesDialog({ open, onOpenChange, modalities, isLoading, isError, 
               <li key={m.id} className="flex items-center gap-2 px-3 py-2" data-testid={`row-modality-${m.id}`}>
                 {renaming?.id === m.id ? (
                   <>
-                    <input autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void rename(); } if (e.key === 'Escape') setRenaming(null); }} className="h-9 min-w-0 flex-1 rounded-lg border border-[#e3e5e8] px-2.5 text-xs outline-none focus:border-[#217684]" data-testid={`input-rename-modality-${m.id}`} />
-                    <button type="button" onClick={() => void rename()} disabled={busy} className="h-9 rounded-lg bg-[#1a717e] px-3 text-xs font-bold text-white disabled:opacity-60" data-testid={`button-save-modality-${m.id}`}>Salvar</button>
+                    <input autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void rename(); } if (e.key === 'Escape') setRenaming(null); }} className="h-9 min-w-0 flex-1 rounded-lg border border-[#e3e5e8] px-2.5 text-xs outline-none focus:border-[var(--z3-cyan-ink)]" data-testid={`input-rename-modality-${m.id}`} />
+                    <button type="button" onClick={() => void rename()} disabled={busy} className="h-9 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-xs font-bold text-white disabled:opacity-60" data-testid={`button-save-modality-${m.id}`}>Salvar</button>
                     <button type="button" onClick={() => { setRenaming(null); setError(null); }} disabled={busy} className="h-9 rounded-lg px-2 text-xs font-semibold text-[#6d7483] hover:bg-[#f2f8f9]" data-testid={`button-cancel-rename-modality-${m.id}`}>Cancelar</button>
                   </>
                 ) : (

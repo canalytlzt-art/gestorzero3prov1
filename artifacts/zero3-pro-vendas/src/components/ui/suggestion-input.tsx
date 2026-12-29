@@ -87,13 +87,13 @@ export const SuggestionInput = forwardRef<HTMLInputElement, SuggestionInputProps
         aria-activedescendant={showList && activeIndex >= 0 ? `${listId}-option-${activeIndex}` : undefined}
         data-testid={testId}
         className={cn(
-          'h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm text-[#32363e] outline-none transition placeholder:text-[#a4a8b0] focus:border-[#217684] focus:bg-white focus:ring-2 focus:ring-[#1a717e]/10',
+          'h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm text-[#32363e] outline-none transition placeholder:text-[#a4a8b0] focus:border-[var(--z3-cyan-ink)] focus:bg-white focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/10',
           className,
         )}
       />
       {showList && (
         <div
-          className="absolute inset-x-0 top-full z-[80] mt-1.5 overflow-hidden rounded-xl border border-[#1a5f69] bg-[#1c6470] text-white shadow-[0_12px_32px_rgba(40,30,60,.28)]"
+          className="absolute inset-x-0 top-full z-[80] mt-1.5 overflow-hidden rounded-xl border border-[#1a5f69] bg-[var(--z3-cyan-ink-strong)] text-white shadow-[0_12px_32px_rgba(40,30,60,.28)]"
           data-testid={`${testId}-suggestion-list`}
         >
           <p className="border-b border-white/15 px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] text-white/70">

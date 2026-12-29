@@ -198,7 +198,7 @@ export default function ScoreboardGoals({
           <div>
             <p className="eyebrow text-[9px] font-bold text-[#848891]">objetivo comercial</p>
             <h2 id="scoreboard-goal-heading" className="mt-1 flex items-center gap-2 text-base font-extrabold tracking-[-.035em] text-[#31343c]">
-              <Target size={17} className="text-[#1a717e]" />
+              <Target size={17} className="text-[var(--z3-cyan-ink)]" />
               Meta mensal de faturamento
             </h2>
             <p className="mt-1 text-[11px] text-[#7b808b]">
@@ -210,7 +210,7 @@ export default function ScoreboardGoals({
             type="button"
             onClick={openDialog}
             disabled={isLoading || isError}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-[#d4e7ea] bg-white px-3.5 text-xs font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-[var(--z3-cyan-line)] bg-white px-3.5 text-xs font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="button-define-sales-goal"
           >
             Definir meta
@@ -231,7 +231,7 @@ export default function ScoreboardGoals({
             </div>
           ) : isLoading ? (
             <div className="flex items-center gap-2 rounded-xl bg-[#f7f7f8] px-3.5 py-3 text-xs text-[#7b7f89]" data-testid="status-scoreboard-goal-loading">
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#cce3e6] border-t-[#1a717e]" />
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#cce3e6] border-t-[var(--z3-cyan-ink)]" />
               Carregando metas…
             </div>
           ) : isError ? (
@@ -277,10 +277,10 @@ export default function ScoreboardGoals({
         </div>
 
         {goalComparison.status === 'complete' && goalComparison.attainment === 'equal' && (
-          <p className="mt-2 text-[10px] font-semibold text-[#41257e]" data-testid="text-scoreboard-goal-met">Meta atingida.</p>
+          <p className="mt-2 text-[10px] font-semibold text-[var(--z3-purple-deep)]" data-testid="text-scoreboard-goal-met">Meta atingida.</p>
         )}
         {goalComparison.status === 'complete' && goalComparison.attainment === 'above' && (
-          <p className="mt-2 text-[10px] font-semibold text-[#41257e]" data-testid="text-scoreboard-goal-exceeded">O faturamento está acima da meta.</p>
+          <p className="mt-2 text-[10px] font-semibold text-[var(--z3-purple-deep)]" data-testid="text-scoreboard-goal-exceeded">O faturamento está acima da meta.</p>
         )}
       </section>
 
@@ -306,7 +306,7 @@ export default function ScoreboardGoals({
                 onChange={(event) => updateGoalMonth(event.target.value)}
                 required
                 data-testid="input-sales-goal-month"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[#217684]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]"
               />
             </label>
 
@@ -315,7 +315,7 @@ export default function ScoreboardGoals({
                 value={goalScope}
                 onChange={(event) => updateGoalScope(event.target.value)}
                 data-testid="select-sales-goal-scope"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[#217684]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]"
               >
                 <option value="">Todos os planos (meta geral)</option>
                 {products.map((product) => <option key={product.key} value={product.key}>{product.name}</option>)}
@@ -332,7 +332,7 @@ export default function ScoreboardGoals({
                 maxLength={20}
                 required
                 data-testid="input-sales-goal-amount"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none placeholder:text-[#a4a8b0] focus:border-[#217684]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none placeholder:text-[#a4a8b0] focus:border-[var(--z3-cyan-ink)]"
               />
               <span className="mt-1.5 block text-[10px] font-medium normal-case tracking-normal text-[#8c919b]">Informe um valor positivo com até duas casas decimais.</span>
             </label>
@@ -352,7 +352,7 @@ export default function ScoreboardGoals({
               <button
                 type="submit"
                 disabled={saveGoal.isPending || !goalMonth || parseBrlCents(goalAmount) === null || Boolean(goalScope && !selectedScopeProduct)}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white transition hover:bg-[#1a6a76] disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white transition hover:bg-[var(--z3-cyan-ink)] disabled:cursor-wait disabled:opacity-60"
                 data-testid="button-save-sales-goal"
               >
                 {saveGoal.isPending && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />}

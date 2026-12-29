@@ -39,7 +39,8 @@ import { occupancyAnalyticsMonths, occupancyQueryParams, type OccupancyFilterSta
 type PeriodMode = 'month' | 'year' | 'quarter' | 'range';
 type Props = { onOccupancy: () => void; onFinancial: () => void; onContracts: () => void; onDashboard?: () => void };
 
-const palette = { purple: '#1d6a76', lime: '#825ad7', ink: '#31343c', muted: '#7b808b', cream: '#fdfdfe', orange: '#d18b57', green: '#5a33af' };
+// Séries validadas (dataviz, todos os pares): vendas ciano, estornos vermelho, líquido verde, meta roxo da marca.
+const palette = { purple: '#049ab5', lime: '#8455ea', ink: '#31343c', muted: '#7b808b', cream: '#fdfdfe', orange: '#ec4647', green: '#008a17' };
 const intervalOptions = [{ label: '5 minutos', value: 300_000 }, { label: '15 minutos', value: 900_000 }, { label: '1 hora', value: 3_600_000 }];
 const panel = 'min-w-0 rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-4 shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)] sm:p-5';
 const appBasePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -616,21 +617,21 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
   const theme = dark ? 'bg-[#27292F] text-[#effafc]' : 'bg-[#f3f4f7] text-[#31343c]';
   const cardTheme = dark ? 'bg-[#2f323a] border-[#434751]' : 'bg-[#fdfdfe] border-[#e5e7ea]';
   const axis = dark ? '#bfc2ca' : '#7b808b';
-  const grid = dark ? '#434751' : '#e7f2f3';
+  const grid = dark ? '#434751' : '#e8ecf1';
 
   return (
     <section className={`pdf-report-root min-h-[100dvh] space-y-4 rounded-[26px] p-3 transition-colors sm:p-5 ${theme}`} aria-label="Painel completo de gestão" data-testid="page-complete-management-dashboard">
       <header className={`dashboard-pdf-toolbar flex flex-col justify-between gap-4 rounded-[22px] border p-4 shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)] sm:flex-row sm:items-center sm:px-6 ${cardTheme}`}>
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> gestão completa</p>
-          <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] sm:text-[2.6rem]">Completa<span className="ml-1 text-[#825ad7]">.</span></h1>
+          <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] sm:text-[2.6rem]">Completa<span className="ml-1 text-[var(--z3-purple)]">.</span></h1>
           <p className="mt-2 text-xs text-[#7b808b]">Vendas, contratos, ocupação e presenças agregadoras em um só painel.</p>
           {lastRefresh && <p className="mt-2 text-[10px] text-[#7b808b]" role="status" data-testid="text-dashboard-last-refresh">Atualizado em {lastRefresh}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <nav className="flex items-center gap-1 rounded-full bg-[#f3f4f5] p-1" aria-label="Painéis relacionados">
             {onDashboard && <button type="button" onClick={onDashboard} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] hover:bg-white" data-testid="button-open-dashboard">Dashboard</button>}
-            <span className="rounded-full bg-[#e5f3f5] px-3 py-2 text-xs font-bold text-[#1c6470]" aria-current="page">Completa</span>
+            <span className="rounded-full bg-[var(--z3-cyan-soft)] px-3 py-2 text-xs font-bold text-[var(--z3-cyan-ink-strong)]" aria-current="page">Completa</span>
             <button type="button" onClick={onOccupancy} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] hover:bg-white" data-testid="button-open-occupancy">Check-in</button>
             <button type="button" onClick={onFinancial} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] hover:bg-white" data-testid="button-open-financial">Faturamento</button>
             <button type="button" onClick={onContracts} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] hover:bg-white" data-testid="button-open-contracts">Contratos</button>
@@ -642,24 +643,24 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
               <button type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-label="Opções de atualização automática" className="px-2" data-testid="button-refresh-options"><ChevronDown size={15} /></button>
             </div>
             {menuOpen && <div className="absolute right-0 z-20 mt-2 w-64 rounded-2xl border border-[#e5e7ea] bg-[#fdfdfe] p-4 text-[#3f444e] shadow-xl">
-              <label className="flex cursor-pointer items-center justify-between gap-3 text-xs font-bold"><span>Atualização automática</span><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} className="h-4 w-4 accent-[#1d6a76]" data-testid="input-auto-refresh" /></label>
+              <label className="flex cursor-pointer items-center justify-between gap-3 text-xs font-bold"><span>Atualização automática</span><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} className="h-4 w-4 accent-[var(--z3-cyan-ink)]" data-testid="input-auto-refresh" /></label>
               <label className="mt-4 block text-[10px] font-bold uppercase tracking-wide text-[#7b808b]" htmlFor="refresh-interval">Intervalo (mínimo 5 min)</label>
               <select id="refresh-interval" disabled={!autoRefresh} value={interval} onChange={(event) => setInterval(Math.max(300_000, Number(event.target.value)))} className="mt-1 h-9 w-full rounded-lg border border-[#e5e7ea] bg-white px-2 text-xs disabled:opacity-50" data-testid="select-refresh-interval">{intervalOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
             </div>}
           </div>
-          <button type="button" onClick={() => { saveGoalMutation.reset(); openGoalDialog(); }} className="h-9 rounded-xl border border-[#e5e7ea] bg-[#f5fafb] px-3 text-xs font-bold text-[#1c6470] transition hover:bg-[#eaf6f8]" data-testid="button-set-occupancy-goals">Definir metas mensais</button>
-          <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border border-[#e5e7ea] bg-[#fdfdfe] px-3 text-[10px] font-bold text-[#1c6470]" data-testid="label-include-pdf-details">
-            <input type="checkbox" checked={includePdfDetails} onChange={(event) => setIncludePdfDetails(event.target.checked)} className="h-4 w-4 accent-[#1d6a76]" data-testid="input-include-pdf-details" />
+          <button type="button" onClick={() => { saveGoalMutation.reset(); openGoalDialog(); }} className="h-9 rounded-xl border border-[#e5e7ea] bg-[#f5fafb] px-3 text-xs font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#eaf6f8]" data-testid="button-set-occupancy-goals">Definir metas mensais</button>
+          <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border border-[#e5e7ea] bg-[#fdfdfe] px-3 text-[10px] font-bold text-[var(--z3-cyan-ink-strong)]" data-testid="label-include-pdf-details">
+            <input type="checkbox" checked={includePdfDetails} onChange={(event) => setIncludePdfDetails(event.target.checked)} className="h-4 w-4 accent-[var(--z3-cyan-ink)]" data-testid="input-include-pdf-details" />
             Incluir detalhamento
           </label>
           <DownloadPdfButton scope="complete-goals" title="Metas dos indicadores" period={periodLabel} compact disabled={refreshing || invalid || allError} />
-          <button type="button" onClick={downloadPdf} disabled={refreshing || invalid} className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-[#1d6a76] px-3 text-xs font-bold text-white transition hover:bg-[#1c6470] disabled:cursor-not-allowed disabled:opacity-50" aria-label="Baixar relatório completo em PDF" data-testid="button-download-dashboard-pdf"><Download size={14} /> Baixar relatório completo (PDF)</button>
+          <button type="button" onClick={downloadPdf} disabled={refreshing || invalid} className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-3 text-xs font-bold text-white transition hover:bg-[var(--z3-cyan-ink-strong)] disabled:cursor-not-allowed disabled:opacity-50" aria-label="Baixar relatório completo em PDF" data-testid="button-download-dashboard-pdf"><Download size={14} /> Baixar relatório completo (PDF)</button>
           <button type="button" onClick={() => { setDark((value) => { document.documentElement.classList.toggle('zero3-dashboard-dark', !value); return !value; }); }} className="grid h-9 w-9 place-items-center rounded-xl border border-[#e5e7ea] bg-[#f5fafb] text-[#686D79]" aria-label={dark ? 'Ativar tema claro' : 'Ativar tema escuro'} data-testid="button-toggle-dashboard-theme">{dark ? <Sun size={15} /> : <Moon size={15} />}</button>
         </div>
       </header>
 
       <section className={`dashboard-pdf-hide rounded-[22px] border p-4 sm:p-5 ${cardTheme}`} aria-label="Filtros globais">
-        <div className="mb-3 flex items-center gap-2"><CalendarDays size={15} className="text-[#1d6a76]" /><h2 className="text-xs font-extrabold">Período de análise</h2><span className="ml-auto text-[10px] text-[#7b808b]">{periodLabel}</span></div>
+        <div className="mb-3 flex items-center gap-2"><CalendarDays size={15} className="text-[var(--z3-cyan-ink)]" /><h2 className="text-xs font-extrabold">Período de análise</h2><span className="ml-auto text-[10px] text-[#7b808b]">{periodLabel}</span></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-[10px] font-bold text-[#7b808b]">Visão temporal<select value={mode} onChange={(event) => setMode(event.target.value as PeriodMode)} className="mt-1 h-10 w-full rounded-xl border border-[#e5e7ea] bg-[#fdfdfe] px-3 text-xs font-semibold text-[#3f444e]" data-testid="select-period-mode"><option value="year">Ano</option><option value="quarter">Trimestre</option><option value="month">Mês</option><option value="range">Intervalo personalizado</option></select></label>
           {(mode === 'year' || mode === 'quarter') && <label className="text-[10px] font-bold text-[#7b808b]">Ano<select value={year} onChange={(event) => setYear(event.target.value)} className="mt-1 h-10 w-full rounded-xl border border-[#e5e7ea] bg-[#fdfdfe] px-3 text-xs font-semibold text-[#3f444e]" data-testid="select-dashboard-year">{Array.from({ length: 8 }, (_, index) => String(Number(nowMonth.slice(0, 4)) - index)).map((value) => <option key={value}>{value}</option>)}</select></label>}
@@ -685,11 +686,11 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
           <ReportPageHeading basePath={appBasePath} periodLabel={periodLabel} filters={printFilters} lastRefresh={lastRefresh} partial={allError} />
           <section className={`${panel} ${dark ? 'bg-[#2f323a] border-[#434751]' : ''}`} data-testid="chart-complete-contracts" data-pdf-panel="complete-contracts">
             <PdfPrintHeader title="Contratos ativos" period={periodLabel} filters={printFilters} />
-            <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#207380]">base ativa</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Contratos ativos</h2><p className="mt-1 text-[10px] text-[#7b808b]">Comparação mensal entre o saldo informado e a meta cadastrada.</p></div><DownloadPdfButton scope="complete-contracts" title="Contratos ativos" period={periodLabel} compact disabled={refreshing || contractsQuery.isError} /></div>
+            <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[var(--z3-cyan-ink)]">base ativa</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Contratos ativos</h2><p className="mt-1 text-[10px] text-[#7b808b]">Comparação mensal entre o saldo informado e a meta cadastrada.</p></div><DownloadPdfButton scope="complete-contracts" title="Contratos ativos" period={periodLabel} compact disabled={refreshing || contractsQuery.isError} /></div>
             {!contractsQuery.isLoading && !contractsQuery.isError && contractLastMonth?.record && <div className="dashboard-pdf-full-hide rounded-xl border border-[#dbebee] bg-[#f5fafb] px-3 py-3" data-testid="summary-contracts-last-month">
               <p className="text-[9px] font-bold uppercase tracking-wide text-[#1e6d79]">{mode === 'quarter' ? 'Saldo no encerramento do trimestre' : 'Saldo no fim do período'} · {monthLabel(contractLastMonth.month)}</p>
               <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div><p className="text-[9px] text-[#7b808b]">Contratos ativos</p><p className="text-lg font-extrabold tabular-nums text-[#1c6470]">{count(contractLastMonth.record.activeCount)}</p></div>
+                <div><p className="text-[9px] text-[#7b808b]">Contratos ativos</p><p className="text-lg font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]">{count(contractLastMonth.record.activeCount)}</p></div>
                 <div><p className="text-[9px] text-[#7b808b]">Meta</p><p className="text-lg font-extrabold tabular-nums">{count(contractLastMonth.record.targetCount)}</p></div>
                 <div><p className="text-[9px] text-[#7b808b]">Diferença para a meta</p><p className="text-lg font-extrabold tabular-nums">{contractLastMonth.difference == null ? '—' : `${contractLastMonth.difference > 0 ? '+' : ''}${count(contractLastMonth.difference)}`}</p></div>
                 <div><p className="text-[9px] text-[#7b808b]">Atingimento</p><p className="text-lg font-extrabold tabular-nums">{percentage(contractLastMonth.attainment)}</p></div>
@@ -708,8 +709,8 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
               <p className="text-[10px] text-[#686D79]">Atingimento mensal das metas salvas</p>
               {contracts.some((record) => record.targetCount != null) ? <div className="mt-2 flex flex-wrap gap-2">{contracts.filter((record) => record.targetCount != null).map((record) => {
                 const attainment = record.targetCount && record.targetCount > 0 ? record.activeCount / record.targetCount * 100 : null;
-                return <span key={record.month} className="rounded-full border border-[#e5e7ea] bg-[#fdfdfe] px-2.5 py-1 text-[10px] font-semibold text-[#1c6470]" data-testid={`text-contract-attainment-${record.month}`}>{monthLabel(record.month)} · {attainment == null ? '—' : `${attainment.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}</span>;
-              })}</div> : <p className="mt-1 text-[10px] font-bold text-[#1c6470]">Meta não definida</p>}
+                return <span key={record.month} className="rounded-full border border-[#e5e7ea] bg-[#fdfdfe] px-2.5 py-1 text-[10px] font-semibold text-[var(--z3-cyan-ink-strong)]" data-testid={`text-contract-attainment-${record.month}`}>{monthLabel(record.month)} · {attainment == null ? '—' : `${attainment.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}</span>;
+              })}</div> : <p className="mt-1 text-[10px] font-bold text-[var(--z3-cyan-ink-strong)]">Meta não definida</p>}
             </div>
             <ReportTable
               headers={['Mês', 'Contratos ativos', 'Meta', 'Diferença vs meta', 'Atingimento', 'Variação vs mês anterior']}
@@ -720,11 +721,11 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
 
           <section className={`${panel} ${dark ? 'bg-[#2f323a] border-[#434751]' : ''}`} data-testid="chart-complete-aggregators" data-pdf-panel="complete-aggregators">
             <PdfPrintHeader title="Agregadores" period={periodLabel} filters={printFilters} />
-            <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#207380]">check-ins via plataformas</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Agregadores</h2><p className="mt-1 text-[10px] text-[#7b808b]">Presenças em aulas, não pessoas únicas.</p></div><DownloadPdfButton scope="complete-aggregators" title="Agregadores" period={periodLabel} compact disabled={refreshing || occupancyQuery.isError} /></div>
+            <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[var(--z3-cyan-ink)]">check-ins via plataformas</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Agregadores</h2><p className="mt-1 text-[10px] text-[#7b808b]">Presenças em aulas, não pessoas únicas.</p></div><DownloadPdfButton scope="complete-aggregators" title="Agregadores" period={periodLabel} compact disabled={refreshing || occupancyQuery.isError} /></div>
               {occupancyQuery.isLoading ? <div className="h-[280px] animate-pulse rounded-2xl bg-[#ebf4f6]" /> : occupancyQuery.isError ? <ChartEmpty text={`Não foi possível carregar as presenças. ${errorMessage(occupancyQuery.error)}`} /> : aggregatorRows.length ? <div className="grid gap-4">
                 <div className="dashboard-pdf-full-hide grid grid-cols-2 gap-2 rounded-xl border border-[#ecedef] bg-[#f9fcfc] p-3 sm:grid-cols-5" aria-label="Resumo de presenças de agregadores">
                  <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Presenças totais</p><p className="mt-1 text-lg font-extrabold tabular-nums">{reportCount(aggregatorPeriodSummary.totalPresences)}</p></div>
-                 <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Agregadores{aggregatorPeriodSummary.complete ? '' : ' informados'}</p><p className="mt-1 text-lg font-extrabold tabular-nums text-[#1d6a76]">{reportCount(aggregatorPeriodSummary.aggregatorPresences)}</p></div>
+                 <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Agregadores{aggregatorPeriodSummary.complete ? '' : ' informados'}</p><p className="mt-1 text-lg font-extrabold tabular-nums text-[var(--z3-cyan-ink)]">{reportCount(aggregatorPeriodSummary.aggregatorPresences)}</p></div>
                  <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Demais presenças</p><p className="mt-1 text-lg font-extrabold tabular-nums text-[#4f2c99]">{reportCount(aggregatorPeriodSummary.otherPresences)}</p></div>
                   <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Agregadores %</p><p className="mt-1 text-lg font-extrabold tabular-nums">{percentage(aggregatorPeriodSummary.sharePercentage)}</p></div>
                   <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Demais %</p><p className="mt-1 text-lg font-extrabold tabular-nums">{percentage(aggregatorPeriodSummary.otherSharePercentage)}</p></div>
@@ -732,8 +733,8 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
                 <p className="text-[9px] text-[#7b808b]">Participação = agregadores ÷ presenças totais. Atingimento = agregadores ÷ meta mensal; são percentuais diferentes.</p>
                <div className="dashboard-pdf-full-hide flex flex-wrap items-center justify-between gap-2">
                  <div className="inline-flex rounded-lg border border-[#e5e6e9] bg-[#f5fafb] p-1" role="group" aria-label="Unidade das barras de agregadores">
-                   <button type="button" onClick={() => setAggregatorDisplay('quantity')} aria-pressed={aggregatorDisplay === 'quantity'} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold ${aggregatorDisplay === 'quantity' ? 'bg-white text-[#1c6470] shadow-sm' : 'text-[#7b808b]'}`} data-testid="button-aggregators-quantity">Quantidade</button>
-                   <button type="button" onClick={() => setAggregatorDisplay('share')} aria-pressed={aggregatorDisplay === 'share'} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold ${aggregatorDisplay === 'share' ? 'bg-white text-[#1c6470] shadow-sm' : 'text-[#7b808b]'}`} data-testid="button-aggregators-share">Participação %</button>
+                   <button type="button" onClick={() => setAggregatorDisplay('quantity')} aria-pressed={aggregatorDisplay === 'quantity'} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold ${aggregatorDisplay === 'quantity' ? 'bg-white text-[var(--z3-cyan-ink-strong)] shadow-sm' : 'text-[#7b808b]'}`} data-testid="button-aggregators-quantity">Quantidade</button>
+                   <button type="button" onClick={() => setAggregatorDisplay('share')} aria-pressed={aggregatorDisplay === 'share'} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold ${aggregatorDisplay === 'share' ? 'bg-white text-[var(--z3-cyan-ink-strong)] shadow-sm' : 'text-[#7b808b]'}`} data-testid="button-aggregators-share">Participação %</button>
                  </div>
                  <span className="text-[10px] text-[#686D79]">{aggregatorDisplay === 'quantity' ? 'Presenças' : 'Proporção das presenças'}</span>
                </div>
@@ -759,7 +760,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
                      return <div key={row.month} className="rounded-xl border border-[#ecedef] bg-white px-3 py-2.5" data-testid={`row-aggregators-month-${row.month}`}>
                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[10px]"><strong className="min-w-[5rem] text-[#4a4f5b]">{monthLabel(row.month)}{estimatedAggregatorMonths.has(row.month) && <span className="ml-1 font-medium text-[#7b808b]">· estimativa</span>}</strong>
                          <span className="tabular-nums text-[#4a4f5b]">Total <b>{reportCount(total)}</b></span>
-                         <span className="tabular-nums text-[#1d6a76]">Agregadores <b>{reportCount(agg)}</b></span>
+                         <span className="tabular-nums text-[var(--z3-cyan-ink)]">Agregadores <b>{reportCount(agg)}</b></span>
                          <span className="tabular-nums text-[#4f2c99]">Demais <b>{reportCount(other)}</b></span>
                          <span className="tabular-nums text-[#4a4f5b]">Participação <b>{percentage(row.sharePercentage)}</b></span>
                        </div>
@@ -767,7 +768,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
                           <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${Math.max(0, Math.min(100, barWidth))}%` }}>
                             <span className="bg-[#227986]" style={{ width: `${Math.max(0, Math.min(100, aggWidth))}%` }} />
                             {covered
-                              ? <span className="bg-[#825ad7]" style={{ width: `${Math.max(0, Math.min(100, otherWidth))}%` }} />
+                              ? <span className="bg-[var(--z3-purple)]" style={{ width: `${Math.max(0, Math.min(100, otherWidth))}%` }} />
                               : <span className="flex-1 bg-[repeating-linear-gradient(135deg,#e7e2eb_0,#e7e2eb_3px,#f5f2f6_3px,#f5f2f6_6px)]" />}
                           </div>
                         </div>
@@ -794,7 +795,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
                      <div className="text-[10px] text-[#686D79]">
                        <p className="font-bold">Participação nas presenças</p>
                        <p className="mt-2 flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#227986]" />Agregadores</p>
-                       <p className="mt-1 flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#825ad7]" />Demais presenças</p>
+                       <p className="mt-1 flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[var(--z3-purple)]" />Demais presenças</p>
                     </div>
                   </div>
                   : <p className="dashboard-pdf-full-hide rounded-xl bg-[#fafcfc] px-3 py-2 text-[10px] text-[#7b808b]">Rosca de participação indisponível: cobertura incompleta ou nenhum check-in no período.</p>}
@@ -805,8 +806,8 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
                    <span className="truncate text-[10px] font-semibold" title={item.name}>{item.name}</span>
                     <div className="grid gap-1">
                        <div className="flex items-center gap-2 text-[9px]"><span className="w-20 shrink-0 text-[#4a4f5b]">Total</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#ecedef]"><i className="block h-full rounded-full bg-[#b6bac4]" style={{ width: `${Math.min(100, item.totalPresences == null ? 0 : item.totalPresences / maxModalityPresences * 100)}%` }} /></span><b className="min-w-12 text-right tabular-nums">{reportCount(item.totalPresences)}</b></div>
-                       <div className="flex items-center gap-2 text-[9px]"><span className="w-20 shrink-0 text-[#1d6a76]">{item.coverageComplete ? 'Agregadores' : 'Agreg. informados'}</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#ecedef]"><i className="block h-full rounded-full bg-[#227986]" style={{ width: `${Math.min(100, item.aggregatorPresences == null ? 0 : item.aggregatorPresences / maxModalityPresences * 100)}%` }} /></span><b className="min-w-12 text-right tabular-nums">{reportCount(item.aggregatorPresences)}</b></div>
-                       <div className="flex items-center gap-2 text-[9px]"><span className="w-20 shrink-0 text-[#4f2c99]">Demais</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#ecedef]">{item.coverageComplete ? <i className="block h-full rounded-full bg-[#825ad7]" style={{ width: `${Math.min(100, item.otherPresences == null ? 0 : item.otherPresences / maxModalityPresences * 100)}%` }} /> : <i className="block h-full rounded-full bg-[repeating-linear-gradient(135deg,#e7e2eb_0,#e7e2eb_3px,#f5f2f6_3px,#f5f2f6_6px)]" />}</span><b className="min-w-12 text-right tabular-nums">{reportCount(item.otherPresences)}</b></div>
+                       <div className="flex items-center gap-2 text-[9px]"><span className="w-20 shrink-0 text-[var(--z3-cyan-ink)]">{item.coverageComplete ? 'Agregadores' : 'Agreg. informados'}</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#ecedef]"><i className="block h-full rounded-full bg-[#227986]" style={{ width: `${Math.min(100, item.aggregatorPresences == null ? 0 : item.aggregatorPresences / maxModalityPresences * 100)}%` }} /></span><b className="min-w-12 text-right tabular-nums">{reportCount(item.aggregatorPresences)}</b></div>
+                       <div className="flex items-center gap-2 text-[9px]"><span className="w-20 shrink-0 text-[#4f2c99]">Demais</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#ecedef]">{item.coverageComplete ? <i className="block h-full rounded-full bg-[var(--z3-purple)]" style={{ width: `${Math.min(100, item.otherPresences == null ? 0 : item.otherPresences / maxModalityPresences * 100)}%` }} /> : <i className="block h-full rounded-full bg-[repeating-linear-gradient(135deg,#e7e2eb_0,#e7e2eb_3px,#f5f2f6_3px,#f5f2f6_6px)]" />}</span><b className="min-w-12 text-right tabular-nums">{reportCount(item.otherPresences)}</b></div>
                        <p className="text-right text-[9px] tabular-nums text-[#686D79]">{item.coverageComplete ? `Agregadores ${percentage(item.share)} · demais ${percentage(item.otherShare)}` : 'Participação desconhecida · cobertura incompleta'}</p>
                    </div>
                  </div>)}</div>
@@ -836,7 +837,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
           <ReportPageHeading basePath={appBasePath} periodLabel={periodLabel} filters={printFilters} lastRefresh={lastRefresh} partial={allError} />
           <section className={`${panel} ${dark ? 'bg-[#2f323a] border-[#434751]' : ''}`} data-testid="chart-complete-occupancy" data-pdf-panel="complete-occupancy">
             <PdfPrintHeader title="Check-in e Ocupação" period={periodLabel} filters={printFilters} />
-            <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#207380]">check-ins e utilização das aulas</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Check-in e Ocupação</h2><p className="mt-1 text-[10px] text-[#7b808b]">Presenças, capacidade e taxa de ocupação por mês.</p></div><DownloadPdfButton scope="complete-occupancy" title="Check-in e Ocupação" period={periodLabel} compact disabled={refreshing || occupancyQuery.isError} /></div>
+            <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[var(--z3-cyan-ink)]">check-ins e utilização das aulas</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Check-in e Ocupação</h2><p className="mt-1 text-[10px] text-[#7b808b]">Presenças, capacidade e taxa de ocupação por mês.</p></div><DownloadPdfButton scope="complete-occupancy" title="Check-in e Ocupação" period={periodLabel} compact disabled={refreshing || occupancyQuery.isError} /></div>
             {!occupancyQuery.isLoading && !occupancyQuery.isError && occupancy.totals.classes > 0 && <div className="dashboard-pdf-full-hide grid grid-cols-2 gap-2 rounded-xl border border-[#ecedef] bg-[#f9fcfc] p-3 sm:grid-cols-4" data-testid="summary-checkin">
               <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Ocupação ponderada</p><p className="mt-1 text-lg font-extrabold tabular-nums">{percentage(occupancy.totals.percentage)}</p><p className="text-[9px] text-[#7b808b]">presenças ÷ capacidade</p></div>
               <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#7b808b]">Presenças</p><p className="mt-1 text-lg font-extrabold tabular-nums">{reportCount(occupancy.totals.presences)}</p></div>
@@ -867,7 +868,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
               const attainment = row.percentage != null && row.occupancyTargetPercentage! > 0
                 ? row.percentage / row.occupancyTargetPercentage! * 100
                 : null;
-              return <span key={row.month} className="rounded-full border border-[#e5e7ea] bg-[#fdfdfe] px-2.5 py-1 text-[10px] text-[#1c6470]" data-testid={`text-occupancy-goal-${row.month}`}>{monthLabel(row.month)} · {attainment == null ? 'sem comparação' : `${attainment.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da meta`}</span>;
+              return <span key={row.month} className="rounded-full border border-[#e5e7ea] bg-[#fdfdfe] px-2.5 py-1 text-[10px] text-[var(--z3-cyan-ink-strong)]" data-testid={`text-occupancy-goal-${row.month}`}>{monthLabel(row.month)} · {attainment == null ? 'sem comparação' : `${attainment.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da meta`}</span>;
             })}</div>}
              <p className="dashboard-pdf-full-hide mt-2 rounded-xl bg-[#f5fafb] px-3 py-2 text-[10px] text-[#686D79]">{modalityId ? 'Meta da modalidade selecionada' : 'Meta geral'}: {occupancyChartRows.some((row) => row.occupancyTargetPercentage != null) ? 'metas salvas por mês' : 'Meta não definida'}{mode === 'range' && ' · Metas mensais não se aplicam aos meses parcialmente filtrados.'}</p>
             <ReportTable
@@ -887,7 +888,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
 
           <section className={`${panel} ${dark ? 'bg-[#2f323a] border-[#434751]' : ''}`} data-testid="chart-complete-revenue" data-pdf-panel="complete-revenue">
             <PdfPrintHeader title="Faturamento e meta" period={periodLabel} filters={printFilters} />
-             <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#207380]">scoreboard oficial</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Faturamento e meta</h2><p className="mt-1 text-[10px] text-[#7b808b]">Vendas são transações; unidades, bruto, estornos e líquido são apresentados separadamente.</p></div><DownloadPdfButton scope="complete-revenue" title="Faturamento e meta" period={periodLabel} compact disabled={refreshing || salesQuery.isError} /></div>
+             <div className="mb-3 flex items-start justify-between gap-2"><div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[var(--z3-cyan-ink)]">scoreboard oficial</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em]">Faturamento e meta</h2><p className="mt-1 text-[10px] text-[#7b808b]">Vendas são transações; unidades, bruto, estornos e líquido são apresentados separadamente.</p></div><DownloadPdfButton scope="complete-revenue" title="Faturamento e meta" period={periodLabel} compact disabled={refreshing || salesQuery.isError} /></div>
              <div className="dashboard-pdf-hide mb-3 grid gap-3 rounded-xl border border-[#ecedef] bg-[#f9fcfc] p-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,.7fr)] sm:items-end" data-testid="filters-complete-revenue">
                <p className="text-[10px] leading-relaxed text-[#686D79]">Este filtro altera apenas o Faturamento. A modalidade restringe vendas com vínculo explícito; não redistribui vendas sem vínculo.</p>
                <label className="text-[10px] font-bold text-[#7b808b]">Produto / plano
@@ -913,7 +914,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
                </table>
              </div>}
               {!salesQuery.isLoading && !salesQuery.isError && <details className="dashboard-pdf-full-hide rounded-xl border border-[#ecedef] px-3 py-2" data-testid="details-revenue-products">
-                <summary className="cursor-pointer text-[10px] font-bold text-[#1c6470]">Detalhar vendas e faturamento por produto</summary>
+                <summary className="cursor-pointer text-[10px] font-bold text-[var(--z3-cyan-ink-strong)]">Detalhar vendas e faturamento por produto</summary>
                 {revenueProductReportRows.length > 0 ? <div className="mt-2 overflow-x-auto rounded-lg border border-[#ecedef]">
                   <table className="w-full min-w-[650px] text-left text-[9px]" data-testid="table-revenue-products">
                     <thead className="bg-[#f5fafb] text-[#686D79]"><tr><th className="px-2.5 py-2 font-bold">Plano/produto</th><th className="px-2.5 py-2 font-bold">Vendas</th><th className="px-2.5 py-2 font-bold">Unidades</th><th className="px-2.5 py-2 font-bold">Bruto</th><th className="px-2.5 py-2 font-bold">Estornos</th><th className="px-2.5 py-2 font-bold">Líquido</th></tr></thead>
@@ -921,7 +922,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
                   </table>
                 </div> : <p className="mt-2 text-[10px] text-[#7b808b]">Sem dados de produtos no período.</p>}
               </details>}
-            {revenueDonutRows.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-[#ecedef] px-3 py-2"><div className="dashboard-pdf-donut h-[96px] w-[104px] shrink-0"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={revenueDonutRows} dataKey="value" nameKey="name" innerRadius={25} outerRadius={41} paddingAngle={2} stroke="none" isAnimationActive={false}>{revenueDonutRows.map((row, index) => <Cell key={row.name} fill={index === 0 ? palette.purple : palette.lime} />)}</Pie><Tooltip formatter={(value) => [`${Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`, 'Meta']} /></PieChart></ResponsiveContainer></div><div className="text-[10px] text-[#686D79]"><p className="font-bold">Líquido comparado à meta</p><p className="mt-1">{revenueActual >= revenueGoalTotal ? `Excedente: ${money(revenueActual - revenueGoalTotal)}` : `Falta: ${money(revenueGoalTotal - revenueActual)}`}</p><p className="mt-1 flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#1d6a76]" />Realizado</p><p className="mt-1 flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#825ad7]" />Parte restante da meta</p></div></div>}
+            {revenueDonutRows.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-[#ecedef] px-3 py-2"><div className="dashboard-pdf-donut h-[96px] w-[104px] shrink-0"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={revenueDonutRows} dataKey="value" nameKey="name" innerRadius={25} outerRadius={41} paddingAngle={2} stroke="none" isAnimationActive={false}>{revenueDonutRows.map((row, index) => <Cell key={row.name} fill={index === 0 ? palette.purple : palette.lime} />)}</Pie><Tooltip formatter={(value) => [`${Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`, 'Meta']} /></PieChart></ResponsiveContainer></div><div className="text-[10px] text-[#686D79]"><p className="font-bold">Líquido comparado à meta</p><p className="mt-1">{revenueActual >= revenueGoalTotal ? `Excedente: ${money(revenueActual - revenueGoalTotal)}` : `Falta: ${money(revenueGoalTotal - revenueActual)}`}</p><p className="mt-1 flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[var(--z3-cyan-ink)]" />Realizado</p><p className="mt-1 flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[var(--z3-purple)]" />Parte restante da meta</p></div></div>}
             {!revenueDonutRows.length && <p className="mt-2 rounded-xl bg-[#f5fafb] px-3 py-2 text-[10px] text-[#686D79]">{weekday ? 'Meta mensal não comparada: o faturamento está filtrado por dia da semana.' : !revenueGoalScopeValid ? 'Meta não comparada: modalidade sem vínculo explícito com o produto selecionado.' : partialRevenueRange ? 'Meta mensal não comparada: o intervalo contém meses parciais.' : hasAnyRevenueGoal ? `Cobertura incompleta de ${revenueGoalLabel.toLocaleLowerCase('pt-BR')} neste recorte.` : `${revenueGoalLabel} não definida para todos os meses deste recorte.`}</p>}
              <p className="dashboard-pdf-full-hide mt-2 rounded-xl bg-[#f5fafb] px-3 py-2 text-[10px] text-[#686D79]">Metas exibidas somente quando há meta geral salva para o mês. {mode === 'range' ? `No intervalo personalizado, o faturamento usa as datas exatas; os valores mensais abrangem ${periodEndMonth ? 'os meses sobrepostos' : 'o período'}.` : 'Vendas, estornos e líquido permanecem medidas independentes.'}</p>
              <ReportTable
@@ -1043,13 +1044,13 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
             {saveGoalMutation.isError && <p className="rounded-xl bg-[#fff4f1] px-3 py-2 text-xs text-[#875447]" role="alert" data-testid="status-save-monthly-goal-error">{errorMessage(saveGoalMutation.error)}</p>}
             <DialogFooter className="gap-2">
               <button type="button" onClick={() => setGoalDialogOpen(false)} className="h-10 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa]" data-testid="button-cancel-monthly-goal">Cancelar</button>
-              <button type="submit" disabled={!canSaveGoal || saveGoalMutation.isPending} className="h-10 rounded-xl bg-[#1c6470] px-5 text-sm font-bold text-white hover:bg-[#17606b] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-save-monthly-goal">{saveGoalMutation.isPending ? 'Salvando…' : 'Salvar meta'}</button>
+              <button type="submit" disabled={!canSaveGoal || saveGoalMutation.isPending} className="h-10 rounded-xl bg-[var(--z3-cyan-ink-strong)] px-5 text-sm font-bold text-white hover:bg-[#17606b] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-save-monthly-goal">{saveGoalMutation.isPending ? 'Salvando…' : 'Salvar meta'}</button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
       {initialLoading && <p className="sr-only" role="status">Carregando dados reais do painel.</p>}
-      {allError && <button type="button" onClick={refresh} className="rounded-full bg-[#1c6470] px-4 py-2 text-xs font-bold text-white print:hidden" data-testid="button-retry-management">Tentar atualizar novamente</button>}
+      {allError && <button type="button" onClick={refresh} className="rounded-full bg-[var(--z3-cyan-ink-strong)] px-4 py-2 text-xs font-bold text-white print:hidden" data-testid="button-retry-management">Tentar atualizar novamente</button>}
       <style>{`.zero3-dashboard-dark { color-scheme: dark; }`}</style>
     </section>
   );

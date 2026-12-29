@@ -61,7 +61,7 @@ function SaleStatus({ sale, refundCents }: { sale: Sale; refundCents: number }) 
     ? "bg-[#edeef1] text-[#656B79]"
     : hasPartialRefund || isRefunded
       ? "bg-[#eef0f4] text-[#835d27]"
-      : "bg-[#eae4f7] text-[#41257e]";
+      : "bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]";
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${style}`}>{label}</span>;
 }
 
@@ -118,7 +118,7 @@ function SalesHistoryTable({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Buscar cliente, produto ou data"
-            className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white pl-9 pr-3 text-xs text-[#3c4049] outline-none focus:border-[#217684]"
+            className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white pl-9 pr-3 text-xs text-[#3c4049] outline-none focus:border-[var(--z3-cyan-ink)]"
             data-testid={`${testId}-search`}
           />
         </label>
@@ -127,7 +127,7 @@ function SalesHistoryTable({
           id={`${testId}-status`}
           value={status}
           onChange={(event) => setStatus(event.target.value as typeof status)}
-          className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-xs font-semibold text-[#565b68] outline-none focus:border-[#217684]"
+          className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-xs font-semibold text-[#565b68] outline-none focus:border-[var(--z3-cyan-ink)]"
           data-testid={`${testId}-status`}
         >
           <option value="active">Vendas ativas</option>
@@ -139,7 +139,7 @@ function SalesHistoryTable({
           id={`${testId}-month`}
           value={effectiveMonth}
           onChange={(event) => setMonth(event.target.value)}
-          className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-xs font-semibold capitalize text-[#565b68] outline-none focus:border-[#217684]"
+          className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-xs font-semibold capitalize text-[#565b68] outline-none focus:border-[var(--z3-cyan-ink)]"
           data-testid={`${testId}-month`}
         >
           <option value="all">Todos os meses</option>
@@ -150,7 +150,7 @@ function SalesHistoryTable({
           id={`${testId}-sort`}
           value={sort}
           onChange={(event) => setSort(event.target.value as typeof sort)}
-          className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-xs font-semibold text-[#565b68] outline-none focus:border-[#217684]"
+          className="h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-xs font-semibold text-[#565b68] outline-none focus:border-[var(--z3-cyan-ink)]"
           data-testid={`${testId}-sort`}
         >
           <option value="date-newest">Data: mais recente</option>
@@ -202,7 +202,7 @@ function SalesHistoryTable({
                   <button
                     type="button"
                     onClick={() => onSelect(sale)}
-                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#dcecee] px-2.5 text-[10px] font-bold text-[#1c6470] transition hover:bg-[#eff7f8]"
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#dcecee] px-2.5 text-[10px] font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#eff7f8]"
                     aria-label={`Abrir detalhes da venda ${sale.productName}`}
                     data-testid={`${testId}-details-${sale.id}`}
                   >
@@ -226,14 +226,14 @@ function SalesHistoryTable({
             type="button"
             disabled={pageData.page <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#e3e5e8] px-2.5 font-bold text-[#1c6470] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#e3e5e8] px-2.5 font-bold text-[var(--z3-cyan-ink-strong)] disabled:cursor-not-allowed disabled:opacity-40"
             data-testid={`${testId}-previous`}
           ><ChevronLeft size={13} /> Anterior</button>
           <button
             type="button"
             disabled={pageData.page >= pageData.pageCount}
             onClick={() => setPage((value) => Math.min(pageData.pageCount, value + 1))}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#e3e5e8] px-2.5 font-bold text-[#1c6470] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#e3e5e8] px-2.5 font-bold text-[var(--z3-cyan-ink-strong)] disabled:cursor-not-allowed disabled:opacity-40"
             data-testid={`${testId}-next`}
           >Próxima <ChevronRight size={13} /></button>
         </div>
@@ -280,7 +280,7 @@ function SaleDetailsDialog({
         <div className="grid gap-3 rounded-2xl bg-[#f6fafa] p-4 sm:grid-cols-2" data-testid={`scoreboard-sale-detail-${sale.id}`}>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Produto</p><p className="mt-1 break-words text-sm font-extrabold text-[#3c4049]">{sale.productName}</p></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Setor / modalidade atual</p><p className="mt-1 break-words text-sm font-semibold text-[#3c4049]">{classifySaleSector(sale).label}</p></div>
-          <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Cliente</p><p className="mt-1 break-words text-sm font-semibold text-[#1a5d68]">{sale.customerName?.trim() ? <Link href={customerHref(sale.customerName)} className="underline decoration-[var(--z3-cyan)]/50 underline-offset-2" data-testid={`scoreboard-sale-detail-customer-${sale.id}`}>{customerDisplayName(sale.customerName)}</Link> : "Não informado"}</p></div>
+          <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Cliente</p><p className="mt-1 break-words text-sm font-semibold text-[var(--z3-cyan-ink-strong)]">{sale.customerName?.trim() ? <Link href={customerHref(sale.customerName)} className="underline decoration-[var(--z3-cyan)]/50 underline-offset-2" data-testid={`scoreboard-sale-detail-customer-${sale.id}`}>{customerDisplayName(sale.customerName)}</Link> : "Não informado"}</p></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Data da venda</p><p className="mt-1 text-sm font-semibold text-[#3c4049]">{formatDate(sale.saleDate)}</p></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Situação</p><div className="mt-1"><SaleStatus sale={sale} refundCents={getActiveRefundTotal(refunds)} /></div></div>
           <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Quantidade</p><p className="mt-1 text-sm font-semibold text-[#3c4049]">{sale.quantity.toLocaleString("pt-BR")} un.</p></div>
@@ -299,12 +299,12 @@ function SaleDetailsDialog({
                 <span className="text-[10px] font-bold text-[#835d27]">Ativo</span>
               </li>
             ))}
-          </ul> : <p className="mt-2 rounded-xl border border-dashed border-[#d4e7ea] px-3 py-4 text-center text-[11px] text-[#7b808b]" data-testid={`status-sale-refunds-empty-${sale.id}`}>Nenhum estorno ativo vinculado.</p>}
+          </ul> : <p className="mt-2 rounded-xl border border-dashed border-[var(--z3-cyan-line)] px-3 py-4 text-center text-[11px] text-[#7b808b]" data-testid={`status-sale-refunds-empty-${sale.id}`}>Nenhum estorno ativo vinculado.</p>}
         </section>
         <section aria-labelledby={`sale-audit-${sale.id}`}>
           <h3 id={`sale-audit-${sale.id}`} className="text-xs font-extrabold text-[#3c4049]">Histórico de alterações</h3>
           {isLoading ? <div className="mt-2 skeleton h-16 rounded-xl" role="status" data-testid="status-scoreboard-sale-audit-loading" />
-            : isError ? <div className="mt-2 rounded-xl border border-dashed border-[#d4e7ea] p-4 text-center text-xs text-[#7b7f89]" role="alert"><p>Não foi possível carregar o histórico de auditoria.</p><button type="button" onClick={() => void refetch()} className="mt-2 font-bold text-[#1a6a76] underline">Tentar novamente</button></div>
+            : isError ? <div className="mt-2 rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-4 text-center text-xs text-[#7b7f89]" role="alert"><p>Não foi possível carregar o histórico de auditoria.</p><button type="button" onClick={() => void refetch()} className="mt-2 font-bold text-[var(--z3-cyan-ink)] underline">Tentar novamente</button></div>
               : history?.length ? <ol className="mt-2 max-h-48 space-y-2 overflow-y-auto" data-testid={`list-scoreboard-sale-audit-${sale.id}`}>
                 {history.map((entry: SalesHistoryEntry) => (
                   <li key={entry.id} className="rounded-xl border border-[#ebecef] px-3.5 py-3">
@@ -312,7 +312,7 @@ function SaleDetailsDialog({
                     <p className="mt-1.5 text-[9px] text-[#9498a0]">Equipe autorizada</p>
                   </li>
                 ))}
-              </ol> : <p className="mt-2 rounded-xl border border-dashed border-[#d4e7ea] px-3 py-4 text-center text-[11px] text-[#7b808b]">Nenhuma alteração registrada.</p>}
+              </ol> : <p className="mt-2 rounded-xl border border-dashed border-[var(--z3-cyan-line)] px-3 py-4 text-center text-[11px] text-[#7b808b]">Nenhuma alteração registrada.</p>}
         </section>
         <DialogFooter><button type="button" onClick={onClose} className="h-10 w-full rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa] sm:w-auto" data-testid="button-close-scoreboard-sale-detail">Fechar</button></DialogFooter>
       </DialogContent>
@@ -496,14 +496,14 @@ export function ScoreboardSalesHistory({
               type="button"
               onClick={() => setPdfDialog("scoreboard")}
               disabled={pdfDisabled || isLoading || isError}
-              className="dashboard-pdf-hide inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#1a717e] px-3 text-[11px] font-bold text-white transition hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50"
+              className="dashboard-pdf-hide inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-[11px] font-bold text-white transition hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50"
               data-testid="button-scoreboard-download-pdf"
             ><Download size={13} aria-hidden="true" /> Baixar Ficha de Vendas (PDF)</button>
           </div>
         </div>
         <div className="p-4 sm:p-5">
           {isLoading ? <div className="skeleton h-40 rounded-xl" role="status" aria-label="Carregando histórico de vendas" data-testid="scoreboard-history-loading" />
-            : isError ? <div className="rounded-xl border border-dashed border-[#d4e7ea] p-5 text-center text-xs text-[#7b7f89]" role="alert" data-testid="scoreboard-history-error"><p>Não foi possível carregar o histórico de vendas.</p><button type="button" onClick={onRetry} className="mt-2 font-bold text-[#1a6a76] underline">Tentar novamente</button></div>
+            : isError ? <div className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-5 text-center text-xs text-[#7b7f89]" role="alert" data-testid="scoreboard-history-error"><p>Não foi possível carregar o histórico de vendas.</p><button type="button" onClick={onRetry} className="mt-2 font-bold text-[var(--z3-cyan-ink)] underline">Tentar novamente</button></div>
               : <SalesHistoryTable
                 sales={sales}
                 refundsBySale={refundsBySale}
@@ -601,7 +601,7 @@ export function ScoreboardSalesHistory({
             <section>
               <h3 className="mb-2 text-xs font-extrabold text-[#3c4049]">Histórico do produto no período</h3>
               {isLoading ? <div className="skeleton h-40 rounded-xl" role="status" aria-label="Carregando vendas do produto" />
-                : isError ? <div className="rounded-xl border border-dashed border-[#d4e7ea] p-5 text-center text-xs text-[#7b7f89]" role="alert"><p>Não foi possível carregar as vendas deste produto.</p><button type="button" onClick={onRetry} className="mt-2 font-bold text-[#1a6a76] underline">Tentar novamente</button></div>
+                : isError ? <div className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-5 text-center text-xs text-[#7b7f89]" role="alert"><p>Não foi possível carregar as vendas deste produto.</p><button type="button" onClick={onRetry} className="mt-2 font-bold text-[var(--z3-cyan-ink)] underline">Tentar novamente</button></div>
                   : <SalesHistoryTable sales={selectedProductSales} refundsBySale={refundsBySale} onSelect={setSelectedSale} testId="scoreboard-product-history" />}
             </section>
             <DialogFooter className="flex-col gap-2 sm:flex-row">
@@ -609,7 +609,7 @@ export function ScoreboardSalesHistory({
                 type="button"
                 onClick={() => setPdfDialog("scoreboard-product")}
                 disabled={pdfDisabled || isLoading || isError}
-                className="dashboard-pdf-hide inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                className="dashboard-pdf-hide inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white hover:bg-[#1a6975] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 data-testid="button-scoreboard-product-pdf"
               ><Download size={14} aria-hidden="true" /> Baixar Ficha de Vendas (PDF)</button>
               <button type="button" onClick={onProductDialogClose} className="h-10 w-full rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa] sm:w-auto" data-testid="button-close-scoreboard-product-details">Fechar</button>
@@ -676,7 +676,7 @@ export function ScoreboardSalesHistory({
             <p className="mt-0.5 text-xs font-bold text-[#3c4049]">{periodLabel}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {[[1, "Mês atual"], [3, "Últimos 3 meses"], [6, "Últimos 6 meses"]].map(([n, label]) => (
-                <button key={n} type="button" onClick={() => onQuickPeriod(Number(n))} className="rounded-full border border-[#d4e7ea] bg-white px-2.5 py-1 text-[10px] font-bold text-[#1a5d68] hover:bg-[#eef7f8]" data-testid={`pdf-period-${n}`}>{label}</button>
+                <button key={n} type="button" onClick={() => onQuickPeriod(Number(n))} className="rounded-full border border-[var(--z3-cyan-line)] bg-white px-2.5 py-1 text-[10px] font-bold text-[var(--z3-cyan-ink-strong)] hover:bg-[#eef7f8]" data-testid={`pdf-period-${n}`}>{label}</button>
               ))}
             </div>
           </div>

@@ -68,7 +68,7 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
 
   return (
     <div className="min-h-[100dvh] bg-[var(--z3-bg,#f3f5f8)] text-[var(--z3-text)]" data-testid="student-app">
-      <header className="bg-[var(--z3-graphite,#15171d)] px-4 pb-5 pt-4 text-white">
+      <header className="z3-brand-header bg-[var(--z3-graphite,#15171d)] px-4 pb-5 pt-4 text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <BrandLogo tone="dark" height={22} />
           {onSignOut ? <button onClick={onSignOut} className="grid h-9 w-9 place-items-center rounded-full text-white/70 hover:bg-white/10" aria-label="Sair da conta" data-testid="student-sign-out"><LogOut size={16} /></button> : null}

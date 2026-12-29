@@ -29,8 +29,8 @@ const weekDays = [
   { value: 1, label: 'Seg' }, { value: 2, label: 'Ter' }, { value: 3, label: 'Qua' },
   { value: 4, label: 'Qui' }, { value: 5, label: 'Sex' }, { value: 6, label: 'Sáb' }, { value: 7, label: 'Dom' },
 ];
-const inputClass = 'h-10 w-full rounded-xl border border-[#d4e7ea] bg-white px-3 text-sm text-[#2d3037] outline-none focus:border-[#1a717e]';
-const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-3.5 text-xs font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50';
+const inputClass = 'h-10 w-full rounded-xl border border-[var(--z3-cyan-line)] bg-white px-3 text-sm text-[#2d3037] outline-none focus:border-[var(--z3-cyan-ink)]';
+const buttonClass = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-3.5 text-xs font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50';
 
 function freshSelection(): OccupancyBackupSelection {
   return { mode: 'months', months: [getSaoPauloMonthKey()], startTimes: [], weekdays: [] };
@@ -288,7 +288,7 @@ export default function OccupancyReportsDialog({
       <button
         type="button"
         onClick={() => { setOpen(true); setBackupError(null); }}
-        className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa]"
+        className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa]"
         data-testid="button-occupancy-reports"
       >
         <FileSpreadsheet size={15} /> Relatórios e backup
@@ -371,8 +371,8 @@ export default function OccupancyReportsDialog({
               <legend className="text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Horários iniciais</legend>
               <div className="mt-2 flex max-h-24 flex-wrap gap-2 overflow-y-auto">
                 {timeOptions.length ? timeOptions.map((time) => (
-                  <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold ${selection.startTimes?.includes(time) ? 'border-[#1a717e] bg-[#e9f9fc] text-[#186976]' : 'border-[#e2e4e8] bg-white text-[#686d77]'}`}>
-                    <input type="checkbox" checked={selection.startTimes?.includes(time) ?? false} onChange={() => toggleTime(time)} className="accent-[#1a717e]" />{time}
+                  <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold ${selection.startTimes?.includes(time) ? 'border-[var(--z3-cyan-ink)] bg-[#e9f9fc] text-[#186976]' : 'border-[#e2e4e8] bg-white text-[#686d77]'}`}>
+                    <input type="checkbox" checked={selection.startTimes?.includes(time) ?? false} onChange={() => toggleTime(time)} className="accent-[var(--z3-cyan-ink)]" />{time}
                   </label>
                 )) : <span className="text-xs text-[#9296a0]">Sem horários cadastrados.</span>}
               </div>
@@ -381,8 +381,8 @@ export default function OccupancyReportsDialog({
               <legend className="text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Dias da semana</legend>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {weekDays.map((day) => (
-                  <label key={day.value} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1.5 text-xs font-semibold ${selection.weekdays?.includes(day.value) ? 'border-[#1a717e] bg-[#e9f9fc] text-[#186976]' : 'border-[#e2e4e8] bg-white text-[#686d77]'}`}>
-                    <input type="checkbox" checked={selection.weekdays?.includes(day.value) ?? false} onChange={() => toggleWeekday(day.value)} className="accent-[#1a717e]" />{day.label}
+                  <label key={day.value} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1.5 text-xs font-semibold ${selection.weekdays?.includes(day.value) ? 'border-[var(--z3-cyan-ink)] bg-[#e9f9fc] text-[#186976]' : 'border-[#e2e4e8] bg-white text-[#686d77]'}`}>
+                    <input type="checkbox" checked={selection.weekdays?.includes(day.value) ?? false} onChange={() => toggleWeekday(day.value)} className="accent-[var(--z3-cyan-ink)]" />{day.label}
                   </label>
                 ))}
               </div>
@@ -443,7 +443,7 @@ export default function OccupancyReportsDialog({
                     </div>
                   );
                 })}
-                <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#1a717e] px-4 text-xs font-bold text-white hover:bg-[#186976] disabled:opacity-50" onClick={() => setConfirmRestore(true)} disabled={restoreBackup.isPending} data-testid="button-confirm-occupancy-restore">Revisar e confirmar restauração</button>
+                <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-xs font-bold text-white hover:bg-[#186976] disabled:opacity-50" onClick={() => setConfirmRestore(true)} disabled={restoreBackup.isPending} data-testid="button-confirm-occupancy-restore">Revisar e confirmar restauração</button>
               </div>
             )}
           </section>

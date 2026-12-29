@@ -234,7 +234,7 @@ function Field({ label, name, type = 'text', placeholder, testId, onValueChange,
           />
         ) : (
           <input {...field} {...props} onChange={field.onChange} type={type} placeholder={placeholder} data-testid={testId}
-            className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm text-[#32363e] outline-none transition placeholder:text-[#a4a8b0] focus:border-[#217684] focus:bg-white focus:ring-2 focus:ring-[#1a717e]/10" />
+            className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 text-sm text-[#32363e] outline-none transition placeholder:text-[#a4a8b0] focus:border-[var(--z3-cyan-ink)] focus:bg-white focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/10" />
         )}
       </FormControl>
       <FormMessage className="text-[11px]" />
@@ -1213,19 +1213,19 @@ export default function SalesManagement() {
           <p className="mt-1 text-sm text-[#71757f]">Registre, revise e acompanhe cada venda da equipe.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setActiveContractsOpen(true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa]" data-testid="button-active-contracts"><UsersRound size={15} /> Contratos ativos</button>
-          <button type="button" onClick={openProductManager} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa]" data-testid="button-manage-products"><Search size={15} /> Produtos</button>
+          <button type="button" onClick={() => setActiveContractsOpen(true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa]" data-testid="button-active-contracts"><UsersRound size={15} /> Contratos ativos</button>
+          <button type="button" onClick={openProductManager} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa]" data-testid="button-manage-products"><Search size={15} /> Produtos</button>
           <button type="button" onClick={() => { resetForm(); document.getElementById('sale-entry-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.querySelector<HTMLInputElement>('[data-testid="input-sale-date"]')?.focus(); }} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-[#331d63] transition hover:bg-[#5219cd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#067c8f] focus-visible:ring-offset-2" data-testid="button-new-sale"><Plus size={16} /> Nova venda</button>
           <button type="button" onClick={() => void openRefundDialog()} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#e9d9d5] bg-[#fbfbfc] px-4 text-sm font-bold text-[#8e554e] transition hover:bg-[#fff0ed]" data-testid="button-new-cancellation"><RotateCcw size={15} /> Novo estorno</button>
-          <button type="button" onClick={() => importFileRef.current?.click()} disabled={importSales.isPending} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-4 text-sm font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-import-sales"><Upload size={15} /> Importar planilha</button>
+          <button type="button" onClick={() => importFileRef.current?.click()} disabled={importSales.isPending} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-import-sales"><Upload size={15} /> Importar planilha</button>
         </div>
       </div>
-      {importFeedback && <div role="status" className="mb-3 rounded-xl bg-[#eae4f7] px-3.5 py-2.5 text-xs font-semibold text-[#41257e]" data-testid="status-import-success">{importFeedback}</div>}
+      {importFeedback && <div role="status" className="mb-3 rounded-xl bg-[var(--z3-purple-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--z3-purple-deep)]" data-testid="status-import-success">{importFeedback}</div>}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-testid="sales-export-controls">
         <div className="text-[10px] leading-4 text-[#848891]">Exporte os filtros atuais ou gere uma cópia mensal para recuperação.</div>
         <details ref={exportMenuRef} className="relative self-start sm:self-auto">
           <summary
-            className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[#d4e7ea] bg-white px-3.5 text-xs font-bold text-[#1a5d68] transition hover:bg-[#f4f9fa] [&::-webkit-details-marker]:hidden"
+            className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-3.5 text-xs font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa] [&::-webkit-details-marker]:hidden"
             data-testid="button-export-menu"
           >
             <Download size={15} /> Exportar
@@ -1236,11 +1236,11 @@ export default function SalesManagement() {
               <span>Relatório Excel / CSV</span>
             </button>
             <button type="button" onClick={() => openPeriodDialog('backup')} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#474c57] transition hover:bg-[#f6fafa]" data-testid="button-open-monthly-backup">
-              <Download size={15} className="text-[#1a717e]" />
+              <Download size={15} className="text-[var(--z3-cyan-ink)]" />
               <span>Backup do período (.json)</span>
             </button>
             <button type="button" onClick={() => { closeExportMenu(); fileInputRef.current?.click(); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#474c57] transition hover:bg-[#f6fafa]" data-testid="button-open-backup-restore">
-              <ArchiveRestore size={15} className="text-[#1a717e]" />
+              <ArchiveRestore size={15} className="text-[var(--z3-cyan-ink)]" />
               <span>Restaurar backup</span>
             </button>
           </div>
@@ -1256,13 +1256,13 @@ export default function SalesManagement() {
         />
         <input ref={importFileRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => void handleImportFile(event)} className="sr-only" aria-label="Selecionar arquivo para importar vendas" data-testid="input-import-sales-file" />
       </div>
-      {(exportFeedback || exportError) && <div role={exportError ? 'alert' : 'status'} className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold ${exportError ? 'bg-[#fff0ed] text-[#9c483f]' : 'bg-[#eae4f7] text-[#41257e]'}`} data-testid={exportError ? 'status-export-error' : 'status-export-success'}>{exportError || exportFeedback}</div>}
+      {(exportFeedback || exportError) && <div role={exportError ? 'alert' : 'status'} className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold ${exportError ? 'bg-[#fff0ed] text-[#9c483f]' : 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]'}`} data-testid={exportError ? 'status-export-error' : 'status-export-success'}>{exportError || exportFeedback}</div>}
 
       <section className="grid grid-cols-1 items-start gap-5">
         <div className="rounded-[24px] border border-[#e6e7ea] bg-white p-5 shadow-[0_7px_28px_rgba(47,38,63,.035)] md:p-6">
           <div className="mb-5 flex items-start justify-between gap-3">
             <div><p className="eyebrow text-[9px] font-bold text-[#848994]">{editing ? 'ajustar registro' : 'novo registro'}</p><h2 className="mt-1 text-lg font-bold tracking-[-.035em]">{editing ? 'Editar lançamento' : 'Lançar uma venda'}</h2></div>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[#eae4f7] text-[#5832ab]"><Plus size={18} /></span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-[var(--z3-purple-soft)] text-[#5832ab]"><Plus size={18} /></span>
           </div>
           <Form {...form}>
             <form id="sale-entry-form" onSubmit={form.handleSubmit(submit)} className="space-y-4">
@@ -1283,7 +1283,7 @@ export default function SalesManagement() {
                     <FormItem className="space-y-1.5">
                       <FormLabel className="text-[11px] font-bold text-[#5f6470]">Modalidade do Check-in <span className="font-medium text-[#989ca5]">· opcional</span></FormLabel>
                       <FormControl>
-                        <select {...field} value={field.value ?? ''} data-testid="select-sale-modality" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[#217684]">
+                        <select {...field} value={field.value ?? ''} data-testid="select-sale-modality" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]">
                           <option value="">Sem modalidade</option>
                           {(occupancyModalities ?? []).map((modality) => <option key={modality.id} value={modality.id}>{modality.name}</option>)}
                         </select>
@@ -1317,14 +1317,14 @@ export default function SalesManagement() {
               <FormField name="notes" render={({ field }) => (
                 <FormItem className="space-y-1.5">
                   <FormLabel className="text-[11px] font-bold text-[#5f6470]">Observações <span className="font-medium text-[#989ca5]">· opcional</span></FormLabel>
-                  <FormControl><textarea {...field} rows={3} maxLength={1000} placeholder="Detalhes que ajudam a equipe..." data-testid="input-sale-notes" className="w-full resize-y rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 py-3 text-sm text-[#32363e] outline-none transition placeholder:text-[#a4a8b0] focus:border-[#217684] focus:bg-white focus:ring-2 focus:ring-[#1a717e]/10" /></FormControl>
+                  <FormControl><textarea {...field} rows={3} maxLength={1000} placeholder="Detalhes que ajudam a equipe..." data-testid="input-sale-notes" className="w-full resize-y rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 py-3 text-sm text-[#32363e] outline-none transition placeholder:text-[#a4a8b0] focus:border-[var(--z3-cyan-ink)] focus:bg-white focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/10" /></FormControl>
                   <FormMessage className="text-[11px]" />
                 </FormItem>
               )} />
-              {feedback && <div role="status" data-testid={`status-sale-${feedback.type}`} className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold ${feedback.type === 'success' ? 'bg-[#eae4f7] text-[#41257e]' : 'bg-[#fff0ed] text-[#9c483f]'}`}>{feedback.message}</div>}
+              {feedback && <div role="status" data-testid={`status-sale-${feedback.type}`} className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold ${feedback.type === 'success' ? 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]' : 'bg-[#fff0ed] text-[#9c483f]'}`}>{feedback.message}</div>}
               <div className="flex gap-2">
                 {editing && <button type="button" onClick={resetForm} disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] transition hover:bg-[#f6fafa] disabled:opacity-50" data-testid="button-cancel-edit"><X size={15} /> Cancelar</button>}
-                <button type="submit" disabled={busy} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white shadow-[0_7px_16px_rgba(91,62,145,.14)] transition hover:bg-[#1a6a76] disabled:cursor-wait disabled:opacity-65" data-testid="button-sale-submit">
+                <button type="submit" disabled={busy} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white shadow-[0_7px_16px_rgba(91,62,145,.14)] transition hover:bg-[var(--z3-cyan-ink)] disabled:cursor-wait disabled:opacity-65" data-testid="button-sale-submit">
                   {busy ? <span className="h-4 w-4 animate-pulse rounded-full border-2 border-white/40 border-t-white" /> : editing ? <Save size={16} /> : <Plus size={16} />}
                   {busy ? 'Salvando…' : editing ? 'Salvar alterações' : 'Registrar venda'}
                 </button>
@@ -1334,11 +1334,11 @@ export default function SalesManagement() {
         </div>
 
         <details id="sales-history-panel" className="group min-w-0 rounded-[24px] border border-[#e6e7ea] bg-white p-5 shadow-[0_7px_28px_rgba(47,38,63,.035)] md:p-6" data-testid="panel-sales-history">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#1a717e]/40 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--z3-cyan-ink)]/40 [&::-webkit-details-marker]:hidden">
             <div><p className="eyebrow text-[9px] font-bold text-[#848994]">histórico</p><h2 className="mt-1 text-lg font-bold tracking-[-.035em]">Histórico de vendas</h2></div>
             <div className="flex shrink-0 items-center gap-2">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#ecf6f8] text-[#1a717e]"><ClipboardList size={17} /></span>
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6e7ea] px-3 py-2 text-xs font-bold text-[#1a6a76]">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#ecf6f8] text-[var(--z3-cyan-ink)]"><ClipboardList size={17} /></span>
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6e7ea] px-3 py-2 text-xs font-bold text-[var(--z3-cyan-ink)]">
                 <span className="group-open:hidden">Ver detalhes</span><span className="hidden group-open:inline">Ocultar detalhes</span>
                 <ChevronDown size={14} className="transition-transform group-open:rotate-180" />
               </span>
@@ -1351,31 +1351,31 @@ export default function SalesManagement() {
               <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Buscar cliente ou produto
                 <span className="relative mt-1 block">
                   <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8c9099]" aria-hidden="true" />
-                  <input type="search" value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Nome do cliente, plano ou observação" data-testid="input-history-search" className="h-10 w-full rounded-lg border border-[#e3e5e8] bg-white pl-8 pr-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]" />
+                  <input type="search" value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Nome do cliente, plano ou observação" data-testid="input-history-search" className="h-10 w-full rounded-lg border border-[#e3e5e8] bg-white pl-8 pr-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                 </span>
                 <span className="mt-1 block text-[9px] font-normal leading-4 text-[#898e9a]">Ignora acentos e maiúsculas. Clique no nome de um cliente para ver todas as compras dele.</span>
               </label>
               <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Período
-                <select value={historyPeriodMode} onChange={(event) => setHistoryPeriodMode(event.target.value as ScoreboardPeriodMode)} data-testid="select-history-period-mode" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]">
+                <select value={historyPeriodMode} onChange={(event) => setHistoryPeriodMode(event.target.value as ScoreboardPeriodMode)} data-testid="select-history-period-mode" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]">
                   <option value="current">Mês atual</option><option value="single">Mês específico</option><option value="multiple">Vários meses</option><option value="quarter">Trimestre</option><option value="year">Ano</option><option value="range">Intervalo personalizado</option><option value="all">Todo o histórico</option>
                 </select>
               </label>
               {historyPeriodMode === 'current' && <p className="col-span-2 self-center text-xs font-semibold capitalize text-[#595d67]" data-testid="text-history-current-month">{formatMonthKey(getSaoPauloMonthKey())}</p>}
               {historyPeriodMode === 'single' && <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Mês
-                <input type="month" value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)} data-testid="input-history-month" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]" />
+                <input type="month" value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)} data-testid="input-history-month" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" />
               </label>}
               {historyPeriodMode === 'multiple' && <div className="col-span-2 min-w-0">
                 <label className="text-[10px] font-semibold text-[#7b7f89]">Adicionar mês</label>
-                <div className="flex gap-2"><input type="month" value={historyMonthToAdd} onChange={(event) => setHistoryMonthToAdd(event.target.value)} data-testid="input-history-month-add" className="mt-1 h-10 min-w-0 flex-1 rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]" /><button type="button" onClick={() => setHistoryMonths((items) => [...new Set([...items, historyMonthToAdd])].sort())} disabled={!historyMonthToAdd || historyMonths.includes(historyMonthToAdd)} className="mt-1 h-10 shrink-0 rounded-lg bg-[#1a717e] px-3 text-[10px] font-bold text-white disabled:opacity-50" data-testid="button-history-month-add">Adicionar</button></div>
-                <div className="mt-2 flex flex-wrap gap-1.5" data-testid="list-history-months">{historyMonths.map((month) => <span key={month} className="inline-flex items-center gap-1 rounded-full bg-[#e7f6f8] py-1 pl-2.5 pr-1 text-[10px] font-semibold text-[#1a5d68]">{formatMonthKey(month)}<button type="button" onClick={() => setHistoryMonths((items) => items.filter((item) => item !== month))} aria-label={`Remover ${formatMonthKey(month)}`} className="grid h-5 w-5 place-items-center rounded-full hover:bg-white">×</button></span>)}</div>
+                <div className="flex gap-2"><input type="month" value={historyMonthToAdd} onChange={(event) => setHistoryMonthToAdd(event.target.value)} data-testid="input-history-month-add" className="mt-1 h-10 min-w-0 flex-1 rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" /><button type="button" onClick={() => setHistoryMonths((items) => [...new Set([...items, historyMonthToAdd])].sort())} disabled={!historyMonthToAdd || historyMonths.includes(historyMonthToAdd)} className="mt-1 h-10 shrink-0 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-[10px] font-bold text-white disabled:opacity-50" data-testid="button-history-month-add">Adicionar</button></div>
+                <div className="mt-2 flex flex-wrap gap-1.5" data-testid="list-history-months">{historyMonths.map((month) => <span key={month} className="inline-flex items-center gap-1 rounded-full bg-[var(--z3-cyan-soft)] py-1 pl-2.5 pr-1 text-[10px] font-semibold text-[var(--z3-cyan-ink-strong)]">{formatMonthKey(month)}<button type="button" onClick={() => setHistoryMonths((items) => items.filter((item) => item !== month))} aria-label={`Remover ${formatMonthKey(month)}`} className="grid h-5 w-5 place-items-center rounded-full hover:bg-white">×</button></span>)}</div>
               </div>}
               {(historyPeriodMode === 'quarter' || historyPeriodMode === 'year') && <div className={`col-span-2 grid gap-2 ${historyPeriodMode === 'quarter' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                <label className="text-[10px] font-semibold text-[#7b7f89]">Ano<input type="number" min="1000" max="9999" value={historyYear} onChange={(event) => setHistoryYear(event.target.value)} data-testid="input-history-year" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]" /></label>
-                {historyPeriodMode === 'quarter' && <label className="text-[10px] font-semibold text-[#7b7f89]">Trimestre<select value={historyQuarter} onChange={(event) => setHistoryQuarter(event.target.value)} data-testid="select-history-quarter" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]"><option value="1">1º trimestre</option><option value="2">2º trimestre</option><option value="3">3º trimestre</option><option value="4">4º trimestre</option></select></label>}
+                <label className="text-[10px] font-semibold text-[#7b7f89]">Ano<input type="number" min="1000" max="9999" value={historyYear} onChange={(event) => setHistoryYear(event.target.value)} data-testid="input-history-year" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" /></label>
+                {historyPeriodMode === 'quarter' && <label className="text-[10px] font-semibold text-[#7b7f89]">Trimestre<select value={historyQuarter} onChange={(event) => setHistoryQuarter(event.target.value)} data-testid="select-history-quarter" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]"><option value="1">1º trimestre</option><option value="2">2º trimestre</option><option value="3">3º trimestre</option><option value="4">4º trimestre</option></select></label>}
               </div>}
               {historyPeriodMode === 'range' && <>
-                <label className="min-w-0 text-[10px] font-semibold text-[#7b7f89]">Data inicial<input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} data-testid="filter-sale-from" className="mt-1 h-10 w-full min-w-0 rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]" /></label>
-                <label className="min-w-0 text-[10px] font-semibold text-[#7b7f89]">Data final<input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} data-testid="filter-sale-to" className="mt-1 h-10 w-full min-w-0 rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]" /></label>
+                <label className="min-w-0 text-[10px] font-semibold text-[#7b7f89]">Data inicial<input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} data-testid="filter-sale-from" className="mt-1 h-10 w-full min-w-0 rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" /></label>
+                <label className="min-w-0 text-[10px] font-semibold text-[#7b7f89]">Data final<input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} data-testid="filter-sale-to" className="mt-1 h-10 w-full min-w-0 rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]" /></label>
               </>}
               <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Plano ou produto
                 <PurpleSelect
@@ -1390,7 +1390,7 @@ export default function SalesManagement() {
                 />
               </label>
               <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Setor / modalidade atual
-                <select value={filterModalityId} onChange={(event) => setFilterModalityId(event.target.value)} data-testid="filter-sale-modality" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]">
+                <select value={filterModalityId} onChange={(event) => setFilterModalityId(event.target.value)} data-testid="filter-sale-modality" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]">
                   <option value="all">Todos os setores</option>
                   <option value="unclassified">Sem classificação</option>
                   {(occupancyModalities ?? []).map((modality) => <option key={modality.id} value={modality.id}>{modality.name}</option>)}
@@ -1399,14 +1399,14 @@ export default function SalesManagement() {
                 <span className="mt-1 block text-[9px] font-normal leading-4 text-[#898e9a]">Vendas sem escolha manual usam a modalidade atual do produto.</span>
               </label>
               <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Situação
-                <select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value as typeof filterStatus)} data-testid="filter-sale-status" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]">
+                <select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value as typeof filterStatus)} data-testid="filter-sale-status" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]">
                   <option value="all">Todas as situações</option>
                   <option value="active">Ativas</option>
                   <option value="cancelled">Canceladas</option>
                 </select>
               </label>
               <label className="col-span-2 min-w-0 text-[10px] font-semibold text-[#7b7f89]">Situação cadastral
-                <select value={filterCadastroStatus} onChange={(event) => setFilterCadastroStatus(event.target.value as typeof filterCadastroStatus)} data-testid="filter-sale-cadastro-status" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[#217684]">
+                <select value={filterCadastroStatus} onChange={(event) => setFilterCadastroStatus(event.target.value as typeof filterCadastroStatus)} data-testid="filter-sale-cadastro-status" className="mt-1 h-10 w-full rounded-lg border border-[#e3e5e8] bg-white px-2.5 text-xs text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]">
                   <option value="all">Todas as informações</option>
                   <option value="needs-review">Pendentes de verificação</option>
                   <option value="complete">Conferidas</option>
@@ -1416,7 +1416,7 @@ export default function SalesManagement() {
                 <legend className="text-[10px] font-semibold text-[#7b7f89]">Dia da semana da venda</legend>
                 <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="filters-history-weekdays">{[1, 2, 3, 4, 5, 6, 7].map((weekday) => {
                   const selected = historyWeekdays.includes(weekday);
-                  return <label key={weekday} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}><input type="checkbox" checked={selected} onChange={() => setHistoryWeekdays((items) => selected ? items.filter((item) => item !== weekday) : [...items, weekday].sort())} className="accent-[#1a717e]" data-testid={`filter-history-weekday-${weekday}`} />{getWeekdayNameForIsoDay(weekday)}</label>;
+                  return <label key={weekday} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold ${selected ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}><input type="checkbox" checked={selected} onChange={() => setHistoryWeekdays((items) => selected ? items.filter((item) => item !== weekday) : [...items, weekday].sort())} className="accent-[var(--z3-cyan-ink)]" data-testid={`filter-history-weekday-${weekday}`} />{getWeekdayNameForIsoDay(weekday)}</label>;
                 })}</div>
               </fieldset>
               <button type="button" onClick={() => { setHistorySearch(''); setHistoryPeriodMode('all'); setFromDate(''); setToDate(''); setHistoryWeekdays([]); setFilterProduct(''); setFilterModalityId('all'); setFilterStatus('all'); setFilterCadastroStatus('all'); }} className="col-span-2 justify-self-start rounded-lg px-2 py-1.5 text-[10px] font-semibold text-[#6d7483] hover:bg-white" data-testid="button-clear-history-filters">Limpar filtros</button>
@@ -1453,7 +1453,7 @@ export default function SalesManagement() {
                           Falta: {draft.missingFields.map((field) => field === 'saleDate' ? 'data da venda' : 'valor').join(' e ') || 'corrigir informações opcionais'}
                         </p>
                       </div>
-                      <button type="button" onClick={() => setEditingPendingDraft(draft)} disabled={busy} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#1a717e] px-3 text-[10px] font-bold text-white hover:bg-[#1a6a76] disabled:opacity-50" data-testid={`button-edit-sales-pending-${draft.id}`}><Edit3 size={12} /> Completar</button>
+                      <button type="button" onClick={() => setEditingPendingDraft(draft)} disabled={busy} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-[10px] font-bold text-white hover:bg-[var(--z3-cyan-ink)] disabled:opacity-50" data-testid={`button-edit-sales-pending-${draft.id}`}><Edit3 size={12} /> Completar</button>
                     </article>)}
                   </div>
                   : <p className="mt-3 text-[10px] text-[#826c43]" data-testid="status-sales-pending-empty">{filterCadastroStatus === 'complete' ? 'O filtro cadastral mostra somente registros conferidos.' : 'Nenhuma pendência financeira para completar neste filtro.'}</p>}
@@ -1467,7 +1467,7 @@ export default function SalesManagement() {
                   <button type="button" onClick={() => setHistoryView('kanban')} aria-pressed={historyView === 'kanban'} className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[11px] font-bold ${historyView === 'kanban' ? 'bg-[var(--z3-purple)] text-white' : 'text-[#5f6470] hover:bg-[#f3f4f6]'}`} data-testid="button-history-view-kanban"><Columns3 size={13} /> Kanban</button>
                 </div>
                 {historyView === 'kanban' && <label className="flex items-center gap-2 text-[10px] font-semibold text-[#7b7f89]">Colunas por
-                  <select value={kanbanMode} onChange={(event) => setKanbanMode(event.target.value as SalesKanbanMode)} data-testid="select-history-kanban-mode" className="h-8 rounded-lg border border-[#e3e5e8] bg-white px-2 text-[11px] text-[#3f444e] outline-none focus:border-[#217684]">
+                  <select value={kanbanMode} onChange={(event) => setKanbanMode(event.target.value as SalesKanbanMode)} data-testid="select-history-kanban-mode" className="h-8 rounded-lg border border-[#e3e5e8] bg-white px-2 text-[11px] text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]">
                     <option value="status">Situação</option><option value="month">Mês</option><option value="sector">Setor / modalidade</option>
                   </select>
                 </label>}
@@ -1483,7 +1483,7 @@ export default function SalesManagement() {
                   {group.sales.map((sale) => <SaleRow key={sale.id} sale={sale} onEdit={() => startEditing(sale)} onHistory={() => setHistorySale(sale)} onCancel={() => { setFeedback(null); setCancellationError(''); setCancellationConflict(false); setCancellationReason(''); setCancellationStep(false); setCancelling(sale); }} busy={busy} />)}
                 </section>)}
               <p className="px-1 pt-2 text-[10px] font-medium text-[#8c9099]" data-testid="text-sales-count">{filteredSales.length} {filteredSales.length === 1 ? 'lançamento' : 'lançamentos'} exibidos{salesByMonth.length > 1 ? ` em ${salesByMonth.length} meses` : ''}</p>
-            </div> : <div className="grid min-h-[220px] place-items-center rounded-2xl border border-dashed border-[#e3e4e8] bg-[#fafcfc] p-6 text-center" data-testid="status-sales-empty"><div><div className="mx-auto grid h-12 w-12 place-items-center rounded-[17px] bg-[#eaf6f8] text-[#1a717e]"><ClipboardList size={21} /></div><h3 className="mt-4 font-bold tracking-[-.02em]">{(historySales?.length ?? 0) ? 'Nenhuma venda neste filtro' : 'Seu histórico começa aqui'}</h3><p className="mx-auto mt-1.5 max-w-[270px] text-xs leading-5 text-[#80848e]">{(historySales?.length ?? 0) ? 'Ajuste a busca, as datas, o produto ou a situação para encontrar lançamentos.' : 'Registre a primeira venda para acompanhar tudo por aqui.'}</p></div></div>}
+            </div> : <div className="grid min-h-[220px] place-items-center rounded-2xl border border-dashed border-[#e3e4e8] bg-[#fafcfc] p-6 text-center" data-testid="status-sales-empty"><div><div className="mx-auto grid h-12 w-12 place-items-center rounded-[17px] bg-[#eaf6f8] text-[var(--z3-cyan-ink)]"><ClipboardList size={21} /></div><h3 className="mt-4 font-bold tracking-[-.02em]">{(historySales?.length ?? 0) ? 'Nenhuma venda neste filtro' : 'Seu histórico começa aqui'}</h3><p className="mx-auto mt-1.5 max-w-[270px] text-xs leading-5 text-[#80848e]">{(historySales?.length ?? 0) ? 'Ajuste a busca, as datas, o produto ou a situação para encontrar lançamentos.' : 'Registre a primeira venda para acompanhar tudo por aqui.'}</p></div></div>}
           </div>
         </details>
       </section>
@@ -1493,7 +1493,7 @@ export default function SalesManagement() {
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#fff1ed] text-[#a84940]"><RotateCcw size={16} /></span>
         </div>
         {isRefundsLoading ? <div className="space-y-2" aria-label="Carregando estornos" data-testid="status-refunds-loading"><div className="skeleton h-16 rounded-xl" /><div className="skeleton h-16 rounded-xl" /></div>
-          : isRefundsError ? <div className="rounded-xl border border-dashed border-[#d4e7ea] p-4 text-center text-xs text-[#7b7f89]" role="alert" data-testid="status-refunds-error"><p>Não foi possível carregar o histórico de estornos.</p><button type="button" onClick={() => void refetchRefunds()} className="mt-2 font-bold text-[#1a6a76] underline" data-testid="button-retry-refunds">Tentar novamente</button></div>
+          : isRefundsError ? <div className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-4 text-center text-xs text-[#7b7f89]" role="alert" data-testid="status-refunds-error"><p>Não foi possível carregar o histórico de estornos.</p><button type="button" onClick={() => void refetchRefunds()} className="mt-2 font-bold text-[var(--z3-cyan-ink)] underline" data-testid="button-retry-refunds">Tentar novamente</button></div>
             : refunds?.length ? <ol className="space-y-2" data-testid="list-refunds">
               {refunds.map((refund) => {
                 const totalRefunded = activeRefundTotalsBySale.get(refund.saleId) ?? 0n;
@@ -1513,10 +1513,10 @@ export default function SalesManagement() {
                   <strong className={`text-sm tabular-nums sm:text-right ${refund.status === 'voided' ? 'text-[#7b7f89] line-through' : 'text-[#9c483f]'}`} data-testid={`text-refund-amount-${refund.id}`}>{formatCents(refund.amountCents)}</strong>
                 </li>;
               })}
-            </ol> : <p className="rounded-xl border border-dashed border-[#d4e7ea] px-3.5 py-5 text-center text-xs text-[#7b7f89]" data-testid="status-refunds-empty">Ainda não há estornos registrados.</p>}
+            </ol> : <p className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] px-3.5 py-5 text-center text-xs text-[#7b7f89]" data-testid="status-refunds-empty">Ainda não há estornos registrados.</p>}
       </section>
       <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[#e3e4e8] bg-[#eff0f2] px-4 py-3.5 text-xs text-[#6d717b]">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-[#1a717e]"><CalendarDays size={15} /></span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white text-[var(--z3-cyan-ink)]"><CalendarDays size={15} /></span>
         <span>Registros compartilhados com a equipe autorizada.</span><span className="ml-auto hidden text-[10px] font-semibold text-[#9397a0] md:block">DADOS ATUALIZADOS</span>
       </div>
       <Dialog open={backupDialogOpen} onOpenChange={(open) => { if (!isGeneratingBackup && !isExporting) setBackupDialogOpen(open); }}>
@@ -1529,8 +1529,8 @@ export default function SalesManagement() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 rounded-xl bg-[#edf7f9] p-1">
-              <button type="button" onClick={() => { setPeriodDialogMode('report'); setPeriodBackupPreview(null); }} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${periodDialogMode === 'report' ? 'bg-white text-[#1a6a76] shadow-sm' : 'text-[#7b7f89]'}`} data-testid="tab-period-report">Relatório Excel / CSV</button>
-              <button type="button" onClick={() => setPeriodDialogMode('backup')} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${periodDialogMode === 'backup' ? 'bg-white text-[#1a6a76] shadow-sm' : 'text-[#7b7f89]'}`} data-testid="tab-period-backup">Backup JSON</button>
+              <button type="button" onClick={() => { setPeriodDialogMode('report'); setPeriodBackupPreview(null); }} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${periodDialogMode === 'report' ? 'bg-white text-[var(--z3-cyan-ink)] shadow-sm' : 'text-[#7b7f89]'}`} data-testid="tab-period-report">Relatório Excel / CSV</button>
+              <button type="button" onClick={() => setPeriodDialogMode('backup')} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${periodDialogMode === 'backup' ? 'bg-white text-[var(--z3-cyan-ink)] shadow-sm' : 'text-[#7b7f89]'}`} data-testid="tab-period-backup">Backup JSON</button>
             </div>
 
             <div>
@@ -1544,7 +1544,7 @@ export default function SalesManagement() {
                   if (item.value === 'months') updatePeriodSelection({ mode: 'months', months: periodSelection.mode === 'months' ? periodSelection.months ?? [] : [periodMonthDraft], productName: periodSelection.productName ?? null });
                   else if (item.value === 'range') updatePeriodSelection({ mode: 'range', fromDate: periodSelection.mode === 'range' ? periodSelection.fromDate : todayLocal(), toDate: periodSelection.mode === 'range' ? periodSelection.toDate : todayLocal(), productName: periodSelection.productName ?? null });
                   else updatePeriodSelection({ mode: 'all', productName: periodSelection.productName ?? null });
-                }} className={`rounded-lg border px-3 py-2 text-[11px] font-bold transition ${periodSelection.mode === item.value ? 'border-[#1a717e] bg-[#1a717e] text-white' : 'border-[#dcecee] bg-white text-[#5c6270] hover:bg-[#f6fbfb]'}`} data-testid={`button-period-mode-${item.value}`}>{item.label}</button>)}
+                }} className={`rounded-lg border px-3 py-2 text-[11px] font-bold transition ${periodSelection.mode === item.value ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-ink)] text-white' : 'border-[#dcecee] bg-white text-[#5c6270] hover:bg-[#f6fbfb]'}`} data-testid={`button-period-mode-${item.value}`}>{item.label}</button>)}
               </div>
             </div>
 
@@ -1562,30 +1562,30 @@ export default function SalesManagement() {
                   const firstMonth = (Number(periodQuarter) - 1) * 3 + 1;
                   const months = [0, 1, 2].map((offset) => `${periodQuarterYear}-${String(firstMonth + offset).padStart(2, '0')}`);
                   updatePeriodSelection({ mode: 'months', months, productName: periodSelection.productName ?? null, cadastralStatus: periodSelection.cadastralStatus ?? 'all' });
-                }} disabled={!/^\d{4}$/.test(periodQuarterYear) || Number(periodQuarterYear) < 1000 || Number(periodQuarterYear) > 9999} className="h-9 rounded-lg bg-[#1a717e] px-3 text-[10px] font-bold text-white disabled:opacity-50" data-testid="button-apply-report-quarter">Aplicar</button>
+                }} disabled={!/^\d{4}$/.test(periodQuarterYear) || Number(periodQuarterYear) < 1000 || Number(periodQuarterYear) > 9999} className="h-9 rounded-lg bg-[var(--z3-cyan-ink)] px-3 text-[10px] font-bold text-white disabled:opacity-50" data-testid="button-apply-report-quarter">Aplicar</button>
               </div>
               <div className="flex gap-2">
                 <label className="min-w-0 flex-1 text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Adicionar mês
-                  <input type="month" value={periodMonthDraft} onChange={(event) => setPeriodMonthDraft(event.target.value)} data-testid="input-report-month" className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[#217684]" />
+                  <input type="month" value={periodMonthDraft} onChange={(event) => setPeriodMonthDraft(event.target.value)} data-testid="input-report-month" className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                 </label>
                 <button type="button" onClick={() => {
                   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodMonthDraft)) return;
                   const months = [...new Set([...(periodSelection.months ?? []), periodMonthDraft])].sort();
                   updatePeriodSelection({ mode: 'months', months, productName: periodSelection.productName ?? null });
-                }} className="mt-5 h-10 rounded-xl border border-[#d0e8ec] bg-[#effafc] px-3 text-xs font-bold text-[#1a6a76] transition hover:bg-[#e5f6f9]" data-testid="button-add-report-month">Adicionar</button>
+                }} className="mt-5 h-10 rounded-xl border border-[#d0e8ec] bg-[#effafc] px-3 text-xs font-bold text-[var(--z3-cyan-ink)] transition hover:bg-[#e5f6f9]" data-testid="button-add-report-month">Adicionar</button>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {(periodSelection.months ?? []).map((month) => <button key={month} type="button" onClick={() => updatePeriodSelection({ mode: 'months', months: (periodSelection.months ?? []).filter((item) => item !== month), productName: periodSelection.productName ?? null })} className="inline-flex items-center gap-1 rounded-full bg-[#1a717e] px-2.5 py-1 text-[10px] font-bold text-white" aria-label={`Remover mês ${month}`}>{formatMonthKey(month)} <X size={11} /></button>)}
+                {(periodSelection.months ?? []).map((month) => <button key={month} type="button" onClick={() => updatePeriodSelection({ mode: 'months', months: (periodSelection.months ?? []).filter((item) => item !== month), productName: periodSelection.productName ?? null })} className="inline-flex items-center gap-1 rounded-full bg-[var(--z3-cyan-ink)] px-2.5 py-1 text-[10px] font-bold text-white" aria-label={`Remover mês ${month}`}>{formatMonthKey(month)} <X size={11} /></button>)}
                 {!periodSelection.months?.length && <span className="text-[11px] text-[#9c483f]">Adicione ao menos um mês.</span>}
               </div>
             </div>}
 
             {periodSelection.mode === 'range' && <div className="grid grid-cols-2 gap-2">
               <label className="text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Data inicial
-                <input type="date" value={periodSelection.fromDate ?? ''} onChange={(event) => updatePeriodSelection({ mode: 'range', fromDate: event.target.value, toDate: periodSelection.toDate, productName: periodSelection.productName ?? null })} className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm text-[#32363e] outline-none focus:border-[#217684]" data-testid="input-report-from-date" />
+                <input type="date" value={periodSelection.fromDate ?? ''} onChange={(event) => updatePeriodSelection({ mode: 'range', fromDate: event.target.value, toDate: periodSelection.toDate, productName: periodSelection.productName ?? null })} className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" data-testid="input-report-from-date" />
               </label>
               <label className="text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Data final
-                <input type="date" value={periodSelection.toDate ?? ''} onChange={(event) => updatePeriodSelection({ mode: 'range', fromDate: periodSelection.fromDate, toDate: event.target.value, productName: periodSelection.productName ?? null })} className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm text-[#32363e] outline-none focus:border-[#217684]" data-testid="input-report-to-date" />
+                <input type="date" value={periodSelection.toDate ?? ''} onChange={(event) => updatePeriodSelection({ mode: 'range', fromDate: periodSelection.fromDate, toDate: event.target.value, productName: periodSelection.productName ?? null })} className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" data-testid="input-report-to-date" />
               </label>
               <p className="col-span-2 text-[10px] text-[#7b808b]">As duas datas são incluídas no intervalo.</p>
             </div>}
@@ -1593,13 +1593,13 @@ export default function SalesManagement() {
             {periodSelection.mode === 'all' && <p className="rounded-xl bg-[#f7f7f8] px-3 py-2.5 text-[11px] leading-5 text-[#6a6e79]">Todo o histórico está selecionado explicitamente.</p>}
 
             <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Plano / produto
-              <select value={periodSelection.productName ?? ''} onChange={(event) => updatePeriodSelection({ ...periodSelection, productName: event.target.value || null })} data-testid="select-report-product" className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[#1a717e] focus:ring-2 focus:ring-[#1a717e]/10">
+              <select value={periodSelection.productName ?? ''} onChange={(event) => updatePeriodSelection({ ...periodSelection, productName: event.target.value || null })} data-testid="select-report-product" className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)] focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/10">
                 <option value="">Todos os planos</option>
                 {productNames.map((name) => <option key={productNameKey(name)} value={name}>{name}</option>)}
               </select>
             </label>
             <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Situação cadastral
-              <select value={periodSelection.cadastralStatus ?? 'all'} onChange={(event) => updatePeriodSelection({ ...periodSelection, cadastralStatus: event.target.value as 'all' | 'needs-review' | 'complete' })} data-testid="select-report-cadastro-status" className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[#1a717e] focus:ring-2 focus:ring-[#1a717e]/10">
+              <select value={periodSelection.cadastralStatus ?? 'all'} onChange={(event) => updatePeriodSelection({ ...periodSelection, cadastralStatus: event.target.value as 'all' | 'needs-review' | 'complete' })} data-testid="select-report-cadastro-status" className="mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium normal-case tracking-normal text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)] focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/10">
                 <option value="all">Todas as informações</option>
                 <option value="needs-review">Pendentes de verificação</option>
                 <option value="complete">Conferidas</option>
@@ -1627,16 +1627,16 @@ export default function SalesManagement() {
             </div> : <div className="space-y-3">
               <div className="flex items-center justify-between gap-3 rounded-xl bg-[#f7f7f8] px-3.5 py-3">
                 <span className="text-[11px] leading-5 text-[#6a6e79]">Prévia conferida no servidor, incluindo vendas e estornos necessários para validar os vínculos.</span>
-                <button type="button" onClick={() => void generatePeriodBackupPreview()} disabled={!validPeriodSelection || isGeneratingBackup} className="shrink-0 rounded-lg border border-[#d0e8ec] bg-white px-3 py-2 text-[10px] font-bold text-[#1a6a76] disabled:opacity-50" data-testid="button-preview-period-backup">{isGeneratingBackup ? 'Conferindo…' : periodBackupPreview ? 'Atualizar prévia' : 'Gerar prévia'}</button>
+                <button type="button" onClick={() => void generatePeriodBackupPreview()} disabled={!validPeriodSelection || isGeneratingBackup} className="shrink-0 rounded-lg border border-[#d0e8ec] bg-white px-3 py-2 text-[10px] font-bold text-[var(--z3-cyan-ink)] disabled:opacity-50" data-testid="button-preview-period-backup">{isGeneratingBackup ? 'Conferindo…' : periodBackupPreview ? 'Atualizar prévia' : 'Gerar prévia'}</button>
               </div>
               {periodBackupPreview && <div className="rounded-xl border border-[#dfeef0] bg-white p-3.5" data-testid="panel-period-backup-preview">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div><p className="text-sm font-extrabold text-[#3c4049]">{periodBackupPreview.period}</p><p className="mt-1 text-[10px] text-[#7b808b]">Gerado {formatGeneratedAt(periodBackupPreview.generatedAt)} · {periodBackupPreview.counts.totalRecords} registros</p></div>
-                  <span className="rounded-full bg-[#edf7f9] px-2.5 py-1 text-[9px] font-bold text-[#1a6a76]">{periodBackupPreview.partial ? 'Cópia parcial' : 'Histórico completo'}</span>
+                  <span className="rounded-full bg-[#edf7f9] px-2.5 py-1 text-[9px] font-bold text-[var(--z3-cyan-ink)]">{periodBackupPreview.partial ? 'Cópia parcial' : 'Histórico completo'}</span>
                 </div>
                 <p className="mt-2 text-[11px] leading-5 text-[#5a606d]">Vendas {formatCents(periodBackupPreview.totals.salesCents)} · estornos {formatCents(periodBackupPreview.totals.refundsCents)} · líquido {formatCents(periodBackupPreview.totals.netCents)} · quantidade {periodBackupPreview.totals.quantity}</p>
                 <p className="mt-1 text-[10px] text-[#7b808b]">{periodBackupPreview.counts.periodSales} vendas · {periodBackupPreview.counts.periodRefunds} estornos · {periodBackupPreview.counts.periodGoals} metas · {periodBackupPreview.counts.dependencySales + periodBackupPreview.counts.dependencyRefunds} dependências</p>
-                {periodBackupPreview.counts.periodSales === 0 && periodBackupPreview.counts.periodRefunds === 0 && <p className="mt-2 rounded-lg border border-dashed border-[#d4e7ea] px-3 py-2 text-[10px] text-[#6a6e79]">Sem movimentações no período. O arquivo preservará metas existentes sem criar vendas fictícias.</p>}
+                {periodBackupPreview.counts.periodSales === 0 && periodBackupPreview.counts.periodRefunds === 0 && <p className="mt-2 rounded-lg border border-dashed border-[var(--z3-cyan-line)] px-3 py-2 text-[10px] text-[#6a6e79]">Sem movimentações no período. O arquivo preservará metas existentes sem criar vendas fictícias.</p>}
               </div>}
             </div>}
             {exportError && <p className="rounded-xl bg-[#fff0ed] px-3.5 py-2.5 text-xs font-semibold text-[#9c483f]" role="alert" data-testid="status-period-export-error">{exportError}</p>}
@@ -1645,9 +1645,9 @@ export default function SalesManagement() {
           <DialogFooter className="gap-2 sm:flex-row">
             <button type="button" onClick={() => setBackupDialogOpen(false)} disabled={isGeneratingBackup || isExporting} className="h-10 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] transition hover:bg-[#f6fafa] disabled:opacity-50">Fechar</button>
             {periodDialogMode === 'report' ? <>
-              <button type="button" onClick={() => void exportPeriodReport('csv')} disabled={!validPeriodSelection || isExporting} className="h-10 rounded-xl border border-[#d0e8ec] bg-white px-4 text-sm font-bold text-[#1a6a76] disabled:opacity-50" data-testid="button-export-period-csv">Baixar CSV</button>
-              <button type="button" onClick={() => void exportPeriodReport('xlsx')} disabled={!validPeriodSelection || isExporting} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white transition hover:bg-[#1a6a76] disabled:cursor-wait disabled:opacity-60" data-testid="button-export-period-xlsx">{isExporting ? 'Atualizando…' : 'Baixar Excel'}</button>
-            </> : <button type="button" onClick={periodBackupPreview ? downloadPeriodBackupPreview : () => void generatePeriodBackupPreview()} disabled={!validPeriodSelection || isGeneratingBackup || (!periodBackupPreview && !validPeriodSelection)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white transition hover:bg-[#1a6a76] disabled:cursor-wait disabled:opacity-60" data-testid="button-generate-monthly-backup">
+              <button type="button" onClick={() => void exportPeriodReport('csv')} disabled={!validPeriodSelection || isExporting} className="h-10 rounded-xl border border-[#d0e8ec] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink)] disabled:opacity-50" data-testid="button-export-period-csv">Baixar CSV</button>
+              <button type="button" onClick={() => void exportPeriodReport('xlsx')} disabled={!validPeriodSelection || isExporting} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white transition hover:bg-[var(--z3-cyan-ink)] disabled:cursor-wait disabled:opacity-60" data-testid="button-export-period-xlsx">{isExporting ? 'Atualizando…' : 'Baixar Excel'}</button>
+            </> : <button type="button" onClick={periodBackupPreview ? downloadPeriodBackupPreview : () => void generatePeriodBackupPreview()} disabled={!validPeriodSelection || isGeneratingBackup || (!periodBackupPreview && !validPeriodSelection)} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white transition hover:bg-[var(--z3-cyan-ink)] disabled:cursor-wait disabled:opacity-60" data-testid="button-generate-monthly-backup">
               {isGeneratingBackup ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Download size={14} />}
               {isGeneratingBackup ? 'Conferindo…' : periodBackupPreview ? 'Baixar backup JSON' : 'Gerar prévia do backup'}
             </button>}
@@ -1683,11 +1683,11 @@ export default function SalesManagement() {
                   {Object.values(restorePreview.report.toInsert).reduce((sum, count) => sum + count, 0)} registros novos · {Object.values(restorePreview.report.identical).reduce((sum, count) => sum + count, 0)} idênticos · {restorePreview.report.conflicts.length} conflitos.
                 </p>
                 <p className="mt-2 text-xs leading-5 text-[#5a606d]">No mês: vendas {formatCents(restorePreview.salesCents)} · estornos {formatCents(restorePreview.refundsCents)} · após estornos {formatCents(restorePreview.salesCents - restorePreview.refundsCents)}.</p>
-                {restorePreview.report.dependencyMonths.length > 0 && <p className="mt-2 text-xs leading-5 text-[#1a717e]">Meses adicionais por dependência: {restorePreview.report.dependencyMonths.map(formatMonthKey).join(', ')}. As datas originais serão preservadas.</p>}
+                {restorePreview.report.dependencyMonths.length > 0 && <p className="mt-2 text-xs leading-5 text-[var(--z3-cyan-ink)]">Meses adicionais por dependência: {restorePreview.report.dependencyMonths.map(formatMonthKey).join(', ')}. As datas originais serão preservadas.</p>}
                 {!('schemaVersion' in restorePreview.backup) && <p className="mt-2 text-xs text-[#85554e]">Formato legado: este arquivo não contém estornos nem o histórico completo. Apenas as informações presentes podem ser recuperadas.</p>}
               </div>
               {restorePreview.sales.length === 0
-                ? <p className="rounded-xl border border-dashed border-[#d4e7ea] px-3.5 py-3 text-xs text-[#6a6e79]" data-testid="status-restore-preview-empty">Este backup não contém lançamentos.</p>
+                ? <p className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] px-3.5 py-3 text-xs text-[#6a6e79]" data-testid="status-restore-preview-empty">Este backup não contém lançamentos.</p>
                 : <ul className="max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-[#ebecef] p-3 text-[11px] text-[#5a606d]" aria-label="Prévia dos lançamentos">
                   {restorePreview.sales.slice(0, 5).map((sale) => <li key={sale.id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{formatDate(sale.saleDate)} · {sale.productName}{sale.scope === 'dependency' ? ' (dependência)' : ''}</span><span className="shrink-0 font-semibold tabular-nums">{formatCents(sale.totalCents)}</span></li>)}
                   {restorePreview.sales.length > 5 && <li className="pt-1 text-[#848891]">e mais {restorePreview.sales.length - 5} vendas…</li>}
@@ -1701,12 +1701,12 @@ export default function SalesManagement() {
               </p>
             </div>
           )}
-          {restoreResult && <div className="rounded-xl bg-[#eae4f7] px-3.5 py-3 text-xs leading-5 text-[#41257e]" role="status" data-testid="status-backup-restore-success">
+          {restoreResult && <div className="rounded-xl bg-[var(--z3-purple-soft)] px-3.5 py-3 text-xs leading-5 text-[var(--z3-purple-deep)]" role="status" data-testid="status-backup-restore-success">
             Backup de {formatBackupPeriod(restoreResult.period)} processado: {restoreResult.inserted.sales} vendas, {restoreResult.inserted.refunds} estornos, {restoreResult.inserted.goals} metas, {restoreResult.inserted.products} produtos e {restoreResult.inserted.histories} registros de histórico adicionados. {Object.values(restoreResult.identical).reduce((sum, count) => sum + count, 0)} idênticos ignorados; {restoreResult.conflicts.length} conflitos mantiveram os dados atuais.
           </div>}
           <DialogFooter className="gap-2">
             <button type="button" onClick={() => setRestoreDialogOpen(false)} disabled={restoreBackup.isPending} className="h-10 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] transition hover:bg-[#f6fafa] disabled:opacity-50" data-testid="button-cancel-backup-restore">{restoreResult ? 'Concluir' : 'Cancelar'}</button>
-            {!restoreResult && <button type="button" onClick={() => void confirmBackupRestore()} disabled={!restorePreview || restorePreview.report.blocked || restoreBackup.isPending || isPreviewingRestore} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white transition hover:bg-[#1a6a76] disabled:cursor-wait disabled:opacity-60" data-testid="button-confirm-backup-restore">
+            {!restoreResult && <button type="button" onClick={() => void confirmBackupRestore()} disabled={!restorePreview || restorePreview.report.blocked || restoreBackup.isPending || isPreviewingRestore} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white transition hover:bg-[var(--z3-cyan-ink)] disabled:cursor-wait disabled:opacity-60" data-testid="button-confirm-backup-restore">
               {restoreBackup.isPending && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
               {restoreBackup.isPending ? 'Restaurando…' : 'Confirmar restauração'}
             </button>}
@@ -1725,35 +1725,35 @@ export default function SalesManagement() {
               <label className="block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]">Buscar produto
                 <div className="relative mt-1.5">
                   <Search size={15} className="absolute left-3 top-3 text-[#9195a0]" />
-                  <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Nome do produto" data-testid="input-search-products" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] pl-9 pr-3 text-sm text-[#32363e] outline-none focus:border-[#217684]" />
+                  <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Nome do produto" data-testid="input-search-products" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] pl-9 pr-3 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                 </div>
               </label>
               <div className="mt-3 max-h-[330px] space-y-2 overflow-y-auto pr-1">
                 {isProductsLoading ? <div className="space-y-2" data-testid="status-products-loading"><div className="skeleton h-14 rounded-xl" /><div className="skeleton h-14 rounded-xl" /></div>
-                  : isProductsError ? <div className="rounded-xl border border-dashed border-[#d4e7ea] p-4 text-center text-xs text-[#7b7f89]" data-testid="status-products-error"><p>Não foi possível carregar os produtos.</p><button type="button" onClick={() => void refetchProducts()} className="mt-2 font-bold text-[#1a6a76] underline" data-testid="button-retry-products">Tentar novamente</button></div>
+                  : isProductsError ? <div className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-4 text-center text-xs text-[#7b7f89]" data-testid="status-products-error"><p>Não foi possível carregar os produtos.</p><button type="button" onClick={() => void refetchProducts()} className="mt-2 font-bold text-[var(--z3-cyan-ink)] underline" data-testid="button-retry-products">Tentar novamente</button></div>
                     : visibleProducts.length ? visibleProducts.map((product) => <article key={product.id} className="flex items-center gap-3 rounded-xl border border-[#ebecef] px-3 py-2.5" data-testid={`row-product-${product.id}`}>
                       <span className={`h-2 w-2 shrink-0 rounded-full ${product.isActive ? 'bg-[#6338bf]' : 'bg-[#a4a7af]'}`} aria-label={product.isActive ? 'Ativo' : 'Inativo'} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold text-[#3c4049]" data-testid={`text-product-name-${product.id}`}>{product.name}</p>
                         <p className="mt-0.5 text-[10px] text-[#848891]">{formatCents(product.suggestedPriceCents)} · {product.isActive ? 'Ativo' : 'Inativo'} · {product.modalityId ? occupancyModalities?.find((modality) => modality.id === product.modalityId)?.name ?? 'Modalidade não encontrada' : 'Não classificado'}</p>
                       </div>
-                      <button type="button" onClick={() => editProduct(product)} aria-label={`Editar produto ${product.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#6d7586] hover:bg-[#ecf6f8] hover:text-[#1a6a76]" data-testid={`button-edit-product-${product.id}`}><Edit3 size={15} /></button>
+                      <button type="button" onClick={() => editProduct(product)} aria-label={`Editar produto ${product.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#6d7586] hover:bg-[#ecf6f8] hover:text-[var(--z3-cyan-ink)]" data-testid={`button-edit-product-${product.id}`}><Edit3 size={15} /></button>
                       {product.isActive && <button type="button" onClick={() => { setDeactivatingProduct(product); setDeactivationError(''); setProductFeedback(null); }} aria-label={`Inativar produto ${product.name}`} title="Inativar produto" disabled={busy} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#a0584f] hover:bg-[#fff0ed] disabled:opacity-50" data-testid={`button-deactivate-product-${product.id}`}><Power size={15} /></button>}
-                    </article>) : <div className="rounded-xl border border-dashed border-[#d4e7ea] p-5 text-center text-xs text-[#7b7f89]" data-testid="status-products-empty">{products.length ? 'Nenhum produto encontrado.' : 'Nenhum produto cadastrado ainda.'}</div>}
+                    </article>) : <div className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-5 text-center text-xs text-[#7b7f89]" data-testid="status-products-empty">{products.length ? 'Nenhum produto encontrado.' : 'Nenhum produto cadastrado ainda.'}</div>}
               </div>
             </section>
             <section className="rounded-2xl bg-[#f6fafa] p-4">
               <h3 className="text-sm font-bold text-[#3c4049]">{editingProduct ? 'Editar produto' : 'Cadastrar produto'}</h3>
               <Form {...productForm}>
                 <form onSubmit={productForm.handleSubmit(saveProduct)} className="mt-3 space-y-3">
-                  <FormField name="name" render={({ field }) => <FormItem className="space-y-1.5"><FormLabel className="text-[11px] font-bold text-[#5f6470]">Nome do produto</FormLabel><FormControl><input {...field} maxLength={120} placeholder="Ex.: Plano Essencial" data-testid="input-product-name" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[#217684]" /></FormControl><FormMessage className="text-[11px]" /></FormItem>} />
-                  <FormField name="suggestedPrice" render={({ field }) => <FormItem className="space-y-1.5"><FormLabel className="text-[11px] font-bold text-[#5f6470]">Preço sugerido</FormLabel><FormControl><input {...field} inputMode="decimal" placeholder="0,00" data-testid="input-product-suggested-price" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[#217684]" /></FormControl><FormMessage className="text-[11px]" /></FormItem>} />
-                  <FormField name="modalityId" render={({ field }) => <FormItem className="space-y-1.5"><FormLabel className="text-[11px] font-bold text-[#5f6470]">Modalidade associada (opcional)</FormLabel><FormControl><select {...field} data-testid="select-product-modality" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[#217684]"><option value="">Sem vínculo · Não classificado</option>{(occupancyModalities ?? []).map((modality) => <option key={modality.id} value={modality.id}>{modality.name}</option>)}</select></FormControl><p className="text-[10px] leading-4 text-[#848891]">A modalidade é vinculada manualmente; o sistema não a deduz pelo nome do produto.</p>{areModalitiesError && <p role="alert" className="text-[10px] text-[#9c483f]">Não foi possível carregar as modalidades. <button type="button" onClick={() => void refetchModalities()} className="font-bold underline" data-testid="button-retry-product-modalities">Tentar novamente</button></p>}{areModalitiesLoading && <p className="text-[10px] text-[#848891]">Carregando modalidades…</p>}</FormItem>} />
-                  <FormField name="isActive" render={({ field }) => <FormItem className="flex items-center justify-between rounded-xl border border-[#e6e7ea] bg-white px-3.5 py-3"><div><FormLabel className="text-xs font-bold text-[#454954]">Produto ativo</FormLabel><p className="mt-0.5 text-[10px] text-[#848891]">Produtos inativos não aparecem em novas vendas.</p></div><FormControl><input type="checkbox" checked={field.value} onChange={field.onChange} data-testid="input-product-active" className="h-5 w-5 accent-[#1a717e]" /></FormControl></FormItem>} />
-                  {productFeedback && <p role={productFeedback.type === 'error' ? 'alert' : 'status'} className={`rounded-xl px-3 py-2.5 text-[11px] font-semibold ${productFeedback.type === 'error' ? 'bg-[#fff0ed] text-[#9c483f]' : 'bg-[#eae4f7] text-[#41257e]'}`} data-testid={`status-product-${productFeedback.type}`}>{productFeedback.message}</p>}
+                  <FormField name="name" render={({ field }) => <FormItem className="space-y-1.5"><FormLabel className="text-[11px] font-bold text-[#5f6470]">Nome do produto</FormLabel><FormControl><input {...field} maxLength={120} placeholder="Ex.: Plano Essencial" data-testid="input-product-name" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" /></FormControl><FormMessage className="text-[11px]" /></FormItem>} />
+                  <FormField name="suggestedPrice" render={({ field }) => <FormItem className="space-y-1.5"><FormLabel className="text-[11px] font-bold text-[#5f6470]">Preço sugerido</FormLabel><FormControl><input {...field} inputMode="decimal" placeholder="0,00" data-testid="input-product-suggested-price" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" /></FormControl><FormMessage className="text-[11px]" /></FormItem>} />
+                  <FormField name="modalityId" render={({ field }) => <FormItem className="space-y-1.5"><FormLabel className="text-[11px] font-bold text-[#5f6470]">Modalidade associada (opcional)</FormLabel><FormControl><select {...field} data-testid="select-product-modality" className="h-11 w-full rounded-xl border border-[#e3e5e8] bg-white px-3.5 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]"><option value="">Sem vínculo · Não classificado</option>{(occupancyModalities ?? []).map((modality) => <option key={modality.id} value={modality.id}>{modality.name}</option>)}</select></FormControl><p className="text-[10px] leading-4 text-[#848891]">A modalidade é vinculada manualmente; o sistema não a deduz pelo nome do produto.</p>{areModalitiesError && <p role="alert" className="text-[10px] text-[#9c483f]">Não foi possível carregar as modalidades. <button type="button" onClick={() => void refetchModalities()} className="font-bold underline" data-testid="button-retry-product-modalities">Tentar novamente</button></p>}{areModalitiesLoading && <p className="text-[10px] text-[#848891]">Carregando modalidades…</p>}</FormItem>} />
+                  <FormField name="isActive" render={({ field }) => <FormItem className="flex items-center justify-between rounded-xl border border-[#e6e7ea] bg-white px-3.5 py-3"><div><FormLabel className="text-xs font-bold text-[#454954]">Produto ativo</FormLabel><p className="mt-0.5 text-[10px] text-[#848891]">Produtos inativos não aparecem em novas vendas.</p></div><FormControl><input type="checkbox" checked={field.value} onChange={field.onChange} data-testid="input-product-active" className="h-5 w-5 accent-[var(--z3-cyan-ink)]" /></FormControl></FormItem>} />
+                  {productFeedback && <p role={productFeedback.type === 'error' ? 'alert' : 'status'} className={`rounded-xl px-3 py-2.5 text-[11px] font-semibold ${productFeedback.type === 'error' ? 'bg-[#fff0ed] text-[#9c483f]' : 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]'}`} data-testid={`status-product-${productFeedback.type}`}>{productFeedback.message}</p>}
                   <div className="flex gap-2">
                     {editingProduct && <button type="button" onClick={() => { setEditingProduct(null); pendingProductKey.current = null; productForm.reset({ name: '', suggestedPrice: '', modalityId: '', isActive: true }); }} className="h-10 rounded-xl border border-[#e0e2e6] px-3 text-xs font-bold text-[#6a6e79]" data-testid="button-cancel-product-edit">Cancelar edição</button>}
-                    <button type="submit" disabled={busy} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-3 text-xs font-bold text-white transition hover:bg-[#1a6a76] disabled:opacity-60" data-testid="button-save-product">
+                    <button type="submit" disabled={busy} className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-3 text-xs font-bold text-white transition hover:bg-[var(--z3-cyan-ink)] disabled:opacity-60" data-testid="button-save-product">
                       {createProduct.isPending || updateProduct.isPending ? 'Salvando…' : editingProduct ? 'Salvar alterações' : <><PackagePlus size={14} /> Cadastrar produto</>}
                     </button>
                   </div>
@@ -1788,16 +1788,16 @@ export default function SalesManagement() {
             <DialogDescription className="text-xs leading-5 text-[#7b808b]">Identificamos cliente, data, plano/produto e valor. Colunas extras são ignoradas; produtos novos só entram no cadastro depois da confirmação.</DialogDescription>
           </DialogHeader>
           {importError && <p className="rounded-xl bg-[#fff0ed] px-3.5 py-2.5 text-xs font-semibold text-[#9c483f]" role="alert" data-testid="status-import-error">{importError}</p>}
-          {importFeedback && <p role="status" className="rounded-xl bg-[#eae4f7] px-3.5 py-2.5 text-xs text-[#41257e]">{importFeedback}</p>}
-          {!importWorkspace ? <div className="rounded-2xl border border-dashed border-[#d4e7ea] p-6 text-center">
-            <FileSpreadsheet className="mx-auto text-[#1a717e]" size={24} />
+          {importFeedback && <p role="status" className="rounded-xl bg-[var(--z3-purple-soft)] px-3.5 py-2.5 text-xs text-[var(--z3-purple-deep)]">{importFeedback}</p>}
+          {!importWorkspace ? <div className="rounded-2xl border border-dashed border-[var(--z3-cyan-line)] p-6 text-center">
+            <FileSpreadsheet className="mx-auto text-[var(--z3-cyan-ink)]" size={24} />
             <p className="mt-3 text-sm font-bold text-[#3c4049]">Selecione um arquivo CSV ou XLSX</p>
             <p className="mt-1 text-xs text-[#7b7f89]">Lemos todas as abas e evitamos repetir o mesmo arquivo. XLS e outros formatos não são aceitos.</p>
             <button type="button" onClick={() => importFileRef.current?.click()} className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-[#571bda] px-4 text-xs font-extrabold text-[#331d63]" data-testid="button-select-import-file"><Upload size={14} /> Escolher arquivo</button>
           </div> : <>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6fafa] px-3.5 py-3">
               <div className="min-w-0"><p className="truncate text-sm font-bold text-[#3c4049]" data-testid="text-import-filename">{importWorkspace.filename}</p><p className="mt-0.5 text-[10px] text-[#7b7f89]">{importWorkspace.sheets.length} aba(s) · hash SHA-256 do arquivo original.</p></div>
-              <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-[#1a5d68]" data-testid="text-import-valid-count">
+              <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-[var(--z3-cyan-ink-strong)]" data-testid="text-import-valid-count">
                 {candidateImportCount} candidatos = {readyImportCount} prontos + {pendingImportCount} pendentes + {alreadyImportedCount} já importados.
                 {' '}{selectedImportLines.length} selecionados · {importTotalLabel}
               </span>
@@ -1819,7 +1819,7 @@ export default function SalesManagement() {
                           : item),
                       } : current)}
                       data-testid={`checkbox-import-sheet-${sheetIndex}`}
-                      className="h-4 w-4 accent-[#1a717e]"
+                      className="h-4 w-4 accent-[var(--z3-cyan-ink)]"
                     />
                     {sheet.name}
                     {sheet.hidden && <span className="rounded-full bg-[#e9ecf2] px-2 py-0.5 text-[9px] font-bold text-[#805824]">Oculta</span>}
@@ -1863,7 +1863,7 @@ export default function SalesManagement() {
                           } : current);
                         }}
                         data-testid={`select-import-map-${sheetIndex}-${blockIndex}-${field}`}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#e3e5e8] bg-white px-2 text-xs font-medium text-[#3f444e] outline-none focus:border-[#217684]"
+                        className="mt-1 h-9 w-full rounded-lg border border-[#e3e5e8] bg-white px-2 text-xs font-medium text-[#3f444e] outline-none focus:border-[var(--z3-cyan-ink)]"
                       >
                         <option value="">{field === 'saleDate' || field === 'totalAmount' ? 'Não identificada — salvar pendente' : 'Não mapear'}</option>
                         {block.columns.map((column) => <option key={column.index} value={column.index}>{column.label}</option>)}
@@ -1900,7 +1900,7 @@ export default function SalesManagement() {
                     const duplicateNotices = importDuplicateNotices.get(line.key) ?? [];
                     return <tr key={line.key} className={line.value ? 'bg-white' : 'bg-[#fffaf9]'} data-testid={`row-import-${idSuffix}`}>
                       <td className="px-3 py-2.5">
-                        <input type="checkbox" disabled={line.kind === 'auxiliary' || line.alreadyImported || busy} checked={line.kind !== 'auxiliary' && !line.alreadyImported && line.sheetSelected && !excluded} onChange={(event) => setImportRowIncluded(line.key, event.target.checked)} aria-label={`${duplicateNotices.length ? 'Importar mesmo assim' : 'Incluir'} linha ${line.sourceRow} da aba ${line.sourceSheet}`} data-testid={`checkbox-import-include-${idSuffix}`} className="h-4 w-4 accent-[#1a717e]" />
+                        <input type="checkbox" disabled={line.kind === 'auxiliary' || line.alreadyImported || busy} checked={line.kind !== 'auxiliary' && !line.alreadyImported && line.sheetSelected && !excluded} onChange={(event) => setImportRowIncluded(line.key, event.target.checked)} aria-label={`${duplicateNotices.length ? 'Importar mesmo assim' : 'Incluir'} linha ${line.sourceRow} da aba ${line.sourceSheet}`} data-testid={`checkbox-import-include-${idSuffix}`} className="h-4 w-4 accent-[var(--z3-cyan-ink)]" />
                       </td>
                       <td className="px-3 py-2.5 text-[#454954]">{line.sourceSheet} · {line.sourceRow}{line.source.hidden && <span className="block text-[9px]">Linha oculta/filtro — conteúdo incluído</span>}</td>
                       <td className="px-3 py-2.5 text-[#454954]">{line.preview.customerName || '—'}</td>
@@ -1913,13 +1913,13 @@ export default function SalesManagement() {
                           ? <span className="text-[10px] text-[#7b7f89]">Aba fora da seleção</span>
                           : excluded
                             ? <span className="text-[10px] font-semibold text-[#7b7f89]">Linha desmarcada</span>
-                            : <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${line.value ? 'bg-[#eae4f7] text-[#41257e]' : 'bg-[#fff0ed] text-[#9c483f]'}`} data-testid={`status-import-row-${idSuffix}`}>
+                            : <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${line.value ? 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]' : 'bg-[#fff0ed] text-[#9c483f]'}`} data-testid={`status-import-row-${idSuffix}`}>
                                {line.needsVerification ? 'Informações pendentes de verificação' : 'Pronta para importar'}
                             </span>}
                         {duplicateNotices.length > 0 && <div role="status" aria-live="polite" className="mt-1.5 rounded-lg border border-[#f1dfb8] bg-[#f3f4f7] px-2 py-1.5 text-[9px] leading-3.5 text-[#775624]" data-testid={`status-import-possible-duplicate-${idSuffix}`}>
                           <strong className="block">⚠ Possível venda duplicada</strong>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            <button type="button" aria-pressed={!excluded} disabled={busy} onClick={() => setImportRowIncluded(line.key, true)} className={`rounded-md px-2 py-1 font-bold ${excluded ? 'bg-white text-[#775624]' : 'bg-[#1a717e] text-white'}`} data-testid={`button-import-duplicate-keep-${idSuffix}`}>Importar mesmo assim</button>
+                            <button type="button" aria-pressed={!excluded} disabled={busy} onClick={() => setImportRowIncluded(line.key, true)} className={`rounded-md px-2 py-1 font-bold ${excluded ? 'bg-white text-[#775624]' : 'bg-[var(--z3-cyan-ink)] text-white'}`} data-testid={`button-import-duplicate-keep-${idSuffix}`}>Importar mesmo assim</button>
                             <button type="button" aria-pressed={excluded} disabled={busy} onClick={() => setImportRowIncluded(line.key, false)} className={`rounded-md px-2 py-1 font-bold ${excluded ? 'bg-[#775624] text-white' : 'bg-white text-[#775624]'}`} data-testid={`button-import-duplicate-ignore-${idSuffix}`}>Ignorar esta linha</button>
                           </div>
                         </div>}
@@ -1936,7 +1936,7 @@ export default function SalesManagement() {
           </>}
           <DialogFooter className="gap-2">
             <button type="button" onClick={() => { setImportOpen(false); setImportWorkspace(null); setImportError(''); }} disabled={importSales.isPending} className="h-10 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa] disabled:opacity-50" data-testid="button-cancel-import">Cancelar</button>
-            {importWorkspace && <button type="button" onClick={() => void commitImport()} disabled={(!validImportRows.length && !pendingImportRows.length) || importTotalTooLarge || importOverLimit || importMappingIncomplete || busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white hover:bg-[#1a6a76] disabled:opacity-55" data-testid="button-confirm-import">
+            {importWorkspace && <button type="button" onClick={() => void commitImport()} disabled={(!validImportRows.length && !pendingImportRows.length) || importTotalTooLarge || importOverLimit || importMappingIncomplete || busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white hover:bg-[var(--z3-cyan-ink)] disabled:opacity-55" data-testid="button-confirm-import">
               {importSales.isPending ? 'Importando…' : <><Check size={14} /> Confirmar vendas e pendências</>}
             </button>}
           </DialogFooter>
@@ -1950,11 +1950,11 @@ export default function SalesManagement() {
             <DialogDescription className="text-xs leading-5 text-[#7b808b]">Escolha uma venda ativa. O valor registrado não pode ultrapassar o saldo disponível e ficará vinculado ao histórico original.</DialogDescription>
           </DialogHeader>
           {isRefundCandidatesLoading ? <div className="skeleton h-14 rounded-xl" aria-label="Carregando vendas com saldo" data-testid="status-refund-candidates-loading" />
-            : isRefundCandidatesError ? <div className="rounded-xl border border-dashed border-[#d4e7ea] p-4 text-center text-xs text-[#7b7f89]" role="alert" data-testid="status-refund-candidates-error"><p>Não foi possível buscar vendas com saldo disponível.</p><button type="button" onClick={() => void refetchRefundCandidates()} className="mt-2 font-bold text-[#1a6a76] underline" data-testid="button-retry-refund-candidates">Tentar novamente</button></div>
-              : !refundCandidates?.length ? <p className="rounded-xl border border-dashed border-[#d4e7ea] px-3.5 py-5 text-center text-xs text-[#7b7f89]" data-testid="status-refund-candidates-empty">{refundError || 'Não há vendas ativas com saldo disponível para estorno.'}</p>
+            : isRefundCandidatesError ? <div className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-4 text-center text-xs text-[#7b7f89]" role="alert" data-testid="status-refund-candidates-error"><p>Não foi possível buscar vendas com saldo disponível.</p><button type="button" onClick={() => void refetchRefundCandidates()} className="mt-2 font-bold text-[var(--z3-cyan-ink)] underline" data-testid="button-retry-refund-candidates">Tentar novamente</button></div>
+              : !refundCandidates?.length ? <p className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] px-3.5 py-5 text-center text-xs text-[#7b7f89]" data-testid="status-refund-candidates-empty">{refundError || 'Não há vendas ativas com saldo disponível para estorno.'}</p>
                 : <form onSubmit={(event) => void submitRefund(event)} className="space-y-3.5" data-testid="form-create-refund">
                   <label className="block text-[10px] font-bold text-[#5f6470]">Venda original
-                    <select value={refundSaleId} onChange={(event) => { setRefundSaleId(event.target.value); setRefundError(''); }} required data-testid="select-refund-sale" className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium text-[#32363e] outline-none focus:border-[#217684]">
+                    <select value={refundSaleId} onChange={(event) => { setRefundSaleId(event.target.value); setRefundError(''); }} required data-testid="select-refund-sale" className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]">
                       <option value="" disabled>Selecione uma venda</option>
                       {refundCandidates.map((candidate) => <option key={candidate.saleId} value={candidate.saleId}>{formatDate(candidate.saleDate)} · {candidate.productName} · disponível {formatCents(candidate.remainingCents)}</option>)}
                     </select>
@@ -1962,19 +1962,19 @@ export default function SalesManagement() {
                   {selectedRefundCandidate && <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#f6fafa] px-3.5 py-3" data-testid="panel-refund-sale-balance">
                     <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Original</p><p className="mt-1 text-xs font-extrabold tabular-nums text-[#3c4049]" data-testid="text-refund-sale-total">{formatCents(selectedRefundCandidate.totalCents)}</p></div>
                     <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Já estornado</p><p className="mt-1 text-xs font-extrabold tabular-nums text-[#3c4049]" data-testid="text-refund-sale-refunded">{formatCents(selectedRefundCandidate.refundedCents)}</p></div>
-                    <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Disponível</p><p className="mt-1 text-xs font-extrabold tabular-nums text-[#41257e]" data-testid="text-refund-sale-remaining">{formatCents(selectedRefundCandidate.remainingCents)}</p></div>
+                    <div><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#797e8b]">Disponível</p><p className="mt-1 text-xs font-extrabold tabular-nums text-[var(--z3-purple-deep)]" data-testid="text-refund-sale-remaining">{formatCents(selectedRefundCandidate.remainingCents)}</p></div>
                   </div>}
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block text-[10px] font-bold text-[#5f6470]">Data do estorno
-                      <input type="date" value={refundDate} min={selectedRefundCandidate?.saleDate.slice(0, 10)} onChange={(event) => { setRefundDate(event.target.value); setRefundError(''); }} required data-testid="input-refund-date" className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium text-[#32363e] outline-none focus:border-[#217684]" />
+                      <input type="date" value={refundDate} min={selectedRefundCandidate?.saleDate.slice(0, 10)} onChange={(event) => { setRefundDate(event.target.value); setRefundError(''); }} required data-testid="input-refund-date" className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                     </label>
                     <label className="block text-[10px] font-bold text-[#5f6470]">Valor
-                      <input type="text" inputMode="decimal" value={refundAmount} onChange={(event) => { setRefundAmount(event.target.value); setRefundError(''); }} required placeholder="0,00" data-testid="input-refund-amount" className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium text-[#32363e] outline-none focus:border-[#217684]" />
+                      <input type="text" inputMode="decimal" value={refundAmount} onChange={(event) => { setRefundAmount(event.target.value); setRefundError(''); }} required placeholder="0,00" data-testid="input-refund-amount" className="mt-1.5 h-11 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3 text-sm font-medium text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                     </label>
                   </div>
                   {refundAmountCents !== null && selectedRefundCandidate && refundAmountCents > selectedRefundCandidate.remainingCents && <p className="text-[10px] font-semibold text-[#9c483f]" data-testid="status-refund-amount-limit">O valor não pode passar do saldo disponível de {formatCents(selectedRefundCandidate.remainingCents)}.</p>}
                   <label className="block text-[10px] font-bold text-[#5f6470]">Motivo
-                    <textarea value={refundReason} onChange={(event) => { setRefundReason(event.target.value); setRefundError(''); }} maxLength={500} rows={3} required placeholder="Descreva o motivo do estorno" data-testid="input-refund-reason" className="mt-1.5 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 py-3 text-sm font-normal text-[#32363e] outline-none focus:border-[#217684]" />
+                    <textarea value={refundReason} onChange={(event) => { setRefundReason(event.target.value); setRefundError(''); }} maxLength={500} rows={3} required placeholder="Descreva o motivo do estorno" data-testid="input-refund-reason" className="mt-1.5 w-full rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 py-3 text-sm font-normal text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" />
                   </label>
                   <p className="text-[10px] text-[#848891]">{refundReason.trim().length}/500 caracteres. Data, valor e motivo são registrados no histórico.</p>
                   {refundError && <p className="rounded-xl bg-[#fff0ed] px-3.5 py-2.5 text-xs font-semibold text-[#9c483f]" role="alert" data-testid="status-refund-error">{refundError}</p>}
@@ -2034,12 +2034,12 @@ export default function SalesManagement() {
           </p>}
           {cancellationStep && <>
             <label className="block text-[11px] font-bold text-[#5f6470]">Motivo do cancelamento
-              <textarea value={cancellationReason} onChange={(event) => setCancellationReason(event.target.value)} maxLength={500} rows={4} placeholder="Descreva o motivo" data-testid="input-cancellation-reason" className="mt-1.5 block w-full max-w-full resize-y rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 py-3 text-sm font-normal text-[#32363e] outline-none focus:border-[#217684]" />
+              <textarea value={cancellationReason} onChange={(event) => setCancellationReason(event.target.value)} maxLength={500} rows={4} placeholder="Descreva o motivo" data-testid="input-cancellation-reason" className="mt-1.5 block w-full max-w-full resize-y rounded-xl border border-[#e3e5e8] bg-[#fbfdfd] px-3.5 py-3 text-sm font-normal text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" />
             </label>
             <p className="break-words text-[10px] text-[#848891]">{cancellationReason.trim().length}/500 caracteres. O motivo ficará visível no histórico.</p>
             {cancellationError && <p className="break-words rounded-xl bg-[#fff0ed] px-3.5 py-2.5 text-xs font-semibold text-[#9c483f]" role="alert" data-testid="status-cancellation-error">{cancellationError}</p>}
             <DialogFooter className="w-full min-w-0 gap-2 sm:flex-row sm:space-x-0">
-              {cancellationConflict && <button type="button" onClick={async () => { await Promise.all([refetchHistory(), refetchSales()]); setCancelling(null); setCancellationStep(false); setCancellationError(''); setCancellationConflict(false); }} className="h-10 w-full rounded-xl border border-[#d4e7ea] px-4 text-xs font-bold text-[#1a5d68] hover:bg-[#f4f9fa] sm:w-auto" data-testid="button-refresh-cancel-conflict">Atualizar venda</button>}
+              {cancellationConflict && <button type="button" onClick={async () => { await Promise.all([refetchHistory(), refetchSales()]); setCancelling(null); setCancellationStep(false); setCancellationError(''); setCancellationConflict(false); }} className="h-10 w-full rounded-xl border border-[var(--z3-cyan-line)] px-4 text-xs font-bold text-[var(--z3-cyan-ink-strong)] hover:bg-[#f4f9fa] sm:w-auto" data-testid="button-refresh-cancel-conflict">Atualizar venda</button>}
               <button type="button" onClick={() => { setCancellationStep(false); setCancellationError(''); setCancellationConflict(false); }} disabled={cancelSale.isPending} className="h-10 w-full rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa] sm:w-auto" data-testid="button-cancel-cancellation">Voltar às opções</button>
               <button type="button" onClick={() => void confirmCancellation()} disabled={!cancellationReason.trim() || cancellationReason.trim().length > 500 || busy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#a84940] px-4 text-sm font-bold text-white hover:bg-[#963c35] disabled:opacity-55 sm:w-auto" data-testid="button-confirm-cancellation">
                 {cancelSale.isPending ? 'Cancelando…' : <><X size={14} /> Confirmar cancelamento</>}
@@ -2138,7 +2138,7 @@ function SaleRow({ sale, onEdit, onHistory, onCancel, busy }: { sale: Sale; onEd
       </div>
       <div className="col-span-2 min-w-0">
         <span className={labelClass}>Setor / modalidade atual</span>
-        <p className="break-words [overflow-wrap:anywhere] text-[11px] font-semibold text-[#1a5d68]" data-testid={`text-sale-modality-${sale.id}`}>
+        <p className="break-words [overflow-wrap:anywhere] text-[11px] font-semibold text-[var(--z3-cyan-ink-strong)]" data-testid={`text-sale-modality-${sale.id}`}>
           {sectorLabel}
         </p>
       </div>
@@ -2146,7 +2146,7 @@ function SaleRow({ sale, onEdit, onHistory, onCancel, busy }: { sale: Sale; onEd
         <span className={labelClass}>Cliente</span>
         {sale.customerName?.trim()
           ? <Link href={customerHref(sale.customerName)} className="break-words [overflow-wrap:anywhere] text-[11px] font-semibold text-[var(--z3-cyan-ink)] underline decoration-[var(--z3-cyan)]/40 underline-offset-2 hover:decoration-[var(--z3-cyan)]" title="Ver todas as compras deste cliente" data-testid={`text-sale-customer-name-${sale.id}`}>{customerDisplayName(sale.customerName)}</Link>
-          : <p className="break-words [overflow-wrap:anywhere] text-[11px] font-medium text-[#1a5d68]" data-testid={`text-sale-customer-name-${sale.id}`}>Não informado</p>}
+          : <p className="break-words [overflow-wrap:anywhere] text-[11px] font-medium text-[var(--z3-cyan-ink-strong)]" data-testid={`text-sale-customer-name-${sale.id}`}>Não informado</p>}
       </div>
       <div className="min-w-0">
         <span className={labelClass}>Quantidade</span>
@@ -2158,7 +2158,7 @@ function SaleRow({ sale, onEdit, onHistory, onCancel, busy }: { sale: Sale; onEd
       </div>
       <div className="min-w-0">
         <span className={labelClass}>Situação</span>
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${cancelled ? 'bg-[#edeef1] text-[#656B79]' : 'bg-[#eae4f7] text-[#41257e]'}`} data-testid={`status-sale-${sale.id}`}>{cancelled ? 'Cancelada' : 'Ativa'}</span>
+        <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${cancelled ? 'bg-[#edeef1] text-[#656B79]' : 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]'}`} data-testid={`status-sale-${sale.id}`}>{cancelled ? 'Cancelada' : 'Ativa'}</span>
       </div>
     </div>
     {needsVerification && <p className="mt-3 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-lg bg-[#f1f3f6] px-2.5 py-1.5 text-[10px] font-semibold text-[#805824]" role="status" data-testid={`status-sale-review-${sale.id}`}><CircleHelp size={12} /> Informações pendentes de verificação: {verificationIssues.join(' e ')}{!cancelled && ' · use Editar para completar.'}</p>}
@@ -2168,9 +2168,9 @@ function SaleRow({ sale, onEdit, onHistory, onCancel, busy }: { sale: Sale; onEd
       {cancelled && sale.cancellationReason && <p className="break-words [overflow-wrap:anywhere] text-[10px] leading-4 text-[#9a625b]" data-testid={`text-sale-cancellation-reason-${sale.id}`}><span className="font-bold">Motivo:</span> {sale.cancellationReason}</p>}
     </div>}
     <div className="mt-3 flex min-w-0 flex-wrap items-center justify-end gap-1 border-t border-[#ecedef] pt-2">
-      <button type="button" onClick={onHistory} aria-label={`Ver histórico da venda ${sale.productName}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#6d7586] transition hover:bg-[#ecf6f8] hover:text-[#1a6a76]" data-testid={`button-sale-history-${sale.id}`}><History size={15} /></button>
+      <button type="button" onClick={onHistory} aria-label={`Ver histórico da venda ${sale.productName}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#6d7586] transition hover:bg-[#ecf6f8] hover:text-[var(--z3-cyan-ink)]" data-testid={`button-sale-history-${sale.id}`}><History size={15} /></button>
       {!cancelled && <>
-        <button type="button" onClick={onEdit} disabled={busy} aria-label={`Editar venda ${sale.productName}`} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold text-[#6a6e79] transition hover:bg-[#eaf6f8] hover:text-[#1a6a76] disabled:opacity-40" data-testid={`button-edit-sale-${sale.id}`}><Edit3 size={14} className="shrink-0" /> Editar</button>
+        <button type="button" onClick={onEdit} disabled={busy} aria-label={`Editar venda ${sale.productName}`} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold text-[#6a6e79] transition hover:bg-[#eaf6f8] hover:text-[var(--z3-cyan-ink)] disabled:opacity-40" data-testid={`button-edit-sale-${sale.id}`}><Edit3 size={14} className="shrink-0" /> Editar</button>
         <button type="button" onClick={onCancel} disabled={busy} aria-label={`Cancelar venda ${sale.productName}`} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11px] font-bold text-[#757c8e] transition hover:bg-[#fff0ed] hover:text-[#a84940] disabled:opacity-40" data-testid={`button-cancel-sale-${sale.id}`}><X size={14} className="shrink-0" /> Cancelar</button>
       </>}
       {cancelled && <span className="px-2.5 py-2 text-[10px] font-medium text-[#848891]">Registro preservado</span>}
@@ -2209,12 +2209,12 @@ function SaleHistoryDialog({ sale, onClose }: { sale: Sale; onClose: () => void 
           Setor / modalidade atual: {sectorLabel}
           {sale.productResolution === 'ambiguous-name' && ' · vínculo ambíguo para revisão'}
         </p>
-        {sale.customerName && <p className="mt-1 text-xs font-semibold text-[#1a5d68]" data-testid="text-sale-history-customer-name">Nome: {sale.customerName}</p>}
+        {sale.customerName && <p className="mt-1 text-xs font-semibold text-[var(--z3-cyan-ink-strong)]" data-testid="text-sale-history-customer-name">Nome: {sale.customerName}</p>}
         <p className="mt-1 text-xs text-[#7b7f89]">{formatDate(sale.saleDate)} · {sale.quantity} un. · {formatCents(sale.totalCents)}</p>
         {sale.status === 'cancelled' && sale.cancellationReason && <p className="mt-2 text-xs text-[#9a625b]">Motivo do cancelamento: {sale.cancellationReason}</p>}
       </div>
       {isLoading ? <div className="space-y-2" aria-label="Carregando histórico" data-testid="status-sale-history-loading"><div className="skeleton h-14 rounded-xl" /><div className="skeleton h-14 rounded-xl" /></div>
-        : isError ? <div className="rounded-xl border border-dashed border-[#d4e7ea] p-4 text-center text-xs text-[#7b7f89]" role="alert" data-testid="status-sale-history-error"><p>Não foi possível carregar o histórico.</p><button type="button" onClick={() => void refetch()} className="mt-2 font-bold text-[#1a6a76] underline" data-testid="button-retry-sale-history">Tentar novamente</button></div>
+        : isError ? <div className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] p-4 text-center text-xs text-[#7b7f89]" role="alert" data-testid="status-sale-history-error"><p>Não foi possível carregar o histórico.</p><button type="button" onClick={() => void refetch()} className="mt-2 font-bold text-[var(--z3-cyan-ink)] underline" data-testid="button-retry-sale-history">Tentar novamente</button></div>
           : history?.length ? <ol className="max-h-72 space-y-2 overflow-y-auto" aria-label="Alterações da venda" data-testid="list-sale-history">
             {history.map((entry) => {
               const after = entry.afterData;
@@ -2228,7 +2228,7 @@ function SaleHistoryDialog({ sale, onClose }: { sale: Sale; onClose: () => void 
                 <p className="mt-1.5 text-[9px] text-[#9498a0]">Equipe autorizada</p>
               </li>;
             })}
-          </ol> : <p className="rounded-xl border border-dashed border-[#d4e7ea] px-3.5 py-4 text-center text-xs text-[#7b7f89]" data-testid="status-sale-history-empty">Nenhuma alteração registrada.</p>}
+          </ol> : <p className="rounded-xl border border-dashed border-[var(--z3-cyan-line)] px-3.5 py-4 text-center text-xs text-[#7b7f89]" data-testid="status-sale-history-empty">Nenhuma alteração registrada.</p>}
       <DialogFooter><button type="button" onClick={onClose} className="h-10 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa]" data-testid="button-close-sale-history">Fechar</button></DialogFooter>
     </DialogContent>
   </Dialog>;
@@ -2279,7 +2279,7 @@ function SalesPendingDraftDialog({
   }
 
   const labelClass = 'block text-[10px] font-bold uppercase tracking-[.08em] text-[#7b7f89]';
-  const fieldClass = 'mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-sm text-[#32363e] outline-none focus:border-[#217684]';
+  const fieldClass = 'mt-1 h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]';
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto border-[#e2e4e8] bg-[#fdfdfe] p-5 sm:rounded-[24px] md:p-6">
       <DialogHeader className="text-left">
@@ -2309,13 +2309,13 @@ function SalesPendingDraftDialog({
           </label>
         </div>
         <label className={labelClass}>Observações · opcional
-          <textarea value={notes} maxLength={1000} onChange={(event) => setNotes(event.target.value)} rows={3} className="mt-1 w-full resize-y rounded-xl border border-[#e3e5e8] bg-white px-3 py-2.5 text-sm text-[#32363e] outline-none focus:border-[#217684]" data-testid="input-pending-notes" />
+          <textarea value={notes} maxLength={1000} onChange={(event) => setNotes(event.target.value)} rows={3} className="mt-1 w-full resize-y rounded-xl border border-[#e3e5e8] bg-white px-3 py-2.5 text-sm text-[#32363e] outline-none focus:border-[var(--z3-cyan-ink)]" data-testid="input-pending-notes" />
         </label>
         {amount.trim() && parseBrlCents(amount) === null && <p className="rounded-lg bg-[#f1f3f6] px-3 py-2 text-[10px] font-semibold text-[#805824]" role="status">O valor ainda não é válido; será mantido como pendência e não entrará no faturamento.</p>}
         {error && <p className="rounded-lg bg-[#fff0ed] px-3 py-2 text-xs font-semibold text-[#9c483f]" role="alert" data-testid="status-pending-draft-error">{error}</p>}
         <DialogFooter className="gap-2">
           <button type="button" onClick={onClose} disabled={busy} className="h-10 rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] disabled:opacity-50" data-testid="button-cancel-pending-draft">Cancelar</button>
-          <button type="submit" disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white disabled:opacity-50" data-testid="button-save-pending-draft">
+          <button type="submit" disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white disabled:opacity-50" data-testid="button-save-pending-draft">
             {busy ? 'Salvando…' : 'Salvar pendência'}
           </button>
         </DialogFooter>

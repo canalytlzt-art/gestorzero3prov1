@@ -13,6 +13,11 @@
   --z3-cyan-hover: #23c9e6;
   --z3-cyan-strong: #039ab5;
   --z3-cyan-ink: #056f83; /* ciano legível sobre branco (≈ 5.7:1) */
+  --z3-cyan-ink-strong: #045566; /* hover/pressionado do ciano legível; títulos de seção */
+  --z3-cyan-line: #bfe8f1; /* borda de destaque ciano em superfícies claras */
+  --z3-purple-deep: #3d2394; /* texto roxo sobre roxo claro */
+  /* Assinatura da marca: ciano → roxo (barras finas, destaques, fios de cabeçalho). */
+  --z3-brand-gradient: linear-gradient(90deg, #04bedf 0%, #8455ea 100%);
   --z3-cyan-soft: #e3f7fb;
   --z3-purple: #8455ea;
   --z3-purple-ink: #6a3bd6; /* roxo legível sobre branco (≈ 6.3:1) */

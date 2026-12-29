@@ -257,7 +257,7 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
       <div className="flex max-h-[92dvh] flex-col">
         <DialogHeader className="border-b border-[#e8eaed] px-5 py-5 pr-12 sm:px-7">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#e7f6f8] text-[#1a717e]"><FileSpreadsheet size={18}/></span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]"><FileSpreadsheet size={18}/></span>
             <div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#848891]">Importação · etapa 3 de 6</p><DialogTitle className="mt-1 text-xl font-extrabold tracking-[-.04em]">Importar check-ins</DialogTitle>
               <DialogDescription id="occupancy-import-description" className="mt-1 text-xs leading-5 text-[#71757f]">A planilha é lida neste navegador. Os bytes não são enviados nem armazenados.</DialogDescription></div>
           </div>
@@ -266,7 +266,7 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
           <div className="space-y-5 p-4 sm:p-6">
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#c0dce0] bg-[#f8fcfc] px-4 py-5 text-center transition hover:bg-[#f1f8f9]">
               <input className="sr-only" type="file" accept=".xlsx,.csv" disabled={busy} onChange={(event) => void handleFile(event.target.files?.[0])} aria-label="Selecionar planilha XLSX ou CSV"/>
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-[#1a717e] shadow-sm"><Upload size={16}/></span>
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-[var(--z3-cyan-ink)] shadow-sm"><Upload size={16}/></span>
               <span className="mt-2 text-xs font-extrabold">{filename || "Selecionar arquivo XLSX ou CSV"}</span>
               <span className="mt-1 text-[10px] text-[#848891]">O arquivo permanece somente na memória desta sessão.</span>
             </label>
@@ -278,8 +278,8 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
               </div>
               <section className="rounded-2xl border border-[#e8eaed] bg-white p-4">
                 <div className="flex items-center justify-between gap-2"><div><h3 className="text-xs font-extrabold">Abas da planilha</h3><p className="mt-1 text-[10px] text-[#848891]">{parsed.sheets.length} abas · {parsed.blankCount} linhas vazias ignoradas</p></div></div>
-                <div className="mt-3 flex flex-wrap gap-2">{parsed.sheets.map((sheet) => <label key={sheet.name} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[11px] font-bold ${sheet.selected ? "border-[#278b9a] bg-[#f1f9fa] text-[#1a5d68]" : "border-[#e8e9ec] bg-[#fafafb] text-[#7d8189]"}`}>
-                  <input type="checkbox" checked={sheet.selected} onChange={() => toggleSheet(sheet.name)} className="accent-[#1a717e]"/>
+                <div className="mt-3 flex flex-wrap gap-2">{parsed.sheets.map((sheet) => <label key={sheet.name} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[11px] font-bold ${sheet.selected ? "border-[#278b9a] bg-[#f1f9fa] text-[var(--z3-cyan-ink-strong)]" : "border-[#e8e9ec] bg-[#fafafb] text-[#7d8189]"}`}>
+                  <input type="checkbox" checked={sheet.selected} onChange={() => toggleSheet(sheet.name)} className="accent-[var(--z3-cyan-ink)]"/>
                   <span>{sheet.name}</span><span className="font-mono text-[9px] opacity-70">{sheet.entryCount}</span>{sheet.hidden && <span className="text-[9px]">oculta</span>}
                 </label>)}</div>
               </section>
@@ -309,7 +309,7 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
                     </label>)}
                   </div>
                 </fieldset>)}
-                <button type="button" onClick={() => void resolveOptions()} disabled={!choicesResolved || busy} className={`${button} bg-[#1a717e] text-white hover:bg-[#1a6975]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Check size={14}/>} Aplicar escolhas e conferir</button>
+                <button type="button" onClick={() => void resolveOptions()} disabled={!choicesResolved || busy} className={`${button} bg-[var(--z3-cyan-ink)] text-white hover:bg-[#1a6975]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Check size={14}/>} Aplicar escolhas e conferir</button>
               </section>}
               <section className="overflow-hidden rounded-2xl border border-[#e8eaed] bg-white">
                 <div className="flex flex-col gap-1 border-b border-[#e8eaed] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-xs font-extrabold">Revisão das linhas</h3><p className="mt-1 text-[10px] text-[#848891]">Origem preservada por aba e célula. Linhas pendentes, ignoradas ou sobrepostas nunca são enviadas.</p></div><span className="text-[10px] font-semibold text-[#848891]">{items.length} linhas analisadas</span></div>
@@ -330,7 +330,7 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
                           ? `Este escopo também aparece em ${duplicatePeer?.local.sourceSheet} · ${duplicatePeer?.local.sourceCell}. Importe só uma linha ou confirme que são aulas diferentes.`
                           : remote?.message || local.reason || "Aguardando conferência da base.";
                       return <li key={local.index} className="grid gap-2 px-4 py-3 sm:grid-cols-[22px_minmax(130px,.8fr)_minmax(150px,1fr)_minmax(200px,1.5fr)_auto] sm:items-center">
-                        <input type="checkbox" aria-label={`Incluir linha ${local.sourceSheet} ${local.sourceCell}`} checked={included} disabled={local.status !== "ready" || !selectedSheets.has(local.sourceSheet) || remote?.status === "already_imported" || remote?.status === "duplicate_in_file"} onChange={(e) => toggleRow(local.index, e.target.checked)} className="accent-[#1a717e]"/>
+                        <input type="checkbox" aria-label={`Incluir linha ${local.sourceSheet} ${local.sourceCell}`} checked={included} disabled={local.status !== "ready" || !selectedSheets.has(local.sourceSheet) || remote?.status === "already_imported" || remote?.status === "duplicate_in_file"} onChange={(e) => toggleRow(local.index, e.target.checked)} className="accent-[var(--z3-cyan-ink)]"/>
                         <div className="min-w-0"><p className="truncate text-[11px] font-extrabold">{local.modalityName || "Modalidade não identificada"}</p><p className="mt-1 font-mono text-[9px] text-[#848891]">{local.sourceSheet} · {local.sourceCell}</p></div>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold text-[#545966]">
                           <span>{formatPeriod(local.period)}{local.kind === "daily" && local.period && getWeekdayName(local.period) ? ` · ${getWeekdayName(local.period)}` : ""}</span>
@@ -348,7 +348,7 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
                         <div className="space-y-2">
                           {remote?.status === "conflict" && local.status === "ready" && <label className="inline-flex items-center gap-2 text-[10px] font-bold text-[#8e3d33]"><input type="checkbox" checked={conflictUpdate} onChange={(e) => toggleConflict(local.index, e.target.checked)} className="accent-[#a24f45]"/> Atualizar registro existente</label>}
                           {local.status === "ready" && (remote?.status === "conflict" || (localDuplicate && remote?.status === "new")) && <label className="flex items-start gap-2 text-[10px] font-bold leading-4 text-[#1B626D]">
-                            <input type="checkbox" checked={keepBothConfirmed} onChange={(e) => toggleKeepBoth(local.index, e.target.checked)} className="mt-0.5 accent-[#1a717e]"/>
+                            <input type="checkbox" checked={keepBothConfirmed} onChange={(e) => toggleKeepBoth(local.index, e.target.checked)} className="mt-0.5 accent-[var(--z3-cyan-ink)]"/>
                             <span>Confirmo que são aulas distintas; manter ambas</span>
                           </label>}
                         </div>
@@ -364,7 +364,7 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
           </div>
         </div>
         <div className="flex flex-col-reverse gap-2 border-t border-[#e8eaed] bg-[#fdfdfe] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <button type="button" onClick={() => close(false)} disabled={busy} className={`${button} border border-[#d4e7ea] bg-white text-[#1a5d68] hover:bg-[#f4f9fa]`}><X size={14}/> Fechar</button>
+          <button type="button" onClick={() => close(false)} disabled={busy} className={`${button} border border-[var(--z3-cyan-line)] bg-white text-[var(--z3-cyan-ink-strong)] hover:bg-[#f4f9fa]`}><X size={14}/> Fechar</button>
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"><span className="text-center text-[10px] font-semibold text-[#7b7f89]">{commitReady.length} linhas prontas para importar</span>
             <button type="button" onClick={() => void commit()} disabled={!commitReady.length || !choicesResolved || busy} aria-busy={busy} className={`${button} bg-[#571bda] text-[#331d63] hover:bg-[#5219cd]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Upload size={14}/>} Importar selecionadas</button>
           </div>

@@ -47,22 +47,23 @@ type ViewMode = OccupancyChartViewMode;
 const palette = {
   ink: '#31343c',
   muted: '#7b808b',
-  purple: '#1d6a76',
-  palePurple: '#e5f3f5',
+  purple: '#049ab5',
+  palePurple: '#e3f7fb',
   border: '#e5e7ea',
   surface: '#fdfdfe',
 };
 
 const originColors = {
-  house: '#1d6a76',
+  // Validado (dataviz, todos os pares, daltonismo e visão normal): própria casa, TotalPass, Gympass, ClassPass.
+  house: '#00849c',
   totalPass: '#04bedf',
   gympass: '#8455ea',
-  classPass: '#d18b57',
+  classPass: '#f47230',
   aggregatorUnspecified: '#9aa3b2',
   unknown: '#dfe2e7',
 } as const;
 
-const fieldClass = 'mt-1.5 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-sm font-medium text-[#3f444e] outline-none transition focus:border-[#217684] focus:ring-2 focus:ring-[#217684]/15';
+const fieldClass = 'mt-1.5 h-10 w-full rounded-xl border border-[#e3e5e8] bg-[#fdfdfe] px-3 text-sm font-medium text-[#3f444e] outline-none transition focus:border-[var(--z3-cyan-ink)] focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/15';
 const labelClass = 'block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]';
 
 function formatPercent(value: number | null | undefined) {
@@ -130,7 +131,7 @@ function formatError(error: unknown) {
 function SectionHeading({ eyebrow, title, detail }: { eyebrow: string; title: string; detail: string }) {
   return (
     <div className="mb-5">
-      <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#207380]">{eyebrow}</p>
+      <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[var(--z3-cyan-ink)]">{eyebrow}</p>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em] text-[#31343c]">{title}</h2>
         <p className="text-xs text-[#7b808b]">{detail}</p>
@@ -142,7 +143,7 @@ function SectionHeading({ eyebrow, title, detail }: { eyebrow: string; title: st
 function ChartEmpty({ title, detail }: { title: string; detail: string }) {
   return (
     <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#dadce1] bg-[#f9fcfc] px-5 text-center" data-testid="empty-occupancy-chart">
-      <span className="grid h-10 w-10 place-items-center rounded-full bg-[#e5f3f5] text-[#1d6a76]"><ChartNoAxesCombined size={18} /></span>
+      <span className="grid h-10 w-10 place-items-center rounded-full bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]"><ChartNoAxesCombined size={18} /></span>
       <p className="mt-3 text-sm font-bold text-[#454a55]">{title}</p>
       <p className="mt-1 max-w-xs text-xs leading-5 text-[#7b808b]">{detail}</p>
     </div>
@@ -163,7 +164,8 @@ type FinancialPeriodMode = 'current' | 'single' | 'multiple' | 'quarter' | 'year
 type FinancialTimelineMode = 'daily' | 'weekly' | 'monthly';
 type ShareBy = 'modality' | 'product';
 
-const financeColors = ['#1d6a76', '#825ad7', '#4d8d7b', '#d18b57', '#7e8595', '#6c9cb5', '#c16e78', '#b3a46b'];
+// Ordem fixa validada (dataviz): ciano e roxo da marca primeiro; pares vizinhos distinguíveis com daltonismo.
+const financeColors = ['#049ab5', '#8455ea', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#ec4647'];
 
 function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: { onOccupancy: () => void; onContracts: () => void; onComplete: () => void; onDashboard: () => void }) {
   const currentMonth = getSaoPauloMonthKey();
@@ -299,13 +301,13 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
       <div data-pdf-hide-on-export className="flex flex-col justify-between gap-4 rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-4 shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)] sm:flex-row sm:items-center sm:px-6">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> gráficos</p>
-          <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] text-[#31343c] sm:text-[2.6rem]">Faturamento<span className="ml-1 text-[#825ad7]">.</span></h1>
+          <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] text-[#31343c] sm:text-[2.6rem]">Faturamento<span className="ml-1 text-[var(--z3-purple)]">.</span></h1>
           <p className="mt-2 text-xs text-[#7b808b]">Leitura financeira baseada nas vendas e nos estornos registrados.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start rounded-full bg-[#f3f4f5] p-1 sm:self-auto" aria-label="Área de gráficos">
           <button type="button" onClick={onDashboard} className="rounded-full px-4 py-2 text-xs font-semibold text-[#6d7483] hover:bg-white" data-testid="switch-graficos-dashboard">Dashboard</button>
           <button type="button" onClick={onOccupancy} className="rounded-full px-4 py-2 text-xs font-semibold text-[#6d7483] hover:bg-white" data-testid="switch-graficos-ocupacao">Check-in</button>
-          <span className="rounded-full bg-[#e5f3f5] px-4 py-2 text-xs font-bold text-[#1c6470]" aria-current="page" data-testid="switch-graficos-faturamento">Faturamento</span>
+          <span className="rounded-full bg-[var(--z3-cyan-soft)] px-4 py-2 text-xs font-bold text-[var(--z3-cyan-ink-strong)]" aria-current="page" data-testid="switch-graficos-faturamento">Faturamento</span>
           <button type="button" onClick={onContracts} className="rounded-full px-4 py-2 text-xs font-semibold text-[#6d7483] hover:bg-white" data-testid="switch-graficos-contratos">Contratos ativos</button>
           <button type="button" onClick={onComplete} className="rounded-full px-4 py-2 text-xs font-semibold text-[#6d7483] hover:bg-white" data-testid="switch-graficos-completa">Completa</button>
         </div>
@@ -313,7 +315,7 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
 
       <section className={chartBox} data-testid="panel-financial-filters" data-pdf-hide-on-export>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2"><SlidersHorizontal size={15} className="text-[#207380]" /><h2 className="text-sm font-extrabold text-[#3f444e]">Recorte do Scoreboard</h2></div>
+          <div className="flex items-center gap-2"><SlidersHorizontal size={15} className="text-[var(--z3-cyan-ink)]" /><h2 className="text-sm font-extrabold text-[#3f444e]">Recorte do Scoreboard</h2></div>
           <button type="button" onClick={refresh} disabled={refreshing} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#e3e5e8] px-3 text-xs font-bold text-[#595f6c] transition hover:bg-[#f3f8f9] disabled:opacity-60" data-testid="button-refresh-financial-charts">
             <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />{refreshing ? 'Atualizando…' : 'Atualizar'}
           </button>
@@ -327,7 +329,7 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
           <div className="min-w-0">
             {periodMode === 'current' && <div className="pt-5 text-xs font-semibold capitalize text-[#595d67]" data-testid="text-financial-current-month">{formatMonthKey(currentMonth)}</div>}
             {periodMode === 'single' && <label className={labelClass}>Mês<input type="month" className={fieldClass} value={singleMonth} onChange={(event) => setSingleMonth(event.target.value)} data-testid="input-financial-month" /></label>}
-            {periodMode === 'multiple' && <div><label className={labelClass}>Adicionar mês</label><div className="flex gap-2"><input type="month" className={fieldClass} value={monthToAdd} onChange={(event) => setMonthToAdd(event.target.value)} data-testid="input-financial-month-add" /><button type="button" onClick={addMonth} className="mt-1.5 h-10 shrink-0 rounded-xl bg-[#e5f3f5] px-3 text-xs font-bold text-[#1c6470]" data-testid="button-financial-month-add">Adicionar</button></div><div className="mt-2 flex flex-wrap gap-1.5" data-testid="list-financial-months">{months.map((month) => <span key={month} className="rounded-full bg-[#edf5f6] px-2.5 py-1 text-[10px] font-bold capitalize text-[#1c6470]" data-testid={`chip-financial-month-${month}`}>{formatMonthKey(month)} <button type="button" aria-label={`Remover ${formatMonthKey(month)}`} onClick={() => setMonths((items) => items.filter((item) => item !== month))} data-testid={`button-financial-month-remove-${month}`}>×</button></span>)}</div></div>}
+            {periodMode === 'multiple' && <div><label className={labelClass}>Adicionar mês</label><div className="flex gap-2"><input type="month" className={fieldClass} value={monthToAdd} onChange={(event) => setMonthToAdd(event.target.value)} data-testid="input-financial-month-add" /><button type="button" onClick={addMonth} className="mt-1.5 h-10 shrink-0 rounded-xl bg-[var(--z3-cyan-soft)] px-3 text-xs font-bold text-[var(--z3-cyan-ink-strong)]" data-testid="button-financial-month-add">Adicionar</button></div><div className="mt-2 flex flex-wrap gap-1.5" data-testid="list-financial-months">{months.map((month) => <span key={month} className="rounded-full bg-[#edf5f6] px-2.5 py-1 text-[10px] font-bold capitalize text-[var(--z3-cyan-ink-strong)]" data-testid={`chip-financial-month-${month}`}>{formatMonthKey(month)} <button type="button" aria-label={`Remover ${formatMonthKey(month)}`} onClick={() => setMonths((items) => items.filter((item) => item !== month))} data-testid={`button-financial-month-remove-${month}`}>×</button></span>)}</div></div>}
             {(periodMode === 'quarter' || periodMode === 'year') && <div className={`grid gap-2 ${periodMode === 'quarter' ? 'grid-cols-2' : 'grid-cols-1'}`}><label className={labelClass}>Ano<input type="number" min="1000" max="9999" step="1" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)} className={fieldClass} data-testid="input-financial-year" /></label>{periodMode === 'quarter' && <label className={labelClass}>Trimestre<select value={selectedQuarter} onChange={(event) => setSelectedQuarter(event.target.value)} className={fieldClass} data-testid="select-financial-quarter"><option value="1">1º trimestre</option><option value="2">2º trimestre</option><option value="3">3º trimestre</option><option value="4">4º trimestre</option></select></label>}</div>}
             {periodMode === 'range' && <div className="grid grid-cols-2 gap-2"><label className={labelClass}>De<input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className={fieldClass} data-testid="input-financial-from" /></label><label className={labelClass}>Até<input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} className={fieldClass} data-testid="input-financial-to" /></label></div>}
             {periodMode === 'all' && <div className="pt-5 text-xs text-[#686D79]" data-testid="text-financial-all-time">Todo o histórico registrado</div>}
@@ -362,8 +364,8 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
           <div className="mt-2 flex flex-wrap gap-1.5" data-testid="filters-financial-weekdays">
             {[1, 2, 3, 4, 5, 6, 7].map((weekday) => {
               const selected = weekdays.includes(weekday);
-              return <label key={weekday} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
-                <input type="checkbox" checked={selected} onChange={() => setWeekdays((current) => selected ? current.filter((item) => item !== weekday) : [...current, weekday].sort())} className="accent-[#1a717e]" data-testid={`filter-financial-weekday-${weekday}`} />
+              return <label key={weekday} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
+                <input type="checkbox" checked={selected} onChange={() => setWeekdays((current) => selected ? current.filter((item) => item !== weekday) : [...current, weekday].sort())} className="accent-[var(--z3-cyan-ink)]" data-testid={`filter-financial-weekday-${weekday}`} />
                 {getWeekdayNameForIsoDay(weekday)}
               </label>;
             })}
@@ -376,8 +378,8 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
         </div>
       </section>
 
-      {scoreboard.isLoading || productsQuery.isLoading || modalitiesQuery.isLoading || goalsQuery.isLoading ? <div className="grid gap-5 lg:grid-cols-2" aria-label="Carregando dados financeiros" data-testid="loading-financial-charts">{[0, 1, 2, 3].map((item) => <div key={item} className="h-[300px] animate-pulse rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-5"><div className="h-4 w-36 rounded bg-[#e7f2f3]" /><div className="mt-7 h-56 rounded-2xl bg-[#f3f4f5]" /></div>)}</div>
-        : (scoreboard.isError || productsQuery.isError || modalitiesQuery.isError || goalsQuery.isError) ? <div className="rounded-[22px] border border-[#ecd5d4] bg-[#fff9f8] p-6" role="alert" data-testid="error-financial-charts"><p className="font-bold text-[#673d3c]">Não foi possível carregar os dados financeiros.</p><p className="mt-1 text-xs text-[#666C7C]">Confira a conexão com o Scoreboard e tente novamente.</p><button type="button" onClick={refresh} className="mt-4 rounded-full bg-[#1c6470] px-4 py-2 text-xs font-bold text-white" data-testid="button-retry-financial-charts">Tentar novamente</button></div>
+      {scoreboard.isLoading || productsQuery.isLoading || modalitiesQuery.isLoading || goalsQuery.isLoading ? <div className="grid gap-5 lg:grid-cols-2" aria-label="Carregando dados financeiros" data-testid="loading-financial-charts">{[0, 1, 2, 3].map((item) => <div key={item} className="h-[300px] animate-pulse rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-5"><div className="h-4 w-36 rounded bg-[var(--z3-cyan-soft)]" /><div className="mt-7 h-56 rounded-2xl bg-[#f3f4f5]" /></div>)}</div>
+        : (scoreboard.isError || productsQuery.isError || modalitiesQuery.isError || goalsQuery.isError) ? <div className="rounded-[22px] border border-[#ecd5d4] bg-[#fff9f8] p-6" role="alert" data-testid="error-financial-charts"><p className="font-bold text-[#673d3c]">Não foi possível carregar os dados financeiros.</p><p className="mt-1 text-xs text-[#666C7C]">Confira a conexão com o Scoreboard e tente novamente.</p><button type="button" onClick={refresh} className="mt-4 rounded-full bg-[var(--z3-cyan-ink-strong)] px-4 py-2 text-xs font-bold text-white" data-testid="button-retry-financial-charts">Tentar novamente</button></div>
           : !invalid && analytics && <>
             {!analytics.reconcilesByProduct || !analytics.reconcilesByMonth ? <p className="flex items-start gap-2 rounded-xl border border-[#ecd7aa] bg-[#f1f3f7] px-4 py-3 text-xs leading-5 text-[#765c31]" role="status" data-testid="warning-financial-reconciliation" data-pdf-hide-on-export><CircleAlert size={15} className="mt-0.5 shrink-0" />Os agrupamentos por produto ou mês não reconciliam com os totais oficiais deste recorte. Os totais do Scoreboard permanecem como referência.</p> : null}
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Totais financeiros do período" data-testid="summary-financial-totals" data-pdf-hide-on-export>
@@ -387,14 +389,14 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
               <article className={chartBox} data-testid="chart-financial-modality" data-pdf-panel="financial-modality">
                 <PdfPrintHeader title="Faturamento por modalidade" period={exportPeriod} filters={exportFilters} />
                   <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="vendas brutas" title="Por modalidade" detail="R$ registrados no período" /><DownloadPdfButton scope="financial-modality" title="Faturamento por modalidade" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
-                {analytics.byModality.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por modalidade, em reais" config={{ sales: { label: 'Vendas brutas', color: '#1d6a76' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byModality} margin={{ top: 24, right: 12, bottom: 8, left: 8 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="name" interval="preserveStartEnd" tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" radius={[6, 6, 0, 0]} maxBarSize={42}>{analytics.byModality.map((row) => extremeCell(modalityExtremes, row.name, '#1d6a76'))}<LabelList dataKey="salesCents" content={topLabel((index) => { const row = analytics.byModality[index]; return row ? `${compactCents(row.salesCents)} · ${analytics.totals.salesCents > 0 ? formatPercent(row.salesCents / analytics.totals.salesCents * 100) : '—'}` : null; }, { fontSize: 9 })} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há vendas brutas registradas por modalidade." />}
+                {analytics.byModality.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por modalidade, em reais" config={{ sales: { label: 'Vendas brutas', color: '#049ab5' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byModality} margin={{ top: 24, right: 12, bottom: 8, left: 8 }}><CartesianGrid vertical={false} stroke="#e8ecf1" /><XAxis dataKey="name" interval="preserveStartEnd" tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" radius={[6, 6, 0, 0]} maxBarSize={42}>{analytics.byModality.map((row) => extremeCell(modalityExtremes, row.name, '#049ab5'))}<LabelList dataKey="salesCents" content={topLabel((index) => { const row = analytics.byModality[index]; return row ? `${compactCents(row.salesCents)} · ${analytics.totals.salesCents > 0 ? formatPercent(row.salesCents / analytics.totals.salesCents * 100) : '—'}` : null; }, { fontSize: 9 })} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há vendas brutas registradas por modalidade." />}
                 <ExtremesLegend extremes={modalityExtremes} unit="venda" best={extremeText(analytics.byModality, modalityExtremes.maxKeys, (row) => row.name, (row) => row.name)} worst={extremeText(analytics.byModality, modalityExtremes.minKeys, (row) => row.name, (row) => row.name)} />
                 <PdfPrintTable headers={['Modalidade', 'Faturamento bruto', '% do bruto']} rows={analytics.byModality.map((row) => [row.name, money(row.salesCents), analytics.totals.salesCents > 0 ? formatPercent(row.salesCents / analytics.totals.salesCents * 100) : '—'])} summary={['Total', money(analytics.totals.salesCents), '100%']} />
               </article>
               <article className={chartBox} data-testid="chart-financial-product" data-pdf-panel="financial-product">
                 <PdfPrintHeader title="Faturamento por produto" period={exportPeriod} filters={exportFilters} />
                 <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="vendas brutas" title="Por produto" detail="R$ registrados no período" /><DownloadPdfButton scope="financial-product" title="Faturamento por produto" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
-                {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por produto, em reais" config={{ sales: { label: 'Vendas brutas', color: '#1d6a76' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} margin={{ top: 22, right: 12, bottom: 70, left: 8 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="name" interval="preserveStartEnd" angle={-32} textAnchor="end" height={78} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" radius={[6, 6, 0, 0]} maxBarSize={42}>{analytics.byProduct.map((row) => extremeCell(productExtremes, row.name, '#1d6a76'))}<LabelList dataKey="salesCents" content={topLabel((index) => { const row = analytics.byProduct[index]; return row && (analytics.byProduct.length <= 8 || extremeTone(productExtremes, row.name)) ? compactCents(row.salesCents) : null; }, { fontSize: 9 })} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há produtos com vendas registradas." />}
+                {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Colunas de vendas brutas por produto, em reais" config={{ sales: { label: 'Vendas brutas', color: '#049ab5' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} margin={{ top: 22, right: 12, bottom: 70, left: 8 }}><CartesianGrid vertical={false} stroke="#e8ecf1" /><XAxis dataKey="name" interval="preserveStartEnd" angle={-32} textAnchor="end" height={78} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /><Bar dataKey="salesCents" name="Vendas brutas" radius={[6, 6, 0, 0]} maxBarSize={42}>{analytics.byProduct.map((row) => extremeCell(productExtremes, row.name, '#049ab5'))}<LabelList dataKey="salesCents" content={topLabel((index) => { const row = analytics.byProduct[index]; return row && (analytics.byProduct.length <= 8 || extremeTone(productExtremes, row.name)) ? compactCents(row.salesCents) : null; }, { fontSize: 9 })} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem vendas neste recorte" detail="Não há produtos com vendas registradas." />}
                 <ExtremesLegend extremes={productExtremes} unit="venda" best={extremeText(analytics.byProduct, productExtremes.maxKeys, (row) => row.name, (row) => row.name)} worst={extremeText(analytics.byProduct, productExtremes.minKeys, (row) => row.name, (row) => row.name)} />
                 <PdfPrintTable headers={['Produto', 'Faturamento bruto']} rows={analytics.byProduct.map((row) => [row.name, money(row.salesCents)])} summary={['Total', money(analytics.totals.salesCents)]} />
               </article>
@@ -405,15 +407,15 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
                 <PdfPrintHeader title="Vendas, estornos e líquido" period={exportPeriod} filters={`${exportFilters} · Granularidade: ${timelineMode === 'daily' ? 'diária' : timelineMode === 'weekly' ? 'semanal' : 'mensal'}`} />
                 <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="movimento no tempo" title="Vendas, estornos e líquido" detail="Colunas agrupadas · R$" /><DownloadPdfButton scope="financial-timeline" title="Vendas, estornos e líquido" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
                 <div className="mb-3 flex flex-wrap gap-1 rounded-full bg-[#f1f2f4] p-1" role="group" aria-label="Granularidade da evolução financeira" data-testid="group-financial-timeline" data-pdf-hide-on-export>
-                  {(['daily', 'weekly', 'monthly'] as const).map((mode) => <button key={mode} type="button" aria-pressed={timelineMode === mode} onClick={() => setTimelineMode(mode)} className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${timelineMode === mode ? 'bg-[#1c6470] text-white' : 'text-[#686D79]'}`} data-testid={`button-financial-timeline-${mode}`}>{mode === 'daily' ? 'Diária' : mode === 'weekly' ? 'Semanal' : 'Mensal'}</button>)}
+                  {(['daily', 'weekly', 'monthly'] as const).map((mode) => <button key={mode} type="button" aria-pressed={timelineMode === mode} onClick={() => setTimelineMode(mode)} className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${timelineMode === mode ? 'bg-[var(--z3-cyan-ink-strong)] text-white' : 'text-[#686D79]'}`} data-testid={`button-financial-timeline-${mode}`}>{mode === 'daily' ? 'Diária' : mode === 'weekly' ? 'Semanal' : 'Mensal'}</button>)}
                 </div>
-                {timelineRows.length ? <ChartContainer role="img" aria-label={`Vendas, estornos e líquido por período ${timelineMode === 'daily' ? 'diário' : timelineMode === 'weekly' ? 'semanal' : 'mensal'}, em reais`} config={{ salesCents: { label: 'Vendas', color: '#1d6a76' }, refundCents: { label: 'Estornos', color: '#d18b57' }, netCents: { label: 'Líquido', color: '#5a33af' } }} className="dashboard-pdf-chart h-[310px] w-full"><BarChart data={timelineRows} margin={{ top: 18, right: 8, bottom: 4, left: 6 }}><CartesianGrid vertical={false} stroke="#e7f2f3" /><XAxis dataKey="periodKey" interval="preserveStartEnd" tickFormatter={(value) => financialPeriodLabel(String(value), timelineMode)} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip labelFormatter={(label) => financialPeriodLabel(String(label), timelineMode)} formatter={(value, name) => [money(Number(value)), String(name)]} /><Bar dataKey="salesCents" name="Vendas" fill="#1d6a76" radius={[4, 4, 0, 0]} /><Bar dataKey="refundCents" name="Estornos" fill="#d18b57" radius={[4, 4, 0, 0]} /><Bar dataKey="netCents" name="Líquido" fill="#5a33af" radius={[4, 4, 0, 0]}>{timelineRows.length <= 12 && <LabelList dataKey="netCents" content={topLabel((index) => { const row = timelineRows[index]; return row ? compactCents(row.netCents) : null; }, { fill: '#5a33af', fontSize: 9 })} />}</Bar><Legend verticalAlign="top" height={24} iconType="square" wrapperStyle={{ fontSize: 10 }} /></BarChart></ChartContainer> : <ChartEmpty title={`Sem dados ${timelineMode === 'daily' ? 'diários' : timelineMode === 'weekly' ? 'semanais' : 'mensais'}`} detail="O Scoreboard não retornou movimentações nesta granularidade e neste recorte." />}
+                {timelineRows.length ? <ChartContainer role="img" aria-label={`Vendas, estornos e líquido por período ${timelineMode === 'daily' ? 'diário' : timelineMode === 'weekly' ? 'semanal' : 'mensal'}, em reais`} config={{ salesCents: { label: 'Vendas', color: '#049ab5' }, refundCents: { label: 'Estornos', color: '#ec4647' }, netCents: { label: 'Líquido', color: '#008a17' } }} className="dashboard-pdf-chart h-[310px] w-full"><BarChart data={timelineRows} margin={{ top: 18, right: 8, bottom: 4, left: 6 }}><CartesianGrid vertical={false} stroke="#e8ecf1" /><XAxis dataKey="periodKey" interval="preserveStartEnd" tickFormatter={(value) => financialPeriodLabel(String(value), timelineMode)} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tickFormatter={(value) => money(Number(value))} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip labelFormatter={(label) => financialPeriodLabel(String(label), timelineMode)} formatter={(value, name) => [money(Number(value)), String(name)]} /><Bar dataKey="salesCents" name="Vendas" fill="#049ab5" radius={[4, 4, 0, 0]} /><Bar dataKey="refundCents" name="Estornos" fill="#ec4647" radius={[4, 4, 0, 0]} /><Bar dataKey="netCents" name="Líquido" fill="#008a17" radius={[4, 4, 0, 0]}>{timelineRows.length <= 12 && <LabelList dataKey="netCents" content={topLabel((index) => { const row = timelineRows[index]; return row ? compactCents(row.netCents) : null; }, { fill: palette.ink, fontSize: 9 })} />}</Bar><Legend verticalAlign="top" height={24} iconType="square" wrapperStyle={{ fontSize: 10 }} /></BarChart></ChartContainer> : <ChartEmpty title={`Sem dados ${timelineMode === 'daily' ? 'diários' : timelineMode === 'weekly' ? 'semanais' : 'mensais'}`} detail="O Scoreboard não retornou movimentações nesta granularidade e neste recorte." />}
                 <PdfPrintTable headers={['Período', 'Vendas', 'Estornos', 'Líquido', 'Unidades']} rows={timelineRows.map((row) => [financialPeriodLabel(row.periodKey, timelineMode), money(row.salesCents), money(row.refundCents), money(row.netCents), row.quantity.toLocaleString('pt-BR')])} summary={['Total', money(analytics.totals.salesCents), money(analytics.totals.refundCents), money(analytics.totals.netCents), analytics.totals.quantity.toLocaleString('pt-BR')]} />
                 </div>
               </article>
               <article className={chartBox} data-testid="chart-financial-share" data-pdf-panel="financial-share">
                 <PdfPrintHeader title="Participação no faturamento bruto" period={exportPeriod} filters={exportFilters} />
-                <div className="flex flex-wrap items-start justify-between gap-2"><SectionHeading eyebrow="composição das vendas" title="Participação no bruto" detail="Somente vendas acima de zero" /><div className="flex flex-wrap items-center gap-2"><div className="flex rounded-full bg-[#f1f2f4] p-1" role="group" aria-label="Agrupar participação por" data-testid="group-financial-share-mode" data-pdf-hide-on-export><button type="button" aria-pressed={shareBy === 'modality'} onClick={() => setShareBy('modality')} className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${shareBy === 'modality' ? 'bg-[#1c6470] text-white' : 'text-[#686D79]'}`} data-testid="button-share-by-modality">Modalidade</button><button type="button" aria-pressed={shareBy === 'product'} onClick={() => setShareBy('product')} className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${shareBy === 'product' ? 'bg-[#1c6470] text-white' : 'text-[#686D79]'}`} data-testid="button-share-by-product">Produto</button></div><DownloadPdfButton scope="financial-share" title="Participação no faturamento" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div></div>
+                <div className="flex flex-wrap items-start justify-between gap-2"><SectionHeading eyebrow="composição das vendas" title="Participação no bruto" detail="Somente vendas acima de zero" /><div className="flex flex-wrap items-center gap-2"><div className="flex rounded-full bg-[#f1f2f4] p-1" role="group" aria-label="Agrupar participação por" data-testid="group-financial-share-mode" data-pdf-hide-on-export><button type="button" aria-pressed={shareBy === 'modality'} onClick={() => setShareBy('modality')} className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${shareBy === 'modality' ? 'bg-[var(--z3-cyan-ink-strong)] text-white' : 'text-[#686D79]'}`} data-testid="button-share-by-modality">Modalidade</button><button type="button" aria-pressed={shareBy === 'product'} onClick={() => setShareBy('product')} className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${shareBy === 'product' ? 'bg-[var(--z3-cyan-ink-strong)] text-white' : 'text-[#686D79]'}`} data-testid="button-share-by-product">Produto</button></div><DownloadPdfButton scope="financial-share" title="Participação no faturamento" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div></div>
                 {shareData.length ? <><div className="dashboard-pdf-chart h-[220px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={shareData} dataKey="salesCents" nameKey="name" innerRadius="58%" outerRadius="82%" paddingAngle={2} stroke="none">{shareData.map((slice, index) => <Cell key={slice.key} fill={financeColors[index % financeColors.length]} />)}</Pie><Tooltip formatter={(value) => money(Number(value))} labelStyle={{ color: palette.ink }} /></PieChart></ResponsiveContainer></div><div className="flex flex-wrap gap-x-4 gap-y-2" data-testid="legend-financial-share">{shareData.map((slice, index) => <span key={slice.key} className="inline-flex items-center gap-1.5 text-[10px] text-[#595f6c]" data-testid={`legend-financial-share-${slice.key}`}><i className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: financeColors[index % financeColors.length] }} />{slice.name}<b>{shareTotal ? ((slice.salesCents / shareTotal) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0'}%</b></span>)}</div></> : <ChartEmpty title="Sem vendas positivas" detail="A participação considera apenas valores de vendas brutas maiores que zero." />}
                 <PdfPrintTable headers={['Grupo', 'Faturamento bruto', 'Participação']} rows={shareData.map((row) => [row.name, money(row.salesCents), shareTotal ? `${(row.salesCents / shareTotal * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '0%'])} summary={['Total', money(shareTotal), '100%']} />
               </article>
@@ -421,7 +423,7 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
             <article className={chartBox} data-testid="chart-financial-quantity" data-pdf-panel="financial-quantity">
               <PdfPrintHeader title="Unidades vendidas por produto" period={exportPeriod} filters={exportFilters} />
               <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="volume vendido" title="Unidades por produto" detail="Soma das quantidades registradas, não contagem de vendas" /><DownloadPdfButton scope="financial-quantity" title="Unidades por produto" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
-              {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Quantidade total de unidades vendidas por produto" config={{ quantity: { label: 'Unidades', color: '#5a33af' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 8 }}><CartesianGrid horizontal={false} stroke="#e7f2f3" /><XAxis type="number" tickFormatter={(value) => Number(value).toLocaleString('pt-BR')} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis type="category" dataKey="name" width={150} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => [`${Number(value).toLocaleString('pt-BR')} unidades`, 'Quantidade']} labelStyle={{ color: palette.ink }} /><Bar dataKey="quantity" name="Unidades" fill="#5a33af" radius={[0, 6, 6, 0]} maxBarSize={22}><LabelList dataKey="quantity" position="right" fontSize={10} fontWeight={700} fill="#31343c" formatter={(value: unknown) => Number(value).toLocaleString('pt-BR')} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem unidades neste recorte" detail="Não há quantidades registradas por produto." />}
+              {analytics.byProduct.length ? <ChartContainer role="img" aria-label="Quantidade total de unidades vendidas por produto" config={{ quantity: { label: 'Unidades', color: '#8455ea' } }} className="dashboard-pdf-chart h-[300px] w-full"><BarChart data={analytics.byProduct} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 8 }}><CartesianGrid horizontal={false} stroke="#e8ecf1" /><XAxis type="number" tickFormatter={(value) => Number(value).toLocaleString('pt-BR')} tick={{ fill: palette.muted, fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis type="category" dataKey="name" width={150} tick={{ fill: palette.ink, fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => [`${Number(value).toLocaleString('pt-BR')} unidades`, 'Quantidade']} labelStyle={{ color: palette.ink }} /><Bar dataKey="quantity" name="Unidades" fill="#8455ea" radius={[0, 6, 6, 0]} maxBarSize={22}><LabelList dataKey="quantity" position="right" fontSize={10} fontWeight={700} fill="#31343c" formatter={(value: unknown) => Number(value).toLocaleString('pt-BR')} /></Bar></BarChart></ChartContainer> : <ChartEmpty title="Sem unidades neste recorte" detail="Não há quantidades registradas por produto." />}
               <PdfPrintTable headers={['Produto', 'Unidades vendidas']} rows={analytics.byProduct.map((row) => [row.name, row.quantity.toLocaleString('pt-BR')])} summary={['Total', analytics.totals.quantity.toLocaleString('pt-BR')]} />
             </article>
             {productModalityConflict ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-unavailable">Meta não comparada: o produto não pertence à modalidade selecionada.</p> : modalityId && !productId ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-unavailable">Meta não exibida: o recorte por modalidade não corresponde a uma meta mensal geral ou por produto.</p> : productId && !selectedProduct ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-unavailable">Meta não exibida: o produto selecionado não está disponível para comparação.</p> : comparison?.status === 'partial-range' ? <p className="rounded-xl bg-[#f2f8f9] px-4 py-3 text-xs text-[#686D79]" data-testid="status-financial-goal-partial-range">Meta mensal não aplicada: o recorte contém parte de meses ou filtra dias da semana.</p> : comparison?.status === 'partial' ? <p className="rounded-xl bg-[#eef0f4] px-4 py-3 text-xs text-[#765c31]" data-testid="status-financial-goal-partial">Cobertura parcial da meta: configurada para {comparison.configuredGoalCount} de {comparison.monthCount} meses. O combinado não é apresentado.</p> : comparison?.status === 'complete' ? <section className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[#d7cbf0] bg-[#f2eefa] px-5 py-4" data-testid="panel-financial-goal-comparison"><div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#512E9E]">meta mensal · cobertura completa</p><p className="mt-1 text-lg font-extrabold text-[#331d63]" data-testid="text-financial-goal-target">{formatCents(comparison.targetCents)} <span className="text-xs font-medium text-[#676D7D]">de meta</span></p></div><div className="text-right"><p className="text-xs font-semibold text-[#515663]" data-testid="text-financial-goal-achievement">{(Number(comparison.achievementTenthsPercent) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% atingido</p><p className="mt-1 text-[10px] text-[#676D7D]" data-testid="text-financial-goal-actual">Realizado líquido: {money(analytics.totals.netCents)}</p><p className="mt-1 text-[10px] font-semibold text-[#515663]" data-testid="text-financial-goal-difference">{BigInt(analytics.totals.netCents) >= comparison.targetCents ? `Excedente: ${formatCents(BigInt(analytics.totals.netCents) - comparison.targetCents)}` : `Falta: ${formatCents(comparison.targetCents - BigInt(analytics.totals.netCents))}`}</p></div></section> : null}
@@ -564,23 +566,23 @@ export default function OccupancyChartsPage() {
       <div data-pdf-hide-on-export className="flex flex-col justify-between gap-4 rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-4 shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)] sm:flex-row sm:items-center sm:px-6">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> gráficos</p>
-          <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] text-[#31343c] sm:text-[2.6rem]">Check-in e Ocupação<span className="ml-1 text-[#825ad7]">.</span></h1>
+          <h1 className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold leading-none tracking-[-.07em] text-[#31343c] sm:text-[2.6rem]">Check-in e Ocupação<span className="ml-1 text-[var(--z3-purple)]">.</span></h1>
           <p className="mt-2 text-xs text-[#7b808b]">Percentuais registrados por período, turma e modalidade.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start rounded-full bg-[#f3f4f5] p-1 sm:self-auto" aria-label="Área de gráficos">
-          <button type="button" onClick={() => setActiveTab('dashboard')} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" data-testid="switch-graficos-dashboard">Dashboard</button>
-          <span className="rounded-full bg-[#e5f3f5] px-4 py-2 text-xs font-bold text-[#1c6470]" aria-current="page" data-testid="switch-graficos-ocupacao">Check-in</span>
-          <button type="button" onClick={() => setActiveTab('financial')} className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" aria-label="Abrir gráficos de faturamento" data-testid="switch-graficos-faturamento">
+          <button type="button" onClick={() => setActiveTab('dashboard')} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[var(--z3-cyan-ink-strong)]" data-testid="switch-graficos-dashboard">Dashboard</button>
+          <span className="rounded-full bg-[var(--z3-cyan-soft)] px-4 py-2 text-xs font-bold text-[var(--z3-cyan-ink-strong)]" aria-current="page" data-testid="switch-graficos-ocupacao">Check-in</span>
+          <button type="button" onClick={() => setActiveTab('financial')} className="flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[var(--z3-cyan-ink-strong)]" aria-label="Abrir gráficos de faturamento" data-testid="switch-graficos-faturamento">
             Faturamento
           </button>
-          <button type="button" onClick={() => setActiveTab('contracts')} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" aria-label="Abrir contratos ativos" data-testid="switch-graficos-contratos">Contratos ativos</button>
-          <button type="button" onClick={() => setActiveTab('complete')} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[#1c6470]" aria-label="Abrir painel completo" data-testid="switch-graficos-completa">Completa</button>
+          <button type="button" onClick={() => setActiveTab('contracts')} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[var(--z3-cyan-ink-strong)]" aria-label="Abrir contratos ativos" data-testid="switch-graficos-contratos">Contratos ativos</button>
+          <button type="button" onClick={() => setActiveTab('complete')} className="rounded-full px-3 py-2 text-xs font-semibold text-[#686D79] transition hover:bg-white hover:text-[var(--z3-cyan-ink-strong)]" aria-label="Abrir painel completo" data-testid="switch-graficos-completa">Completa</button>
         </div>
       </div>
 
       <div className="rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-4 shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)] sm:p-5" data-testid="panel-occupancy-filters" data-pdf-hide-on-export>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2"><SlidersHorizontal size={15} className="text-[#207380]" /><h2 className="text-sm font-extrabold text-[#3f444e]">Filtros do gráfico</h2></div>
+          <div className="flex items-center gap-2"><SlidersHorizontal size={15} className="text-[var(--z3-cyan-ink)]" /><h2 className="text-sm font-extrabold text-[#3f444e]">Filtros do gráfico</h2></div>
           <div className="flex gap-2">
             <button type="button" onClick={clearOccupancyFilters} className="h-9 rounded-full px-3 text-xs font-bold text-[#595f6c] transition hover:bg-[#f3f8f9]" data-testid="button-clear-occupancy-chart-filters">Limpar filtros</button>
             <button type="button" onClick={refresh} disabled={isRefreshing} className="inline-flex h-9 items-center gap-2 rounded-full border border-[#e3e5e8] px-3 text-xs font-bold text-[#595f6c] transition hover:bg-[#f3f8f9] disabled:cursor-wait disabled:opacity-60" data-testid="button-refresh-occupancy-charts">
@@ -621,10 +623,10 @@ export default function OccupancyChartsPage() {
             <label className={labelClass} htmlFor="occupancy-chart-month">Meses selecionados</label>
             <div className="flex gap-2">
               <input id="occupancy-chart-month" type="month" className={fieldClass} value={monthToAdd} onChange={(event) => setMonthToAdd(event.target.value)} data-testid="input-occupancy-chart-month" />
-              <button type="button" onClick={addMonth} disabled={!monthToAdd || filters.months.includes(monthToAdd)} className="mt-1.5 h-10 shrink-0 rounded-xl bg-[#e5f3f5] px-4 text-xs font-bold text-[#1c6470] transition hover:bg-[#d9edf0] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-add-occupancy-month">Adicionar</button>
+              <button type="button" onClick={addMonth} disabled={!monthToAdd || filters.months.includes(monthToAdd)} className="mt-1.5 h-10 shrink-0 rounded-xl bg-[var(--z3-cyan-soft)] px-4 text-xs font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#d9edf0] disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-add-occupancy-month">Adicionar</button>
             </div>
             <div className="mt-2 flex min-h-7 flex-wrap gap-1.5" data-testid="list-occupancy-chart-months">
-              {filters.months.map((month) => <span key={month} className="inline-flex items-center gap-2 rounded-full bg-[#edf5f6] px-3 py-1 text-[11px] font-bold capitalize text-[#1c6470]" data-testid={`chip-occupancy-chart-month-${month}`}>
+              {filters.months.map((month) => <span key={month} className="inline-flex items-center gap-2 rounded-full bg-[#edf5f6] px-3 py-1 text-[11px] font-bold capitalize text-[var(--z3-cyan-ink-strong)]" data-testid={`chip-occupancy-chart-month-${month}`}>
                 {formatMonthKey(month)}<button type="button" aria-label={`Remover ${formatMonthKey(month)}`} onClick={() => updateOccupancyFilters({ months: filters.months.filter((item) => item !== month) })} className="text-[#20727e] hover:text-[#17535c]" data-testid={`button-remove-occupancy-month-${month}`}>×</button>
               </span>)}
               {filters.months.length === 0 && <span className="py-1 text-xs text-[#888C97]">Adicione ao menos um mês.</span>}
@@ -652,8 +654,8 @@ export default function OccupancyChartsPage() {
           <fieldset><legend className={labelClass}>Horário inicial</legend><div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="filters-occupancy-chart-times">
             {startTimeOptions.map((time) => {
               const selected = filters.startTimes.includes(time);
-              return <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold tabular-nums ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
-                <input type="checkbox" checked={selected} onChange={() => updateOccupancyFilters({ startTimes: selected ? filters.startTimes.filter((item) => item !== time) : [...filters.startTimes, time].sort() })} className="accent-[#1a717e]" data-testid={`filter-occupancy-chart-time-${time.replace(':', '')}`} />{time}
+              return <label key={time} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold tabular-nums ${selected ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
+                <input type="checkbox" checked={selected} onChange={() => updateOccupancyFilters({ startTimes: selected ? filters.startTimes.filter((item) => item !== time) : [...filters.startTimes, time].sort() })} className="accent-[var(--z3-cyan-ink)]" data-testid={`filter-occupancy-chart-time-${time.replace(':', '')}`} />{time}
               </label>;
             })}
             {!startTimeOptions.length && <span className="text-xs text-[#888C97]">Os horários aparecem após cadastrar aulas.</span>}
@@ -662,8 +664,8 @@ export default function OccupancyChartsPage() {
             {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((day, index) => {
               const weekday = index + 1;
               const selected = filters.weekdays.includes(weekday);
-              return <label key={day} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[#1a717e] bg-[#e7f6f8] text-[#1a5d68]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
-                <input type="checkbox" checked={selected} onChange={() => updateOccupancyFilters({ weekdays: selected ? filters.weekdays.filter((item) => item !== weekday) : [...filters.weekdays, weekday].sort() })} className="accent-[#1a717e]" data-testid={`filter-occupancy-chart-weekday-${weekday}`} />{day}
+              return <label key={day} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold ${selected ? 'border-[var(--z3-cyan-ink)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : 'border-[#e3e5e8] bg-white text-[#6c717e]'}`}>
+                <input type="checkbox" checked={selected} onChange={() => updateOccupancyFilters({ weekdays: selected ? filters.weekdays.filter((item) => item !== weekday) : [...filters.weekdays, weekday].sort() })} className="accent-[var(--z3-cyan-ink)]" data-testid={`filter-occupancy-chart-weekday-${weekday}`} />{day}
               </label>;
             })}
           </div></fieldset>
@@ -674,14 +676,14 @@ export default function OccupancyChartsPage() {
       </div>
 
       {initialLoading ? <div className="grid gap-5 lg:grid-cols-2" aria-label="Carregando gráficos de ocupação" data-testid="loading-occupancy-charts">
-        {[0, 1, 2].map((item) => <div key={item} className="min-h-[310px] animate-pulse rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-5"><div className="h-3 w-24 rounded bg-[#e7f2f3]" /><div className="mt-4 h-5 w-40 rounded bg-[#e7f2f3]" /><div className="mt-8 h-48 rounded-2xl bg-[#f3f4f5]" /></div>)}
+        {[0, 1, 2].map((item) => <div key={item} className="min-h-[310px] animate-pulse rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] p-5"><div className="h-3 w-24 rounded bg-[var(--z3-cyan-soft)]" /><div className="mt-4 h-5 w-40 rounded bg-[var(--z3-cyan-soft)]" /><div className="mt-8 h-48 rounded-2xl bg-[#f3f4f5]" /></div>)}
       </div> : anyError ? <div className="rounded-[22px] border border-[#ecd5d4] bg-[#fff9f8] p-6" role="alert" data-testid="error-occupancy-charts">
         <div className="flex items-start gap-3"><CircleAlert size={18} className="mt-0.5 text-[#ad5955]" /><div><h2 className="text-sm font-extrabold text-[#673d3c]">Não foi possível montar os gráficos</h2>
           <p className="mt-1 text-xs leading-5 text-[#666C7C]">{formatError(recordsQuery.error ?? filterOptionsQuery.error ?? modalitiesQuery.error)}</p>
-          <button type="button" onClick={refresh} className="mt-4 rounded-full bg-[#1c6470] px-4 py-2 text-xs font-bold text-white hover:bg-[#195f6a]" data-testid="button-retry-occupancy-charts">Tentar novamente</button>
+          <button type="button" onClick={refresh} className="mt-4 rounded-full bg-[var(--z3-cyan-ink-strong)] px-4 py-2 text-xs font-bold text-white hover:bg-[#195f6a]" data-testid="button-retry-occupancy-charts">Tentar novamente</button>
         </div></div>
       </div> : filterInvalid ? null : !hasContent ? <div className="rounded-[22px] border border-dashed border-[#dadce1] bg-[#f9fcfc] px-6 py-12 text-center" data-testid="empty-occupancy-records">
-        <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[#e5f3f5] text-[#1d6a76]"><CalendarDays size={19} /></span>
+        <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]"><CalendarDays size={19} /></span>
         <h2 className="mt-4 text-base font-extrabold text-[#3f444e]">Nenhum percentual neste recorte</h2>
         <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-[#7b808b]">Ajuste o período ou a turma. Os gráficos exibem apenas percentuais persistidos, sem completar dias ou meses ausentes.</p>
       </div> : <>
@@ -703,7 +705,7 @@ export default function OccupancyChartsPage() {
           </article>
           <article className="rounded-[20px] border border-[#d6ebee] bg-[#f5fafb] p-4 shadow-[0_10px_28px_-28px_rgba(55,40,72,.3)]" data-testid="metric-occupancy-rate">
             <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#1e6d79]">Taxa de ocupação</p>
-            <p className="mt-2 font-[family-name:var(--app-font-serif)] text-2xl font-extrabold tabular-nums tracking-[-.05em] text-[#1c6470]">{formatPercent(analytics.totals.percentage)}</p>
+            <p className="mt-2 font-[family-name:var(--app-font-serif)] text-2xl font-extrabold tabular-nums tracking-[-.05em] text-[var(--z3-cyan-ink-strong)]">{formatPercent(analytics.totals.percentage)}</p>
             <p className="mt-1 text-[10px] text-[#7b808b]">{analytics.totals.percentage == null ? 'Sem base de presenças e vagas' : `${formatCount(analytics.totals.presences)} de ${formatCount(analytics.totals.capacity)} presenças/vagas`}</p>
           </article>
         </section>
@@ -723,12 +725,12 @@ export default function OccupancyChartsPage() {
             </article>
             <article className="rounded-2xl border border-[#e5e7ea] bg-[#fdfdfe] p-4" data-testid="metric-occupancy-aggregator-share">
               <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#848891]">Participação agregadores</p>
-              <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1c6470]">{formatPercent(analytics.totals.aggregatorSharePercentage)}</p>
+              <p className="mt-2 text-2xl font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]">{formatPercent(analytics.totals.aggregatorSharePercentage)}</p>
               <p className="mt-1 text-[10px] text-[#7b808b]">{analytics.totals.aggregatorSharePercentage === null ? 'Cobertura incompleta ou sem presenças' : `${formatCount(analytics.totals.otherPresences)} demais presenças`}</p>
             </article>
             <article className="rounded-2xl border border-[#e5e7ea] bg-[#f5fafb] p-4" data-testid="metric-occupancy-aggregator-goal">
               <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#1e6d79]">Meta mensal</p>
-              <p className="mt-2 text-2xl font-extrabold tabular-nums text-[#1c6470]">Meta não definida</p>
+              <p className="mt-2 text-2xl font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]">Meta não definida</p>
               <p className="mt-1 text-[10px] text-[#7b808b]">A comparação depende de uma meta cadastrada</p>
             </article>
           </div>
@@ -774,9 +776,9 @@ export default function OccupancyChartsPage() {
                   const maxAggregators = Math.max(1, ...analytics.aggregatorsByMonth.map((item) => item.aggregatorPresences ?? 0));
                   const barWidth = month.aggregatorPresences === null ? 0 : month.aggregatorPresences / maxAggregators * 100;
                   return <div key={month.month} className="grid gap-2 sm:grid-cols-[90px_1fr_auto] sm:items-center" data-testid={`row-occupancy-aggregator-month-${month.month}`}>
-                    <span className="text-[11px] font-bold text-[#1a5d68]">{formatMonthKey(month.month)}</span>
-                    <div className="h-2 overflow-hidden rounded-full bg-[#e7f6f8]" role="img" aria-label={`${formatMonthKey(month.month)}: ${month.aggregatorPresences === null ? 'agregadores não informados' : `${formatCount(month.aggregatorPresences)} presenças agregadoras`}`}>
-                      <div className="h-full rounded-full bg-[#1a717e]" style={{ width: `${barWidth}%` }} />
+                    <span className="text-[11px] font-bold text-[var(--z3-cyan-ink-strong)]">{formatMonthKey(month.month)}</span>
+                    <div className="h-2 overflow-hidden rounded-full bg-[var(--z3-cyan-soft)]" role="img" aria-label={`${formatMonthKey(month.month)}: ${month.aggregatorPresences === null ? 'agregadores não informados' : `${formatCount(month.aggregatorPresences)} presenças agregadoras`}`}>
+                      <div className="h-full rounded-full bg-[var(--z3-cyan-ink)]" style={{ width: `${barWidth}%` }} />
                     </div>
                     <span className="text-[10px] tabular-nums text-[#686D79]">
                       {month.aggregatorPresences === null ? 'Não informado' : `${formatCount(month.aggregatorPresences)} agregadores`}
@@ -801,7 +803,7 @@ export default function OccupancyChartsPage() {
             <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="ocupação calculada" title="Ocupação e capacidade restante" detail={selectedModality?.name ?? 'Todas as modalidades'} /><DownloadPdfButton scope="occupancy-donut" title="Ocupação e capacidade restante" period={occupancyExportPeriod} compact disabled={occupancyPdfExportDisabled} /></div>
             {analytics.donut ? <>
               <div className="mb-2 flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-[#f5fafb] px-4 py-3">
-                <div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#1e6d79]">Taxa real</p><p className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold tracking-[-.06em] text-[#1c6470]" data-testid="text-occupancy-donut-real-rate">{formatPercent(analytics.donut.occupied)}</p></div>
+                <div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#1e6d79]">Taxa real</p><p className="mt-1 font-[family-name:var(--app-font-serif)] text-3xl font-extrabold tracking-[-.06em] text-[var(--z3-cyan-ink-strong)]" data-testid="text-occupancy-donut-real-rate">{formatPercent(analytics.donut.occupied)}</p></div>
                 {analytics.donut.occupied > 100 && <p className="max-w-[230px] text-right text-[10px] font-semibold leading-4 text-[#765c31]" data-testid="text-occupancy-capacity-exceeded">{analytics.donut.presences != null && analytics.donut.capacity != null ? `Excedente: ${formatCount(analytics.donut.presences - analytics.donut.capacity)} presença(s) acima das vagas` : `Ocupação acima da capacidade em ${formatPercent(analytics.donut.occupied - 100)} p.p.`}</p>}
               </div>
               <div className="dashboard-pdf-chart relative mx-auto h-[220px] max-w-[360px]" role="img" aria-label={`${selectedModality?.name ?? 'Todas as modalidades'}: ${formatPercent(analytics.donut.occupied)} de ocupação real e ${formatPercent(analytics.donut.unoccupied)} de complemento visual`}>
@@ -815,7 +817,7 @@ export default function OccupancyChartsPage() {
                 </ChartContainer>
               </div>
               <div className="mt-1 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs">
-                <span className="inline-flex items-center gap-2 text-[#595f6c]"><i className="h-2.5 w-2.5 rounded-sm bg-[#1d6a76]" />Ocupada <b>{formatPercent(analytics.donut.occupied)}</b></span>
+                <span className="inline-flex items-center gap-2 text-[#595f6c]"><i className="h-2.5 w-2.5 rounded-sm bg-[var(--z3-cyan-ink)]" />Ocupada <b>{formatPercent(analytics.donut.occupied)}</b></span>
                 <span className="inline-flex items-center gap-2 text-[#595f6c]"><i className="h-2.5 w-2.5 rounded-sm bg-[#e3e4e8]" />Complemento <b>{formatPercent(analytics.donut.unoccupied)}</b></span>
               </div>
               <p className="mt-3 text-center text-[10px] text-[#7b808b]" data-testid="text-occupancy-donut-source">
@@ -837,7 +839,7 @@ export default function OccupancyChartsPage() {
             <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="mesmo período selecionado" title="Comparativo por modalidade" detail={comparisonMax > 100 ? `Escala até ${formatPercent(comparisonMax)}` : 'Escala de 0 a 100%'} /><DownloadPdfButton scope="occupancy-comparison" title="Comparativo por modalidade" period={occupancyExportPeriod} compact disabled={occupancyPdfExportDisabled} /></div>
             {comparisonData.length ? <ChartContainer role="img" aria-label={`Percentuais de ocupação comparados por modalidade, escala de zero a ${formatPercent(comparisonMax)}`} config={{ percentage: { label: 'Ocupação', color: palette.purple } }} className="h-[270px] w-full">
               <BarChart data={comparisonData} margin={{ top: 22, right: 10, bottom: 38, left: 0 }}>
-                <CartesianGrid vertical={false} stroke="#e7f2f3" />
+                <CartesianGrid vertical={false} stroke="#e8ecf1" />
                 <XAxis dataKey="label" interval={0} angle={-20} textAnchor="end" height={62} tick={{ fill: palette.ink, fontSize: 10 }} tickLine={false} axisLine={false} />
                 <YAxis type="number" domain={[0, comparisonMax]} ticks={percentAxisTicks(comparisonMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
@@ -860,7 +862,7 @@ export default function OccupancyChartsPage() {
             {analytics.byHour.length ? <>
               <ChartContainer role="img" aria-label="Ocupação calculada por horário inicial, em ordem cronológica" config={{ percentage: { label: 'Ocupação', color: palette.purple } }} className="dashboard-pdf-chart h-[270px] w-full">
                 <BarChart data={analytics.byHour} margin={{ top: 24, right: 12, bottom: 4, left: -18 }}>
-                  <CartesianGrid vertical={false} stroke="#e7f2f3" />
+                  <CartesianGrid vertical={false} stroke="#e8ecf1" />
                   <XAxis dataKey="label" interval={0} height={36} tick={twoLineTick((index) => { const row = analytics.byHour[index]; return row ? daysLabel(row.dayCount) : null; })} tickLine={false} axisLine={false} />
                   <YAxis type="number" domain={[0, hourMax]} ticks={percentAxisTicks(hourMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                   <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
@@ -882,7 +884,7 @@ export default function OccupancyChartsPage() {
             {analytics.byWeekday.length ? <>
               <ChartContainer role="img" aria-label="Ocupação calculada por dia da semana, de segunda a domingo" config={{ percentage: { label: 'Ocupação', color: palette.purple } }} className="dashboard-pdf-chart h-[270px] w-full">
                 <BarChart data={analytics.byWeekday} margin={{ top: 24, right: 12, bottom: 4, left: -18 }}>
-                  <CartesianGrid vertical={false} stroke="#e7f2f3" />
+                  <CartesianGrid vertical={false} stroke="#e8ecf1" />
                   <XAxis dataKey="label" interval={0} height={36} tick={twoLineTick((index) => { const row = analytics.byWeekday[index]; return row ? daysLabel(row.dayCount) : null; })} tickLine={false} axisLine={false} />
                   <YAxis type="number" domain={[0, weekdayMax]} ticks={percentAxisTicks(weekdayMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                   <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
@@ -893,7 +895,7 @@ export default function OccupancyChartsPage() {
                 </BarChart>
               </ChartContainer>
               <ExtremesLegend extremes={weekdayExtremes} best={extremeText(analytics.byWeekday, weekdayExtremes.maxKeys, (row) => row.key, (row) => `${row.label} (${formatPercent(row.percentage)})`)} worst={extremeText(analytics.byWeekday, weekdayExtremes.minKeys, (row) => row.key, (row) => `${row.label} (${formatPercent(row.percentage)})`)} />
-              <div className="mt-3 overflow-x-auto rounded-xl border border-[#e7f2f3]" data-testid="table-occupancy-weekday-details">
+              <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--z3-cyan-soft)]" data-testid="table-occupancy-weekday-details">
                 <table className="w-full min-w-[440px] text-left text-[10px]">
                   <thead className="bg-[#f8fbfb] text-[9px] uppercase tracking-[.08em] text-[#7b808b]">
                     <tr><th className="px-3 py-2">Dia</th><th className="px-3 py-2 text-right">Dias de aula</th><th className="px-3 py-2 text-right">Aulas</th><th className="px-3 py-2 text-right">Presenças</th><th className="px-3 py-2 text-right">Vagas</th><th className="px-3 py-2 text-right">Taxa de ocupação</th></tr>
@@ -921,15 +923,15 @@ export default function OccupancyChartsPage() {
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
              <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="histórico do recorte" title="Evolução da ocupação" detail={selectedModality?.name ?? 'Todas as modalidades'} /><DownloadPdfButton scope="occupancy-evolution" title="Evolução da ocupação" period={occupancyExportPeriod} compact disabled={occupancyPdfExportDisabled} /></div>
             <div className="flex w-fit rounded-full bg-[#f1f2f4] p-1" role="group" aria-label="Granularidade da evolução" data-pdf-hide-on-export>
-              <button type="button" aria-pressed={viewMode === 'daily'} onClick={() => setViewMode('daily')} className={`rounded-full px-4 py-2 text-xs font-bold transition ${viewMode === 'daily' ? 'bg-[#1c6470] text-white shadow-sm' : 'text-[#686D79] hover:bg-white'}`} data-testid="button-view-daily">Diária</button>
-              <button type="button" aria-pressed={viewMode === 'monthly'} onClick={() => setViewMode('monthly')} className={`rounded-full px-4 py-2 text-xs font-bold transition ${viewMode === 'monthly' ? 'bg-[#1c6470] text-white shadow-sm' : 'text-[#686D79] hover:bg-white'}`} data-testid="button-view-monthly">Mensal</button>
-              <button type="button" aria-pressed={viewMode === 'quarterly'} onClick={() => setViewMode('quarterly')} className={`rounded-full px-4 py-2 text-xs font-bold transition ${viewMode === 'quarterly' ? 'bg-[#1c6470] text-white shadow-sm' : 'text-[#686D79] hover:bg-white'}`} data-testid="button-view-quarterly">Trimestral</button>
+              <button type="button" aria-pressed={viewMode === 'daily'} onClick={() => setViewMode('daily')} className={`rounded-full px-4 py-2 text-xs font-bold transition ${viewMode === 'daily' ? 'bg-[var(--z3-cyan-ink-strong)] text-white shadow-sm' : 'text-[#686D79] hover:bg-white'}`} data-testid="button-view-daily">Diária</button>
+              <button type="button" aria-pressed={viewMode === 'monthly'} onClick={() => setViewMode('monthly')} className={`rounded-full px-4 py-2 text-xs font-bold transition ${viewMode === 'monthly' ? 'bg-[var(--z3-cyan-ink-strong)] text-white shadow-sm' : 'text-[#686D79] hover:bg-white'}`} data-testid="button-view-monthly">Mensal</button>
+              <button type="button" aria-pressed={viewMode === 'quarterly'} onClick={() => setViewMode('quarterly')} className={`rounded-full px-4 py-2 text-xs font-bold transition ${viewMode === 'quarterly' ? 'bg-[var(--z3-cyan-ink-strong)] text-white shadow-sm' : 'text-[#686D79] hover:bg-white'}`} data-testid="button-view-quarterly">Trimestral</button>
             </div>
           </div>
           {evolutionData.some((point) => point.value !== null) ? <>
             <ChartContainer role="img" aria-label={`Evolução ${viewMode === 'daily' ? 'diária' : viewMode === 'monthly' ? 'mensal' : 'trimestral'} de ocupação para ${selectedModality?.name ?? 'todas as modalidades'}`} config={{ value: { label: 'Ocupação', color: palette.purple } }} className="dashboard-pdf-chart h-[270px] w-full">
               <BarChart data={evolutionData} margin={{ top: 22, right: 12, bottom: 5, left: -18 }}>
-                <CartesianGrid vertical={false} stroke="#e7f2f3" />
+                <CartesianGrid vertical={false} stroke="#e8ecf1" />
                 <XAxis dataKey="label" tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
                 <YAxis type="number" domain={[0, evolutionMax]} ticks={percentAxisTicks(evolutionMax)} tickFormatter={(value) => `${value}%`} tick={{ fill: palette.muted, fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip formatter={(value) => value == null ? 'Sem dados' : formatPercent(Number(value))} labelStyle={{ color: palette.ink }} />
@@ -949,8 +951,8 @@ export default function OccupancyChartsPage() {
         </section>
 
         <section className="overflow-hidden rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)]" data-testid="card-occupancy-support-table" data-pdf-hide-on-export>
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e7f2f3] px-4 py-4 sm:px-5">
-            <div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#207380]">rastreabilidade</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em] text-[#31343c]">Dados que compõem a leitura</h2></div>
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--z3-cyan-soft)] px-4 py-4 sm:px-5">
+            <div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-[var(--z3-cyan-ink)]">rastreabilidade</p><h2 className="mt-1 font-[family-name:var(--app-font-serif)] text-xl font-extrabold tracking-[-.045em] text-[#31343c]">Dados que compõem a leitura</h2></div>
             <p className="text-[10px] text-[#7b808b]" data-testid="text-support-row-count">{supportRows.length} {supportRows.length === 1 ? 'linha' : 'linhas'} · sem soma de percentuais</p>
           </div>
           {supportRows.length ? <div className="overflow-x-auto">
@@ -959,20 +961,20 @@ export default function OccupancyChartsPage() {
                 <th scope="col" className="px-5 py-3">Período</th><th scope="col" className="px-5 py-3">Modalidade</th><th scope="col" className="px-5 py-3">Turma</th><th scope="col" className="px-5 py-3">Horário</th><th scope="col" className="px-5 py-3 text-right">Presenças</th><th scope="col" className="px-5 py-3 text-right">Vagas</th><th scope="col" className="px-5 py-3 text-right">Aulas</th><th scope="col" className="px-5 py-3 text-right">Taxa usada</th><th scope="col" className="px-5 py-3">Base</th>
               </tr></thead>
               <tbody>{supportRows.map((row) => <tr key={row.key} className="border-t border-[#edeef1] hover:bg-[#fafcfc]" data-testid={`row-occupancy-chart-${row.key}`}>
-                <td className="whitespace-nowrap px-5 py-3 font-semibold capitalize text-[#454a55]">{periodLabel(row.period, viewMode)}{viewMode === 'daily' && getWeekdayName(row.period) && <span className="ml-1 font-medium text-[#1a717e]">· {getWeekdayName(row.period)}</span>}</td>
+                <td className="whitespace-nowrap px-5 py-3 font-semibold capitalize text-[#454a55]">{periodLabel(row.period, viewMode)}{viewMode === 'daily' && getWeekdayName(row.period) && <span className="ml-1 font-medium text-[var(--z3-cyan-ink)]">· {getWeekdayName(row.period)}</span>}</td>
                 <td className="px-5 py-3 font-semibold text-[#454a55]">{row.modalityName}</td>
                 <td className="px-5 py-3 text-[#686D79]">{row.className || '—'}</td>
                 <td className="whitespace-nowrap px-5 py-3 tabular-nums text-[#686D79]">{row.startTime ?? '—'}</td>
                 <td className="px-5 py-3 text-right tabular-nums text-[#454a55]">{formatCount(row.presences)}</td>
                 <td className="px-5 py-3 text-right tabular-nums text-[#454a55]">{formatCount(row.capacity)}</td>
                 <td className="px-5 py-3 text-right tabular-nums text-[#454a55]">{formatCount(row.recordCount)}</td>
-                <td className="px-5 py-3 text-right font-extrabold tabular-nums text-[#1c6470]">{formatPercent(row.percentage)}</td>
+                <td className="px-5 py-3 text-right font-extrabold tabular-nums text-[var(--z3-cyan-ink-strong)]">{formatPercent(row.percentage)}</td>
                 <td className="px-5 py-3 text-[#686D79]">{sourceLabel(row.source)}</td>
               </tr>)}</tbody>
             </table>
           </div> : <div className="px-5 py-8 text-center text-xs text-[#7b808b]">Sem linhas para o período selecionado.</div>}
-          <div className="border-t border-[#e7f2f3] px-4 py-3 sm:px-5">
-            <p className="flex items-start gap-2 text-[10px] leading-5 text-[#7b808b]"><Clock3 size={13} className="mt-0.5 shrink-0 text-[#207380]" />Aulas medidas são consolidadas pela soma das presenças dividida pela soma das vagas. Registros legados não entram nesse cálculo e períodos sem dados não são tratados como 0%.</p>
+          <div className="border-t border-[var(--z3-cyan-soft)] px-4 py-3 sm:px-5">
+            <p className="flex items-start gap-2 text-[10px] leading-5 text-[#7b808b]"><Clock3 size={13} className="mt-0.5 shrink-0 text-[var(--z3-cyan-ink)]" />Aulas medidas são consolidadas pela soma das presenças dividida pela soma das vagas. Registros legados não entram nesse cálculo e períodos sem dados não são tratados como 0%.</p>
           </div>
         </section>
       </>}

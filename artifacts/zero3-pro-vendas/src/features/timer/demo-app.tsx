@@ -33,11 +33,11 @@ export function DemoTimerApp({ backend, roleSwitcher }: { backend: TimerBackend;
   }
   return (
     <TimerProvider backend={backend} base="/demo/timer" tvPath="/demo/tv">
-      <div className="min-h-[100dvh] bg-[var(--z3-bg)] text-[var(--z3-text)]">
+      <div className="z3-textured text-[var(--z3-text)]">
         <div className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-3 bg-amber-400 px-4 py-2 text-center text-xs font-bold text-black" role="note" data-testid="demo-banner">
           MODO DEMONSTRAÇÃO LOCAL · dados fictícios, sem login e sem servidor (sincroniza abas deste navegador) {roleSwitcher}
         </div>
-        <header className="border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
+        <header className="z3-brand-header border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
           <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-10">
             <div className="flex items-center gap-6">
               <BrandLogo tone="dark" height={24} />

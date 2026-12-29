@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { formatMonthKey, getSaoPauloMonthKey } from '@/lib/sales-utils';
 
-const inputClass = 'mt-1.5 h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-sm font-medium text-[#3f444e] outline-none transition focus:border-[#217684] focus:ring-2 focus:ring-[#217684]/15';
+const inputClass = 'mt-1.5 h-10 w-full rounded-xl border border-[#e3e5e8] bg-white px-3 text-sm font-medium text-[#3f444e] outline-none transition focus:border-[var(--z3-cyan-ink)] focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/15';
 const labelClass = 'block text-[10px] font-bold uppercase tracking-[.1em] text-[#7b7f89]';
 const maximumCount = 2_147_483_647;
 
@@ -129,7 +129,7 @@ export default function ActiveContractsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[min(90dvh,880px)] w-[min(760px,calc(100vw-1.25rem))] overflow-y-auto rounded-[24px] border border-[#e5e7ea] bg-[#fdfdfe] p-0 sm:max-w-[760px]" data-testid="dialog-active-contracts">
         <DialogHeader className="border-b border-[#edeef1] px-5 py-5 sm:px-7">
-          <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#207380]">lançamentos · administração</p>
+          <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[var(--z3-cyan-ink)]">lançamentos · administração</p>
           <DialogTitle className="font-[family-name:var(--app-font-serif)] text-2xl font-extrabold tracking-[-.05em] text-[#31343c]">Contratos ativos mensais</DialogTitle>
           <DialogDescription className="text-xs leading-5 text-[#7b808b]">
             Registre o saldo administrativo de cada mês. Cada correção atualiza somente o mês escolhido; os demais meses permanecem.
@@ -149,13 +149,13 @@ export default function ActiveContractsDialog({
                 <input type="number" inputMode="numeric" min="0" max={maximumCount} step="1" value={targetCount} onChange={(event) => { setTargetCount(event.target.value); setDirty(true); }} className={inputClass} placeholder="Opcional" data-testid="input-active-contracts-target" />
               </label>
               <label className={`${labelClass} sm:col-span-2`}>Observações opcionais
-                <textarea value={notes} onChange={(event) => { setNotes(event.target.value); setDirty(true); }} maxLength={1000} rows={2} className="mt-1.5 w-full resize-y rounded-xl border border-[#e3e5e8] bg-white px-3 py-2.5 text-sm font-medium text-[#3f444e] outline-none transition focus:border-[#217684] focus:ring-2 focus:ring-[#217684]/15" placeholder="Ex.: fechamento e ajustes do mês" data-testid="input-active-contracts-notes" />
+                <textarea value={notes} onChange={(event) => { setNotes(event.target.value); setDirty(true); }} maxLength={1000} rows={2} className="mt-1.5 w-full resize-y rounded-xl border border-[#e3e5e8] bg-white px-3 py-2.5 text-sm font-medium text-[#3f444e] outline-none transition focus:border-[var(--z3-cyan-ink)] focus:ring-2 focus:ring-[var(--z3-cyan-ink)]/15" placeholder="Ex.: fechamento e ajustes do mês" data-testid="input-active-contracts-notes" />
               </label>
             </div>
-            {feedback && <p className={`mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${feedback.type === 'success' ? 'bg-[#eae4f7] text-[#41257e]' : 'bg-[#fff1ef] text-[#a24f45]'}`} role={feedback.type === 'error' ? 'alert' : 'status'} data-testid="status-active-contracts-save">{feedback.text}</p>}
+            {feedback && <p className={`mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${feedback.type === 'success' ? 'bg-[var(--z3-purple-soft)] text-[var(--z3-purple-deep)]' : 'bg-[#fff1ef] text-[#a24f45]'}`} role={feedback.type === 'error' ? 'alert' : 'status'} data-testid="status-active-contracts-save">{feedback.text}</p>}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-[10px] leading-4 text-[#7b808b]">Os contratos são informados manualmente e não são calculados a partir das vendas.</p>
-              <button type="submit" disabled={saveContract.isPending || contractsQuery.isLoading} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-xs font-bold text-white transition hover:bg-[#1a6a76] disabled:cursor-wait disabled:opacity-60" data-testid="button-save-active-contracts">
+              <button type="submit" disabled={saveContract.isPending || contractsQuery.isLoading} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-xs font-bold text-white transition hover:bg-[var(--z3-cyan-ink)] disabled:cursor-wait disabled:opacity-60" data-testid="button-save-active-contracts">
                 {saveContract.isPending ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
                 {saveContract.isPending ? 'Salvando…' : records.some((record) => record.month === month) ? 'Atualizar mês' : 'Salvar mês'}
               </button>
@@ -170,7 +170,7 @@ export default function ActiveContractsDialog({
             {contractsQuery.isError ? (
               <div className="rounded-xl border border-[#ecd5d4] bg-[#fff9f8] px-4 py-3 text-xs text-[#666C7C]" role="alert" data-testid="error-active-contracts-list">
                 Não foi possível carregar os saldos salvos. {errorMessage(contractsQuery.error)}
-                <button type="button" onClick={() => void contractsQuery.refetch()} className="ml-2 font-bold text-[#1c6470] underline">Tentar novamente</button>
+                <button type="button" onClick={() => void contractsQuery.refetch()} className="ml-2 font-bold text-[var(--z3-cyan-ink-strong)] underline">Tentar novamente</button>
               </div>
             ) : !records.length && !contractsQuery.isLoading ? (
               <p className="rounded-xl border border-dashed border-[#dadce1] bg-[#f9fcfc] px-4 py-8 text-center text-xs text-[#7b808b]" data-testid="empty-active-contracts">Nenhum mês cadastrado. Os meses sem registro não são tratados como zero.</p>
@@ -188,7 +188,7 @@ export default function ActiveContractsDialog({
                         <td className="px-3 py-2.5 tabular-nums text-[#686D79]">{record.targetCount == null ? 'Não definida' : record.targetCount.toLocaleString('pt-BR')}</td>
                         <td className="max-w-48 truncate px-3 py-2.5 text-[#7b808b]" title={record.notes ?? undefined}>{record.notes || '—'}</td>
                         <td className="px-3 py-2.5 text-right">
-                          <button type="button" onClick={() => editRecord(record)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[10px] font-bold text-[#1c6470] hover:bg-[#f0f7f8]" aria-label={`Editar contratos de ${formatMonthKey(record.month)}`} data-testid={`button-edit-active-contracts-${record.month}`}><Pencil size={12} /> Editar</button>
+                          <button type="button" onClick={() => editRecord(record)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[10px] font-bold text-[var(--z3-cyan-ink-strong)] hover:bg-[#f0f7f8]" aria-label={`Editar contratos de ${formatMonthKey(record.month)}`} data-testid={`button-edit-active-contracts-${record.month}`}><Pencil size={12} /> Editar</button>
                         </td>
                       </tr>
                     ))}

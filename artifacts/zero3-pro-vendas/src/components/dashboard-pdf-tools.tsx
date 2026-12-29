@@ -179,7 +179,7 @@ export function DownloadPdfButton({
       type="button"
       onClick={() => setOpen(true)}
       disabled={disabled}
-      className={`dashboard-pdf-hide inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#dbebee] bg-[#f8fcfc] font-bold text-[#1c6470] transition hover:bg-[#e9f5f7] disabled:cursor-not-allowed disabled:opacity-50 ${compact ? 'h-8 px-2.5 text-[10px]' : 'h-9 px-3 text-xs'}`}
+      className={`dashboard-pdf-hide inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#dbebee] bg-[#f8fcfc] font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#e9f5f7] disabled:cursor-not-allowed disabled:opacity-50 ${compact ? 'h-8 px-2.5 text-[10px]' : 'h-9 px-3 text-xs'}`}
       aria-label={`Baixar PDF de ${title}`}
       data-testid={`button-download-pdf-${scope}`}
     >
@@ -229,13 +229,13 @@ export function PdfOptionsDialog({
       <DialogContent className="dashboard-pdf-hide max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto border-[#e2e4e8] bg-[#fdfdfe] p-5 sm:rounded-[22px]" data-testid="dialog-pdf-options">
         <DialogHeader className="text-left">
           <div className="mb-1 h-1 w-14 rounded-full bg-gradient-to-r from-[#04BEDF] to-[#8455EA]" aria-hidden="true" />
-          <DialogTitle className="flex items-center gap-2 text-base font-extrabold tracking-[-.03em] text-[#31343c]"><FileText size={17} className="text-[#1a717e]" /> Como deixar o PDF</DialogTitle>
+          <DialogTitle className="flex items-center gap-2 text-base font-extrabold tracking-[-.03em] text-[#31343c]"><FileText size={17} className="text-[var(--z3-cyan-ink)]" /> Como deixar o PDF</DialogTitle>
           <DialogDescription className="text-xs leading-5 text-[#7b808b]">{title}{period ? ` · ${period}` : ''}. Sai em A4 em pé (ótimo para o celular), com a marca Zero3 PRO.</DialogDescription>
         </DialogHeader>
         {presets?.length ? (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modelos prontos">
             {presets.map((preset) => (
-              <button key={preset.label} type="button" onClick={preset.apply} className="rounded-full border border-[#d4e7ea] bg-white px-3 py-1.5 text-[11px] font-bold text-[#1a5d68] hover:bg-[#f4f9fa]" data-testid={`pdf-preset-${preset.label}`}>{preset.label}</button>
+              <button key={preset.label} type="button" onClick={preset.apply} className="rounded-full border border-[var(--z3-cyan-line)] bg-white px-3 py-1.5 text-[11px] font-bold text-[var(--z3-cyan-ink-strong)] hover:bg-[#f4f9fa]" data-testid={`pdf-preset-${preset.label}`}>{preset.label}</button>
             ))}
           </div>
         ) : null}
@@ -243,7 +243,7 @@ export function PdfOptionsDialog({
         <div className="space-y-2">
           {options.map((option) => (
             <label key={option.key} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${option.checked ? 'border-[#bfe3ea] bg-[#f4fbfc]' : 'border-[#e6e8eb] bg-white'} ${option.disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1a717e]" checked={option.checked} disabled={option.disabled} onChange={(event) => option.onChange(event.target.checked)} data-testid={`pdf-option-${option.key}`} />
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--z3-cyan-ink)]" checked={option.checked} disabled={option.disabled} onChange={(event) => option.onChange(event.target.checked)} data-testid={`pdf-option-${option.key}`} />
               <span className="min-w-0">
                 <span className="block text-xs font-bold text-[#3c4049]">{option.label}</span>
                 {option.hint ? <span className="mt-0.5 block text-[10px] leading-4 text-[#7b808b]">{option.hint}</span> : null}
@@ -253,7 +253,7 @@ export function PdfOptionsDialog({
         </div>
         <DialogFooter className="flex-col gap-2 sm:flex-row">
           <button type="button" onClick={() => onOpenChange(false)} className="h-10 w-full rounded-xl border border-[#e0e2e6] px-4 text-sm font-bold text-[#6a6e79] hover:bg-[#f6fafa] sm:w-auto">Cancelar</button>
-          <button type="button" onClick={onGenerate} disabled={busy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#1a717e] px-4 text-sm font-bold text-white hover:bg-[#1a6975] disabled:opacity-50 sm:w-auto" data-testid="button-pdf-generate">
+          <button type="button" onClick={onGenerate} disabled={busy} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--z3-cyan-ink)] px-4 text-sm font-bold text-white hover:bg-[#1a6975] disabled:opacity-50 sm:w-auto" data-testid="button-pdf-generate">
             <Download size={14} aria-hidden="true" /> {busy ? 'Atualizando dados…' : 'Gerar PDF'}
           </button>
         </DialogFooter>

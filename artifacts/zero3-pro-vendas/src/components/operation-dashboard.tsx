@@ -19,10 +19,11 @@ import { ExtremesLegend, rightLabel, topLabel } from './chart-bits';
 type Props = { onOccupancy: () => void; onFinancial: () => void; onContracts: () => void; onComplete: () => void };
 
 const ORIGIN_COLORS: Record<StudentOriginKey, string> = {
-  house: '#1d6a76',
+  // Validado (dataviz, todos os pares, daltonismo e visão normal): própria casa, TotalPass, Gympass, ClassPass.
+  house: '#00849c',
   totalPass: '#04bedf',
   gympass: '#8455ea',
-  classPass: '#d18b57',
+  classPass: '#f47230',
   aggregatorUnspecified: '#9aa3b2',
   unknown: '#dfe2e7',
 };
@@ -142,7 +143,7 @@ export default function OperationDashboard({ onOccupancy, onFinancial, onContrac
     </div>
 
     {loading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Carregando dashboard" data-testid="loading-dashboard">{[0, 1, 2, 3].map((item) => <div key={item} className="h-28 animate-pulse rounded-[20px] border border-[#e5e7ea] bg-[#fdfdfe]" />)}</div>
-      : error ? <div className="rounded-[22px] border border-[#ecd5d4] bg-[#fff9f8] p-6" role="alert" data-testid="error-dashboard"><p className="font-bold text-[#673d3c]">Não foi possível montar o dashboard.</p><button type="button" onClick={refresh} className="mt-3 rounded-full bg-[#1c6470] px-4 py-2 text-xs font-bold text-white">Tentar novamente</button></div>
+      : error ? <div className="rounded-[22px] border border-[#ecd5d4] bg-[#fff9f8] p-6" role="alert" data-testid="error-dashboard"><p className="font-bold text-[#673d3c]">Não foi possível montar o dashboard.</p><button type="button" onClick={refresh} className="mt-3 rounded-full bg-[var(--z3-cyan-ink-strong)] px-4 py-2 text-xs font-bold text-white">Tentar novamente</button></div>
         : <>
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores do mês" data-testid="dashboard-kpis">
             <Kpi label="Ocupação do mês" value={percent(insights.occupancy.percentage)} hint={insights.occupancy.presences != null ? `${count(insights.occupancy.presences)} presenças em ${count(insights.occupancy.capacity)} vagas` : 'Sem aulas com presenças e vagas'} accent="cyan" />
@@ -180,16 +181,16 @@ export default function OperationDashboard({ onOccupancy, onFinancial, onContrac
           <section className={card} aria-label="Ocupação por dia do mês" data-testid="dashboard-daily-occupancy">
             <Heading eyebrow="dias de aula" title="Ocupação por dia do mês" detail="Colunas = presenças ÷ vagas; dias sem aula ficam vazios" />
             {dailyRows.some((row) => row.value != null) ? <>
-              <ChartContainer role="img" aria-label="Ocupação por dia do mês com destaque do maior e do menor dia" config={{ value: { label: 'Ocupação', color: '#1d6a76' } }} className="h-[260px] w-full">
+              <ChartContainer role="img" aria-label="Ocupação por dia do mês com destaque do maior e do menor dia" config={{ value: { label: 'Ocupação', color: '#049ab5' } }} className="h-[260px] w-full">
                 <BarChart data={dailyRows} margin={{ top: 22, right: 8, bottom: 4, left: -18 }}>
-                  <CartesianGrid vertical={false} stroke="#e7f2f3" />
+                  <CartesianGrid vertical={false} stroke="#e8ecf1" />
                   <XAxis dataKey="label" tick={{ fill: '#7b808b', fontSize: 9 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
                   <YAxis domain={[0, (max: number) => Math.max(100, Math.ceil(max / 10) * 10)]} tickFormatter={(value) => `${value}%`} tick={{ fill: '#7b808b', fontSize: 10 }} tickLine={false} axisLine={false} />
                   <Tooltip formatter={(value) => value == null ? 'Sem aula' : percent(Number(value))} />
                   <Bar dataKey="value" name="Ocupação" radius={[4, 4, 0, 0]} maxBarSize={22}>
                     {dailyRows.map((row) => {
                       const tone = extremeTone(dailyExtremes, row.key);
-                      return <Cell key={row.key} fill={tone ? HIGHLIGHT_COLORS[tone] : '#1d6a76'} fillOpacity={tone ? 1 : 0.55} />;
+                      return <Cell key={row.key} fill={tone ? HIGHLIGHT_COLORS[tone] : '#049ab5'} fillOpacity={tone ? 1 : 0.55} />;
                     })}
                     <LabelList dataKey="value" content={topLabel((index) => {
                       const row = dailyRows[index];
@@ -246,16 +247,16 @@ export default function OperationDashboard({ onOccupancy, onFinancial, onContrac
 
           {revenueDays.length > 0 && <section className={card} aria-label="Arrecadação por dia" data-testid="dashboard-revenue-days">
             <Heading eyebrow="ritmo de vendas" title="Arrecadação líquida por dia" detail="Data da venda; estornos pela data do estorno" />
-            <ChartContainer role="img" aria-label="Valor líquido arrecadado por dia do mês" config={{ netCents: { label: 'Líquido', color: '#1d6a76' } }} className="h-[240px] w-full">
+            <ChartContainer role="img" aria-label="Valor líquido arrecadado por dia do mês" config={{ netCents: { label: 'Líquido', color: '#049ab5' } }} className="h-[240px] w-full">
               <BarChart data={revenueDays} margin={{ top: 22, right: 8, bottom: 4, left: 8 }}>
-                <CartesianGrid vertical={false} stroke="#e7f2f3" />
+                <CartesianGrid vertical={false} stroke="#e8ecf1" />
                 <XAxis dataKey="date" tickFormatter={(value) => dayLabel(String(value))} tick={{ fill: '#7b808b', fontSize: 9 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
                 <YAxis tickFormatter={(value) => compactCents(Number(value))} tick={{ fill: '#7b808b', fontSize: 10 }} tickLine={false} axisLine={false} width={70} />
                 <Tooltip labelFormatter={(label) => dayLabel(String(label))} formatter={(value) => formatCents(Number(value))} />
                 <Bar dataKey="netCents" name="Líquido" radius={[4, 4, 0, 0]} maxBarSize={24}>
                   {revenueDays.map((row) => {
                     const tone = extremeTone(revenueDayExtremes, row.date);
-                    return <Cell key={row.date} fill={tone ? HIGHLIGHT_COLORS[tone] : '#1d6a76'} fillOpacity={tone ? 1 : 0.55} />;
+                    return <Cell key={row.date} fill={tone ? HIGHLIGHT_COLORS[tone] : '#049ab5'} fillOpacity={tone ? 1 : 0.55} />;
                   })}
                   <LabelList dataKey="netCents" content={topLabel((index) => {
                     const row = revenueDays[index];

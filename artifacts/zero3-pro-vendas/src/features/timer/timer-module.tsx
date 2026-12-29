@@ -73,7 +73,7 @@ export function TimerRoutes() {
   const blocked = ROUTE_PERMS.find(([path, permission]) => isAt(path) && !can(me.data?.role, permission));
   return (
     <div className="z3-timer" data-testid="timer-module">
-      <nav className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Seções do Timer">
+      <nav className="z3-scroll-row -mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Seções do Timer">
         {items.map((item) => {
           const href = `${base}${item.path}`;
           const active = item.path === '' ? location === base || location === `${base}/` : [item.path, ...(item.also ?? [])].some(isAt);
@@ -86,7 +86,7 @@ export function TimerRoutes() {
         <a href={tvPath} target="_blank" rel="noreferrer" className="z3-btn z3-btn-dark !min-h-9 shrink-0 !text-[13px]" data-testid="timer-nav-tv">TV ↗</a>
       </nav>
       {inConfig ? (
-        <nav className="-mx-1 mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-[var(--z3-border)] bg-[var(--z3-surface)] p-1" aria-label="Configurações do Timer" data-testid="timer-config-nav">
+        <nav className="z3-scroll-row -mx-1 mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-[var(--z3-border)] bg-[var(--z3-surface)] p-1" aria-label="Configurações do Timer" data-testid="timer-config-nav">
           {configAreas.map((a) => (
             <Link key={a.path} href={`${base}${a.path}`} className="z3-tab shrink-0" aria-current={isAt(a.path) ? 'page' : undefined} data-testid={`timer-config-${a.path.slice(1)}`}>
               {a.label}
