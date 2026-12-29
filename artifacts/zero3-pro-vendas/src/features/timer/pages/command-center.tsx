@@ -12,15 +12,19 @@ import {
   allowedActions,
   categoryLabel,
   classProgress,
+  currentLoadIndex,
   displaySeconds,
   formatClock,
   normalizeNotices,
   pickRelevantClass,
   position,
+  roundNav,
   suggestClassSwitch,
   transitionWarning,
   zonedParts,
+  type Block,
   type ClockPosition,
+  type RoundNav,
   type Segment,
 } from '@workspace/timer-engine';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -197,6 +201,7 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
   const primary = primaryAction(session.timeline, pos, actions);
   const inPrep = pos.segment?.kind === 'prep' && actions.includes('skipPrep');
   const timedStep = !!pos.segment && pos.segment.format !== 'none';
+  const rounds = roundNav(session.timeline, pos);
   const firstOfPhase = pos.segment ? (pos.segment.kind === 'prep' ? pos.segment.index : session.timeline.find((x) => x.blockIndex === pos.segment!.blockIndex && x.kind !== 'prep')?.index ?? pos.segment.index) : 0;
   const forTimeRunning = !!pos.segment && pos.segment.kind === 'work' && pos.segment.direction === 'up' && pos.segment.format !== 'none' && pos.phase === 'running' && !pos.awaitingNext;
   const phaseProgress = !pos.armed && (pos.elapsedMs > 0 || pos.segmentIndex > firstOfPhase);
@@ -273,6 +278,16 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
           </div>
           <p className="mt-2 text-[11px] text-[var(--z3-text-3)]">{pos.segment?.transition === 'auto' && pos.phase !== 'transition' ? 'Transição automática: sem intervenção, a próxima etapa começa ao fim da contagem.' : 'A próxima etapa só começa quando você confirmar.'}</p>
         </div>
+      ) : null}
+
+      {rounds && currentBlock ? (
+        <RoundControls
+          block={currentBlock}
+          nav={rounds}
+          loadIndex={currentLoadIndex(currentBlock, pos, true)}
+          onPrev={() => void send({ type: 'clock', action: 'prev', expectSegment: pos.segmentIndex }, { label: rounds.unit === 'intervalo' ? 'Intervalo anterior' : 'Round anterior' })}
+          onNext={() => void send({ type: 'clock', action: 'next', expectSegment: pos.segmentIndex }, { label: rounds.unit === 'intervalo' ? 'Próximo intervalo' : 'Próximo round' })}
+        />
       ) : null}
 
       {/* V1.6: ação principal com rótulo do resultado, fixa ao alcance do polegar no celular. */}
@@ -705,5 +720,41 @@ function NotesPanel({ roomClasses, selected, onSelect }: { roomClasses: ClassIte
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * EMOM: o round passa sozinho a cada intervalo (o coach normalmente só dá o início). Se precisar,
+ * o coach adianta ou volta um round sem sair da etapa; a TV acompanha os cartões de carga.
+ */
+function RoundControls({ block, nav, loadIndex, onPrev, onNext }: { block: Block; nav: RoundNav; loadIndex: number | null; onPrev: () => void; onNext: () => void }) {
+  const loads = block.loadSequence;
+  const interval = nav.unit === 'intervalo';
+  return (
+    <section className="rounded-2xl border border-[var(--z3-border)] p-3" data-testid="round-controls">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-sm font-bold">Round <span className="z3-digits tabular-nums">{String(nav.round).padStart(2, '0')}</span> de <span className="z3-digits tabular-nums">{String(nav.total).padStart(2, '0')}</span>{nav.part ? <> · intervalo {nav.part}</> : null}</p>
+        <p className="text-[11px] text-[var(--z3-text-3)]">Passa sozinho a cada intervalo</p>
+      </div>
+      {loads.length ? (
+        <ol className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-8" data-testid="round-loads">
+          {loads.map((l, i) => {
+            const state = loadIndex === null ? 'next' : i < loadIndex ? 'done' : i === loadIndex ? 'current' : 'next';
+            return (
+              <li key={i} className={`rounded-lg border px-1.5 py-1 text-center ${state === 'current' ? 'border-[var(--z3-cyan-strong)] bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink-strong)]' : state === 'done' ? 'border-[var(--z3-border)] bg-[var(--z3-surface-2)] text-[var(--z3-text-3)]' : 'border-[var(--z3-border)]'}`} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
+                <span className="flex items-center justify-center gap-0.5 text-[10px] font-bold uppercase">R{i + 1}{state === 'done' ? <Check size={10} strokeWidth={3} aria-label="concluído" /> : null}</span>
+                <span className="block text-sm font-extrabold tabular-nums">{String(l.percent).replace('.', ',')}%</span>
+                {l.reps ? <span className="block text-[10px]">{l.reps} {l.reps === '1' ? 'rep' : 'reps'}</span> : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" className="z3-btn z3-btn-ghost !min-h-[48px] !rounded-2xl !px-2 !text-sm whitespace-nowrap" disabled={!nav.prev} onClick={onPrev} data-testid="button-round-prev"><ChevronLeft size={18} /> {interval ? 'Intervalo anterior' : 'Round anterior'}</button>
+        <button type="button" className="z3-btn z3-btn-ghost !min-h-[48px] !rounded-2xl !px-2 !text-sm whitespace-nowrap" disabled={!nav.next} onClick={onNext} data-testid="button-round-next">{interval ? 'Próximo intervalo' : 'Próximo round'} <ChevronRight size={18} /></button>
+      </div>
+      {!nav.next ? <p className="mt-1.5 text-[11px] text-[var(--z3-text-3)]">{interval ? 'Último intervalo' : 'Último round'}: ao terminar, segue a regra da etapa (ou use “Avançar etapa”).</p> : null}
+    </section>
   );
 }

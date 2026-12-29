@@ -3,6 +3,7 @@
 ## Para o Head Coach
 1. **Timer → Calendário** (mensal/semanal/diária) ou **Programação semanal**.
 2. Clique no dia → **Criar programação** → monte os blocos (Briefing, Aquecimento, Mobilidade, Skill, Força, WOD…). Cada bloco tem formato de cronômetro, tempos, rounds, movimentos (com sugestões, aceita nomes livres), cargas, versões RX/Scaled/Iniciante, notas privadas e alertas.
+   - **EMOM com % e repetições por round:** logo abaixo do tempo, em **Cargas por round na TV**, digite "50% x2, 60% x2, 70% x2…" ou ajuste cada cartão (Round 01, Round 02…). O editor confere com o número de rounds do EMOM e oferece **Repetir a última até o round N** ou **Tirar as cargas a mais**.
 3. **Colar WOD em texto** transforma o texto em blocos; revise as sugestões antes de salvar.
 4. **Prévia na TV** mostra exatamente o que a TV exibirá (sem notas privadas).
 5. **Salvar rascunho** → **Publicar agora** ou **Agendar divulgação**.
@@ -13,6 +14,7 @@
 1. **Visão geral** mostra suas aulas de hoje.
 2. Na aula: **Adaptar** muda só aquele horário (descrição, movimentos, tempos, descansos, RX/Scaled).
 3. **Central de Comando** (celular): carregar a aula → **Iniciar** → pausar/continuar, avançar etapa, ±10 s/±1 min, marcar rounds, mensagem na TV, painel da TV, silenciar, alerta.
+   - **EMOM com cargas (29/12/2026):** o round passa sozinho a cada intervalo; normalmente o coach só dá o início. O painel **Round 03 de 08** mostra as cargas (feitos em cinza com check, atual em azul) e tem **Round anterior** / **Próximo round** para adiantar ou voltar um round sem sair da etapa; a TV acompanha na hora. No EMOM A/B/C os botões andam um intervalo (**Próximo intervalo**).
 4. **Cronômetro rápido**: escolha o tipo, ajuste e **Iniciar na TV** — sem cadastrar aula.
 6. **Vincular treino** (painel principal do Coach, 29/12/2026): lista os treinos cadastrados no Calendário (hoje e os próximos 13 dias; **Ver treinos dos 14 dias anteriores** abre os anteriores). Toque no treino → **Ver treino completo** mostra a ficha; em **Dia da aula** escolha o dia → **Vincular** no horário; a TV mostra o horário e o treino. O treino do próprio dia é o **padrão do dia** (em azul, automático). Treino de **outro dia** também vale: o painel pede **Confirmar troca** (sai o treino que estava, entra o escolhido) e **Padrão do dia** desfaz. No mesmo lugar: **Editar horário** (muda só aquele dia), **Descrição** opcional ("Turma das 7h", até 40 caracteres; **Só o horário** volta ao padrão) e **Outro horário** (cria um horário avulso e já vincula). Treino em rascunho não aparece na TV: o painel avisa e quem pode publica ali mesmo. O coach mexe só nas próprias aulas (e cria horário avulso só para ele); head coach e administrador, em qualquer uma.
    - **Treino nas aulas sem vínculo** (head coach/admin): **Automático** usa o treino principal do dia em todas as aulas; **Manual** mostra só o que o coach vincular. Sem treino, a TV mostra "Aguardando o treino" com a marca Zero3 PRO Timer.
@@ -26,7 +28,8 @@
    - A cor de fundo da TV (termina no roxo, no azul ou sempre cinza) é escolhida por sala no Coach, em **Cor da TV**.
 4. Ociosa, a TV mostra a aula do horário/próxima aula, avisos e mensagem institucional; atualiza sozinha na virada do dia; nunca inicia aula sozinha. Sem treino para mostrar (sem aula no horário, aula sem vínculo, carregando ou conectando), aparece **Aguardando o treino**.
 5. **Conexão (29/12/2026):** quedas curtas não aparecem na tela. O aviso **Reconectando…** só surge com treino rodando e depois de 10 s sem conexão. Tentativa de conexão presa por 12 s é refeita; com o WebSocket bloqueado, a TV busca o estado por HTTP a cada 4 s e segue normal; ao acordar a tela, reconecta na hora.
-6. **Fim do treino:** a TV mostra o nome da turma, **"Turma Winx" — concluiu o treino!**, com uma explosão de efeitos (sem a marca). O nome vem da **descrição** do horário que o coach colocou; sem descrição, "Turma das 6", "Turma das 7h30" etc. Cronômetro rápido mostra "Treino concluído".
+6. **EMOM com cargas:** a TV mostra um cartão por round com % e repetições: o atual em azul, os concluídos em cinza com check. O cronômetro em anel mostra "Round 03 / 08 · EMOM", o tempo do round e o tempo da etapa; o round muda sozinho a cada intervalo (ou quando o coach toca **Próximo round**).
+7. **Fim do treino:** a TV mostra o nome da turma, **"Turma Winx" — concluiu o treino!**, com uma explosão de efeitos (sem a marca). O nome vem da **descrição** do horário que o coach colocou; sem descrição, "Turma das 6", "Turma das 7h30" etc. Cronômetro rápido mostra "Treino concluído".
 
 ## Menu lateral (29/12/2026)
 - Gestor, Timer e **Treino dos alunos** ficam num menu à esquerda. No computador ele fica fixo; no celular e no tablet abre na frente pelo botão ☰ ou **arrastando da borda esquerda** (arrastar para a esquerda, tocar fora ou Esc fecha).

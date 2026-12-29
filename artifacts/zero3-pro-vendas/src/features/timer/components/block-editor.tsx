@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   BLOCK_CATEGORIES,
   CATEGORY_LABELS,
@@ -12,6 +12,7 @@ import {
   type TimerFormat,
   blockSchema,
   categoryLabel,
+  emomRoundCount,
   estimateProgramSec,
   stepTitle,
   findMovement,
@@ -21,7 +22,7 @@ import {
   formatLoadSequence,
   parseLoadSequence,
 } from '@workspace/timer-engine';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, FileText, Plus, Trash2, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Copy, FileText, Plus, Trash2, Wand2 } from 'lucide-react';
 import { ConfirmButton, Field, formatDuration } from './ui';
 import { timerSummary } from './block-view';
 import { StaffInfoEditor } from './staff-info';
@@ -261,6 +262,7 @@ export function BlockDetails({ block, onChange, listId, lockTiming, customCatego
             <TimerConfigEditor timer={block.timer} onChange={(timer) => onChange({ ...block, timer })} />
           )}
           {block.timer.format === 'none' ? <p className="text-xs text-[var(--z3-text-3)]">Etapa livre: sem cronômetro; a TV mostra o relógio de Brasília.</p> : null}
+          {block.timer.format === 'emom' ? <LoadSequenceField block={block} onChange={onChange} rounds={emomRoundCount(block)} /> : null}
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Preparação (s)" hint={block.category === 'descanso' ? 'Descanso não tem preparação automática; preencha só se quiser.' : 'Contagem "Começa em" antes da etapa. Vazio = padrão da aula (10 s).'}>
               <input type="number" min={0} max={120} className="z3-input" value={block.prepSec ?? ''} placeholder={block.category === 'descanso' ? 'sem preparação' : 'padrão'} onChange={(e) => onChange({ ...block, prepSec: e.target.value === '' ? null : Math.min(120, Math.max(0, Number(e.target.value))) })} data-testid="input-prep-sec" />
@@ -300,7 +302,7 @@ export function BlockDetails({ block, onChange, listId, lockTiming, customCatego
                 </Field>
               ))}
             </div>
-            <LoadSequenceField block={block} onChange={onChange} />
+            {block.timer.format === 'emom' ? null : <LoadSequenceField block={block} onChange={onChange} rounds={null} />}
             <StaffInfoEditor value={block.staffInfo} onChange={(staffInfo) => onChange({ ...block, staffInfo })} title="Informações ao profissional desta etapa" />
           </div>
         </details>
@@ -418,27 +420,95 @@ function AddBlockMenu({ onAdd, disabled }: { onAdd: (b: Block) => void; disabled
 }
 
 /**
- * TV V7 — sequência de cargas por rodada (% da carga de referência e repetições). O texto livre é
- * lido ao sair do campo; a prévia mostra como os cartões aparecem na TV.
+ * TV V7 — % e repetições por round. No EMOM fica logo abaixo do tempo: um cartão por round, que a TV
+ * destaca em azul no round atual e deixa cinza quando o round passa. Texto rápido ("50% x2, 60% x2")
+ * ou edição direta em cada cartão.
  */
-function LoadSequenceField({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
-  const [text, setText] = useState(() => formatLoadSequence(block.loadSequence));
+function LoadSequenceField({ block, onChange, rounds }: { block: Block; onChange: (b: Block) => void; rounds: number | null }) {
+  const saved = formatLoadSequence(block.loadSequence);
+  const [text, setText] = useState(saved);
+  useEffect(() => setText(saved), [saved]);
   const parsed = parseLoadSequence(text);
+  const steps = block.loadSequence;
+  const save = (next: Block['loadSequence']) => {
+    if (JSON.stringify(next) !== JSON.stringify(block.loadSequence)) onChange({ ...block, loadSequence: next });
+  };
   const commit = () => {
     const next = parseLoadSequence(text);
     setText(formatLoadSequence(next));
-    if (JSON.stringify(next) !== JSON.stringify(block.loadSequence)) onChange({ ...block, loadSequence: next });
+    save(next);
   };
+  const count = steps.length;
+  const fewer = rounds !== null && count > 0 && count < rounds;
+  const more = rounds !== null && count > rounds;
+  const hint = text.trim() && !parsed.length
+    ? 'Não entendi. Exemplo: 50% x2, 60% x2, 70% x2'
+    : rounds !== null
+      ? 'Opcional. Uma carga por round, ex.: 50% x2, 60% x2, 70% x2. Na TV o round atual fica azul e os já feitos ficam cinza; o round passa sozinho a cada intervalo.'
+      : 'Opcional. Ex.: 50% x2, 60% x2, 70% x2, 75% x2 (uma rodada por item; use ponto para decimal).';
   return (
-    <Field label="Sequência de cargas na TV (% por rodada)" hint={text.trim() ? (parsed.length ? `${parsed.length} rodada(s): a TV mostra um cartão por rodada e destaca a atual.` : 'Não entendi. Exemplo: 50% x2, 60% x2, 70% x2') : 'Opcional. Ex.: 50% x2, 60% x2, 70% x2, 75% x2 (uma rodada por item; use ponto para decimal).'}>
-      <input className="z3-input" value={text} placeholder="50% x2, 60% x2, 70% x2" onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} data-testid="load-sequence-input" />
-      {parsed.length ? (
-        <div className="mt-2 flex flex-wrap gap-1.5" data-testid="load-sequence-preview">
-          {parsed.map((p, i) => (
-            <span key={i} className="rounded-lg border border-[var(--z3-border)] bg-[var(--z3-surface-2)] px-2 py-1 text-xs"><b className="text-[var(--z3-text-3)]">R{i + 1}</b> <b>{String(p.percent).replace('.', ',')}%</b>{p.reps ? ` · ${p.reps} reps` : ''}</span>
+    <div className="space-y-2 rounded-xl border border-[var(--z3-border)] bg-[var(--z3-surface-2)]/40 p-3" data-testid="load-sequence-field">
+      <Field label={rounds !== null ? 'Cargas por round na TV (% e repetições)' : 'Sequência de cargas na TV (% por rodada)'} hint={hint}>
+        <input className="z3-input" value={text} placeholder="50% x2, 60% x2, 70% x2" onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} data-testid="load-sequence-input" />
+      </Field>
+      {count ? (
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" data-testid="load-sequence-preview">
+          {steps.map((st, i) => (
+            <LoadCardEditor
+              key={`${i}-${st.percent}-${st.reps}`}
+              index={i}
+              step={st}
+              extra={rounds !== null && i >= rounds}
+              onChange={(next) => save(steps.map((s, k) => (k === i ? next : s)))}
+              onRemove={() => save(steps.filter((_, k) => k !== i))}
+            />
           ))}
         </div>
       ) : null}
-    </Field>
+      {fewer ? (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" data-testid="load-sequence-fewer">
+          O EMOM tem {rounds} rounds e há {count} carga(s): do round {count + 1} em diante a TV repete a última.
+          <button type="button" className="z3-btn z3-btn-ghost !min-h-[32px] !px-2 !py-1 text-xs" onClick={() => save([...steps, ...Array.from({ length: rounds! - count }, () => ({ ...steps[count - 1] }))])} data-testid="load-sequence-fill">Repetir a última até o round {rounds}</button>
+        </p>
+      ) : null}
+      {more ? (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" data-testid="load-sequence-more">
+          O EMOM tem {rounds} rounds: as cargas a partir do round {rounds! + 1} não aparecem.
+          <button type="button" className="z3-btn z3-btn-ghost !min-h-[32px] !px-2 !py-1 text-xs" onClick={() => save(steps.slice(0, rounds!))} data-testid="load-sequence-trim">Tirar as cargas a mais</button>
+        </p>
+      ) : null}
+      {rounds !== null && count === rounds ? <p className="flex items-center gap-1 text-xs text-[var(--z3-text-3)]"><Check size={14} /> {count} rounds, {count} cargas.</p> : null}
+    </div>
+  );
+}
+
+/** Cartão de um round no editor: % e repetições editáveis (salva ao sair do campo). */
+function LoadCardEditor({ index, step, extra, onChange, onRemove }: { index: number; step: Block['loadSequence'][number]; extra: boolean; onChange: (s: Block['loadSequence'][number]) => void; onRemove: () => void }) {
+  const [percent, setPercent] = useState(String(step.percent).replace('.', ','));
+  const [reps, setReps] = useState(step.reps);
+  const commit = () => {
+    const p = Number(percent.replace(',', '.'));
+    const r = reps.replace(/\s+/g, '').slice(0, 12);
+    if (!(p >= 1 && p <= 200)) {
+      setPercent(String(step.percent).replace('.', ','));
+      return;
+    }
+    if (p !== step.percent || r !== step.reps) onChange({ percent: p, reps: r });
+  };
+  return (
+    <div className={`rounded-lg border bg-[var(--z3-surface)] p-2 ${extra ? 'border-dashed border-amber-400 opacity-70' : 'border-[var(--z3-border)]'}`} data-testid="load-card-editor">
+      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--z3-text-3)]">
+        <span>Round {String(index + 1).padStart(2, '0')}</span>
+        <button type="button" className="rounded p-0.5 hover:text-[var(--z3-danger)]" onClick={onRemove} aria-label={`Tirar a carga do round ${index + 1}`}><Trash2 size={12} /></button>
+      </div>
+      <div className="mt-1 flex items-center gap-1">
+        <input className="z3-input !h-9 !min-h-0 w-full !px-2 text-center font-bold" inputMode="decimal" value={percent} onChange={(e) => setPercent(e.target.value)} onBlur={commit} aria-label={`% do round ${index + 1}`} data-testid={`load-card-percent-${index}`} />
+        <span className="text-sm font-bold">%</span>
+      </div>
+      <div className="mt-1 flex items-center gap-1">
+        <input className="z3-input !h-8 !min-h-0 w-full !px-2 text-center text-xs" value={reps} placeholder="reps" onChange={(e) => setReps(e.target.value)} onBlur={commit} aria-label={`Repetições do round ${index + 1}`} data-testid={`load-card-reps-${index}`} />
+        <span className="text-[10px] text-[var(--z3-text-3)]">reps</span>
+      </div>
+    </div>
   );
 }

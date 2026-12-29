@@ -1,5 +1,6 @@
 import type { ClockPosition } from "./clock";
-import type { Block } from "./model";
+import { type Block, emomSequenceEnd } from "./model";
+import { expandSequence } from "./sequence";
 import type { DisplaySettings } from "./room";
 import type { Segment } from "./timeline";
 
@@ -101,4 +102,70 @@ export function currentLoadIndex(block: Block, pos: ClockPosition | null, isCurr
   const round = pos.segment.round;
   if (!round || round < 1) return 0;
   return Math.min(round - 1, block.loadSequence.length - 1);
+}
+
+const minSec = (sec: number) => (sec % 60 === 0 ? `${sec / 60} min` : sec > 60 ? `${Math.floor(sec / 60)}min ${sec % 60}s` : `${sec} s`);
+
+/**
+ * Resumo da etapa com cargas por round (EMOM de um intervalo só): "A cada 2 min · 16 min · 2 repetições".
+ * As repetições só entram quando todos os rounds têm o mesmo número. EMOM A/B/C e outros formatos: null.
+ */
+export function loadStepSummary(block: Block): string | null {
+  const t = block.timer;
+  if (t.format !== "emom") return null;
+  let every = t.intervalSec;
+  let total = t.intervalSec * t.intervals;
+  const end = emomSequenceEnd(t);
+  if (end) {
+    const steps = t.sequence.filter((s) => s.durationSec > 0);
+    if (steps.length !== 1 || steps[0].kind !== "work") return null;
+    every = steps[0].durationSec;
+    total = expandSequence(t.sequence, end).totalSec;
+  }
+  const parts = [`A cada ${minSec(every)}`, minSec(total)];
+  const reps = block.loadSequence.map((s) => s.reps);
+  if (reps.length && reps[0] && reps.every((r) => r === reps[0])) parts.push(`${reps[0]} ${reps[0] === "1" ? "repetição" : "repetições"}`);
+  return parts.join(" · ");
+}
+
+/** Rounds do EMOM (um cartão de carga por round; na sequência A/B/C, um round = uma volta). Outro formato: null. */
+export function emomRoundCount(block: Pick<Block, "timer">): number | null {
+  const t = block.timer;
+  if (t.format !== "emom") return null;
+  const end = emomSequenceEnd(t);
+  return end ? expandSequence(t.sequence, end).rounds || null : t.intervals;
+}
+
+export interface RoundNav {
+  round: number;
+  total: number;
+  /** "intervalo" quando cada round tem mais de um intervalo (EMOM A/B/C): os botões andam um intervalo. */
+  unit: "round" | "intervalo";
+  /** Letra do intervalo na sequência (A, B…), quando houver. */
+  part: string | null;
+  /** Voltar um round sem sair da etapa. */
+  prev: boolean;
+  /** Passar para o próximo round sem sair da etapa (no último round, quem avança é "Avançar etapa"). */
+  next: boolean;
+}
+
+/**
+ * Botões de round do coach no EMOM: o relógio passa sozinho a cada intervalo; o coach pode adiantar
+ * ou voltar um round dentro da mesma etapa (comandos "next"/"prev" com expectSegment).
+ */
+export function roundNav(segments: Segment[], pos: ClockPosition | null): RoundNav | null {
+  const seg = pos?.segment;
+  if (!pos || !seg || seg.kind === "prep" || seg.format !== "emom" || !seg.round || !seg.totalRounds || seg.totalRounds < 2) return null;
+  if (pos.phase !== "running" && pos.phase !== "paused" && pos.phase !== "resting") return null;
+  const before = segments[seg.index - 1];
+  const after = segments[seg.index + 1];
+  const several = segments.some((s) => s.blockIndex === seg.blockIndex && s.round === seg.round && s.index !== seg.index);
+  return {
+    round: seg.round,
+    total: seg.totalRounds,
+    unit: several ? "intervalo" : "round",
+    part: several ? seg.part ?? null : null,
+    prev: !!before && before.blockIndex === seg.blockIndex && before.kind !== "prep",
+    next: !!after && after.blockIndex === seg.blockIndex,
+  };
 }

@@ -38,12 +38,16 @@ Temas: claro, `data-z3-theme="dark"`, `data-z3-theme="contrast"`. `prefers-reduc
   - A pausa congela a cor. Concluída ou aguardando o coach, fica na cor final. Etapa sem tempo, ou sem aula, fica neutra (grafite).
   - Escolha por sala no painel Coach ("Cor da TV": termina no roxo, termina no azul ou sempre cinza), em `display.colorFlow`. Alto contraste ignora a cor.
   - A troca é suave (1,2 s, sem piscar); com movimento reduzido, a cor muda sem animação.
-- **Grafismo 03:** `public/brand/zero3-03-grafismo.svg`, branco a 8%, no fundo geral, **centralizado** e em tamanho médio (46% da largura em 16:9, no máximo 56% da altura; 78% da largura em retrato). Serve também de fundo das telas de espera. O painel do cronômetro fica levemente translúcido (75%) para o 03 aparecer por trás; cartões de carga continuam opacos.
+- **Grafismo 03 (29/12/2026, opção B "Equilibrado"):** `public/brand/zero3-03-grafismo.svg`, branco a 8%, no fundo geral, **centralizado** com a proporção preservada (77% da largura em 16:9, no máximo 82% da altura; 78% da largura em retrato). Serve também de fundo das telas de espera. Painéis **totalmente opacos** (cronômetro `#1b1e27`, cartões de carga e etapas): o 03 aparece só nas áreas livres, nunca por trás do tempo ou dos rounds. A transição azul → roxo do fundo continua.
 - **Cronômetro em anel:** o anel roxo mostra o que falta do round ou intervalo (lilás no descanso, âmbar na pausa e nos 10 s finais).
   - Números em Montserrat ExtraBold tabular.
-  - Título "ROUND 05/08 · EMOM", legenda "Tempo do round" e, embaixo, "Etapa mm:ss" com o tempo que falta da etapa.
+  - Título "ROUND 05 / 08 · EMOM", legenda "Tempo do round" e, embaixo, "Etapa mm:ss" com o tempo que falta da etapa (com rounds, sempre visível, mesmo no último round).
+  - Minutos com dois dígitos no anel ("00:48"); com horas, fica "1:05:00".
+  - Em retrato, quando a etapa tem cartões de carga, o anel fica menor para os cartões caberem.
   - O modo relógio continua sem anel.
-- **Sequência de cargas:** campo opcional na etapa ("50% x2, 60% x2…", `loadSequence`, até 30 rodadas).
-  - A TV mostra a grade de cartões, com a rodada atual em ciano e as anteriores apagadas.
-  - Em retrato, mostra só a fileira da rodada atual.
+- **Sequência de cargas:** campo opcional na etapa ("50% x2, 60% x2…", `loadSequence`, até 30 rodadas). No EMOM fica logo abaixo do tempo no editor, com um cartão editável por round.
+  - A TV mostra a grade de cartões: round **atual em azul** (borda e fundo ciano), **concluídos em cinza com check**, próximos em branco. O round passa sozinho a cada intervalo (`currentLoadIndex` segue o round do segmento; na sequência A/B/C, um round = uma volta).
+  - Resumo em ciano acima da grade: "A cada 2 min · 16 min · 2 repetições" (`loadStepSummary`; repetições só quando iguais em todos os rounds).
+  - Em retrato, mostra só a fileira do round atual e esconde a descrição.
+- **Etapas embaixo (V7):** com aula rodando, cada etapa mostra embaixo do nome a duração e a situação: **Concluído**, **Agora** ou **A seguir**. Ficam numa linha só; até 4 etapas, número + título em maiúsculas; com mais, título normal sem número (sem cortar palavra). Em retrato, voltam a quebrar linha, sem a situação.
   - Laboratório: `/demo/tv-lab?estado=cargas&rodada=5`, com `fim=1` e `cor=roxo|azul|cinza`.
