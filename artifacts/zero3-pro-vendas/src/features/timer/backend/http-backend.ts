@@ -86,6 +86,7 @@ export function createHttpTimerBackend(options: { previewStudentId?: string } = 
     },
     listStudents: () => request('GET', '/timer/students'),
     saveStudent: ({ id, ...input }) => (id ? request('PATCH', `/timer/students/${id}`, input) : request('POST', '/timer/students', input)),
+    createStudentAccess: (id, input) => request('POST', `/timer/students/${encodeURIComponent(id)}/access`, input),
     listStudentGroups: () => request('GET', '/timer/student-groups'),
     saveStudentGroup: ({ id, ...input }) => (id ? request('PATCH', `/timer/student-groups/${id}`, input) : request('POST', '/timer/student-groups', input)),
     listWorkouts: (from, to) => request('GET', `/timer/workouts${q({ from, to })}`),

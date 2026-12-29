@@ -380,6 +380,11 @@ export async function routeStudentsStaff(request: Request, env: WorkerEnv, actor
       return json(created, 201);
     }
   }
+  if (seg[1] === "students" && seg[2] && seg[3] === "access" && seg.length === 4 && method === "POST") {
+    const result = await createStudentAccess(env, seg[2], await parse(request, accessInput));
+    await audit(env, { actorId: actor.userId, actorName: actor.name, action: "student.access", summary: `${result.created ? "Login criado" : "Senha trocada"} para ${result.login}`, after: { id: seg[2], created: result.created } });
+    return json(result);
+  }
   if (seg[1] === "students" && seg[2] && seg.length === 3 && method === "PATCH") {
     return json(await saveStudent(env, { id: seg[2], ...(await parse(request, studentInput)) }, actor.userId));
   }
@@ -433,6 +438,65 @@ export async function routeStudentsStaff(request: Request, env: WorkerEnv, actor
 // ------------------------------------------------------------------ app do aluno
 
 export type LinkedStudent = { id: string; display_name: string; email: string; active: number };
+
+// ---------------------------------------------------------------- acesso do aluno (login criado pela equipe)
+
+/** Senha inicial sugerida (29/12/2026, pedido da operação); a equipe pode trocar antes de criar. */
+export const DEFAULT_STUDENT_PASSWORD = "1234567890";
+const accessInput = z.object({
+  password: z.string().min(8, "A senha precisa de pelo menos 8 caracteres.").max(72),
+  username: z.string().trim().min(3).max(64).regex(/^[a-z0-9._-]+$/i, "Usuário: só letras, números, ponto, hífen e sublinhado.").nullable().optional(),
+});
+
+async function clerkApi(env: WorkerEnv, method: string, path: string, body?: unknown): Promise<{ ok: boolean; status: number; data: any }> {
+  const response = await fetch(`https://api.clerk.com/v1${path}`, {
+    method,
+    headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}`, "content-type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  return { ok: response.ok, status: response.status, data };
+}
+const clerkMessage = (data: any): string | null => data?.errors?.[0]?.long_message ?? data?.errors?.[0]?.message ?? null;
+
+/**
+ * Cria (ou atualiza) o login do aluno no Clerk com e-mail + senha e já vincula ao cadastro.
+ * Se o e-mail já tiver conta, só troca a senha. A senha nunca é gravada no D1 nem na auditoria.
+ */
+export async function createStudentAccess(env: WorkerEnv, studentId: string, input: z.infer<typeof accessInput>): Promise<{ created: boolean; login: string; username: string | null }> {
+  if (!env.CLERK_SECRET_KEY) throw httpError(503, "Login do aluno indisponível neste ambiente: falta a chave do Clerk (CLERK_SECRET_KEY).", "clerk_not_configured");
+  const student = await env.DB.prepare("SELECT id, display_name, email, active, clerk_user_id FROM timer_students WHERE id = ?").bind(studentId).first<LinkedStudent & { clerk_user_id: string | null }>();
+  if (!student) throw httpError(404, "Aluno não encontrado.", "student_not_found");
+  if (student.active !== 1) throw httpError(409, "Ative o aluno antes de criar o acesso.", "student_inactive");
+  let userId = student.clerk_user_id;
+  if (!userId) {
+    const found = await clerkApi(env, "GET", `/users?email_address=${encodeURIComponent(student.email)}&limit=1`);
+    if (found.ok && Array.isArray(found.data) && found.data[0]?.id) userId = String(found.data[0].id);
+  }
+  const username = input.username ? input.username.toLowerCase() : null;
+  let created = false;
+  if (userId) {
+    const updated = await clerkApi(env, "PATCH", `/users/${encodeURIComponent(userId)}`, { password: input.password, skip_password_checks: true, ...(username ? { username } : {}) });
+    if (!updated.ok) throw httpError(updated.status === 404 ? 404 : 422, clerkMessage(updated.data) ?? "Não foi possível trocar a senha do aluno.", "clerk_error");
+  } else {
+    const [first, ...rest] = student.display_name.trim().split(/\s+/);
+    const result = await clerkApi(env, "POST", "/users", {
+      email_address: [student.email], password: input.password, skip_password_checks: true,
+      first_name: first, ...(rest.length ? { last_name: rest.join(" ") } : {}), ...(username ? { username } : {}),
+    });
+    if (!result.ok || !result.data?.id) throw httpError(422, clerkMessage(result.data) ?? "Não foi possível criar o login do aluno.", "clerk_error");
+    userId = String(result.data.id);
+    created = true;
+  }
+  await env.DB.prepare("UPDATE timer_students SET clerk_instance = ?, clerk_user_id = ?, updated_at = ? WHERE id = ?").bind(clerkInstance(env), userId, nowIso(), studentId).run();
+  return { created, login: student.email, username };
+}
 
 /**
  * Resolve o aluno da sessão: pelo vínculo Clerk; se ainda não houver, pelo e-mail verificado

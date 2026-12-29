@@ -297,6 +297,8 @@ export type WorkoutInput = { date: string; title: string; notes: string; content
 export interface TimerBackend {
   listStudents(): Promise<Student[]>;
   saveStudent(input: { id?: string; displayName: string; email: string; active: boolean; groupIds: string[] }): Promise<Student>;
+  /** Cria (ou troca a senha do) login do aluno com e-mail + senha e já vincula ao cadastro (29/12/2026). */
+  createStudentAccess(id: string, input: { password: string; username?: string | null }): Promise<{ created: boolean; login: string; username: string | null }>;
   listStudentGroups(): Promise<StudentGroup[]>;
   saveStudentGroup(input: { id?: string; name: string; active: boolean; studentIds: string[] }): Promise<StudentGroup>;
   listWorkouts(from: string, to: string): Promise<WorkoutAssignment[]>;

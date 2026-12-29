@@ -32,6 +32,7 @@
   - **Área do profissional** (`/timer/alunos`): treinos enviados, alunos, grupos e vídeos. Dá para editar no celular e no computador.
   - **Visualizar como aluno** (`/timer/alunos/previa`): o app do aluno escolhido dentro de um celular. Fica **somente leitura**: o servidor recusa gravações feitas pela prévia (cabeçalho `x-zero3-student-preview`, exige `students.manage`).
   - **Login do aluno** (`/aluno/entrar`): página só de login, sem cadastro. O cadastro é feito pela equipe com o e-mail do aluno. Depois de entrar, o aluno vai para `/aluno` e abre o app.
+  - **Acesso ao app** (Área do profissional → Alunos → Editar, 29/12/2026): a equipe cria o login do aluno no Clerk. O usuário é o e-mail do aluno e a senha já vem preenchida com **1234567890** (dá para trocar; mínimo de 8 caracteres). **Copiar usuário e senha** monta a mensagem com o link de entrada para enviar ao aluno. Se o e-mail já tiver conta, o botão vira **Trocar senha**. A senha não fica salva no Zero3 PRO nem na auditoria. O servidor precisa de `CLERK_SECRET_KEY`; sem ela, avisa que o login está indisponível. Rota: `POST /api/timer/students/:id/access` (exige `students.manage`).
 
 ## No app do aluno (celular)
 O menu fica escondido no botão **03** no centro da barra inferior; ele abre quatro áreas:

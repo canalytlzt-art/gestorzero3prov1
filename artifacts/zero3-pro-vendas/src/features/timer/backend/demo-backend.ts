@@ -493,6 +493,17 @@ export function createDemoTimerBackend(): TimerBackend {
       save(next);
       return delay(studentsWithGroups(next).find((s) => s.id === sid)!);
     },
+    createStudentAccess: async (id, input) => {
+      // Prévia local: não existe login de verdade; só marca o aluno como "conta ativa".
+      require('students.manage');
+      const db = studentsDb();
+      const student = db.students?.find((s) => s.id === id) ?? fail(404, 'Aluno não encontrado.', 'student_not_found');
+      if (!student.active) fail(409, 'Ative o aluno antes de criar o acesso.', 'student_inactive');
+      if (input.password.length < 8) fail(400, 'A senha precisa de pelo menos 8 caracteres.', 'invalid_request');
+      const created = !student.linked;
+      save({ ...db, students: db.students!.map((s) => (s.id === id ? { ...s, linked: true } : s)) });
+      return delay({ created, login: student.email, username: input.username ?? null });
+    },
     listStudentGroups: async () => {
       require('students.manage');
       return delay(studentsDb().studentGroups ?? []);

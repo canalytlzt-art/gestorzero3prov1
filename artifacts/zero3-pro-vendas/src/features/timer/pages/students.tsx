@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Maximize2, MessageCircle, PlayCircle, Plus, Send, Trash2, Users, Video } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, KeyRound, Maximize2, MessageCircle, PlayCircle, Plus, Send, Trash2, Users, Video } from 'lucide-react';
 import { addDays, categoryLabel, zonedParts, type ProgramContent } from '@workspace/timer-engine';
 import { useTimer } from '../context';
 import { Card, ConfirmButton, EmptyState, ErrorNote, Field, PageHeader } from '../components/ui';
@@ -51,7 +51,7 @@ function WorkoutsTab({ students, groups }: { students: Student[]; groups: Studen
   const active = (workouts.data ?? []).filter((w) => w.status === 'active');
   const recs = active.flatMap((w) => w.recipients);
   return (
-    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[380px_minmax(0,1fr)] [&>*]:min-w-0">
       <SendWorkoutCard students={students} groups={groups} />
       <div>
         <div className="mb-3 grid grid-cols-3 gap-2">
@@ -259,15 +259,16 @@ function StudentsTab({ students, groups }: { students: Student[]; groups: Studen
   const [query, setQuery] = useState('');
   const save = useMutation({
     mutationFn: () => backend.saveStudent({ id: edit.id, displayName: edit.displayName ?? '', email: edit.email ?? '', active: edit.active ?? true, groupIds: edit.groupIds }),
-    onSuccess: () => {
-      setEdit({ groupIds: [] });
+    onSuccess: (saved) => {
+      // Depois de cadastrar, o formulário fica no aluno salvo para já criar o acesso ao app.
+      setEdit(edit.id ? { groupIds: [] } : { ...saved });
       qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'students'] });
       qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'student-groups'] });
     },
   });
   const shown = useMemo(() => students.filter((s) => `${s.displayName} ${s.email}`.toLowerCase().includes(query.toLowerCase())), [students, query]);
   return (
-    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[380px_minmax(0,1fr)] [&>*]:min-w-0">
       <Card data-testid="student-form">
         <p className="mb-3 text-sm font-extrabold">{edit.id ? 'Editar aluno' : 'Cadastrar aluno'}</p>
         <div className="space-y-3">
@@ -286,8 +287,9 @@ function StudentsTab({ students, groups }: { students: Student[]; groups: Studen
           <ErrorNote error={save.error} />
           <div className="flex gap-2">
             <button className="z3-btn z3-btn-primary flex-1" disabled={!edit.displayName?.trim() || !edit.email?.trim() || save.isPending} onClick={() => save.mutate()} data-testid="button-save-student"><Plus size={15} /> {edit.id ? 'Salvar' : 'Cadastrar'}</button>
-            {edit.id ? <button className="z3-btn" onClick={() => setEdit({ groupIds: [] })}>Cancelar</button> : null}
+            {edit.id ? <button className="z3-btn" onClick={() => setEdit({ groupIds: [] })}>{edit.id ? 'Fechar' : 'Cancelar'}</button> : null}
           </div>
+          {edit.id ? <StudentAccessBox key={edit.id} student={students.find((x) => x.id === edit.id) ?? (edit as Student)} /> : <p className="text-xs text-[var(--z3-text-3)]">Depois de cadastrar, crie aqui o usuário e a senha do aluno para ele já entrar no app.</p>}
         </div>
       </Card>
       <Card>
@@ -300,11 +302,74 @@ function StudentsTab({ students, groups }: { students: Student[]; groups: Studen
                 <p className={`truncate text-sm font-bold ${s.active ? '' : 'text-[var(--z3-text-3)] line-through'}`}>{s.displayName}</p>
                 <p className="truncate text-xs text-[var(--z3-text-3)]">{s.email} · {s.linked ? 'conta ativa' : 'ainda não entrou'}{s.groupIds.length ? ` · ${s.groupIds.map((g) => groups.find((x) => x.id === g)?.name).filter(Boolean).join(', ')}` : ''}</p>
               </div>
-              <button className="z3-btn !min-h-8 !text-xs" onClick={() => setEdit({ ...s })}>Editar</button>
+              <button className="z3-btn !min-h-8 !text-xs" onClick={() => setEdit({ ...s })} data-testid={`edit-student-${s.id}`}>{s.linked ? 'Editar' : 'Editar / criar acesso'}</button>
             </li>
           ))}
         </ul>
       </Card>
+    </div>
+  );
+}
+
+const DEFAULT_STUDENT_PASSWORD = '1234567890';
+const appBase = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+/**
+ * Acesso ao app (29/12/2026): a equipe cria o login do aluno (usuário = e-mail) com uma senha inicial
+ * (padrão 1234567890, pode trocar) e copia os dados para mandar ao aluno. Se ele já tiver login, troca a senha.
+ * A senha não fica salva no Zero3 PRO: aparece só agora, para copiar.
+ */
+function StudentAccessBox({ student }: { student: Student }) {
+  const { backend } = useTimer();
+  const qc = useQueryClient();
+  const [password, setPassword] = useState(DEFAULT_STUDENT_PASSWORD);
+  const [visible, setVisible] = useState(true);
+  const [done, setDone] = useState<{ login: string; password: string; created: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const loginUrl = `${window.location.origin}${appBase}/${backend.kind === 'demo' ? 'demo/aluno/entrar' : 'aluno/entrar'}`;
+  const create = useMutation({
+    mutationFn: () => backend.createStudentAccess(student.id, { password }),
+    onSuccess: (r) => {
+      setDone({ login: r.login, password, created: r.created });
+      setCopied(false);
+      void qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'students'] });
+    },
+  });
+  const message = done
+    ? `Olá, ${student.displayName}! Seu acesso ao app Zero3 PRO:\nEntrar: ${loginUrl}\nUsuário: ${done.login}\nSenha: ${done.password}\nNo primeiro acesso, confirme o seu e-mail se o app pedir.`
+    : '';
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="space-y-2 rounded-2xl border border-[var(--z3-border)] bg-[var(--z3-surface-2)] p-3" data-testid="student-access">
+      <p className="flex items-center gap-2 text-sm font-extrabold"><KeyRound size={15} className="text-[var(--z3-purple)]" /> Acesso ao app</p>
+      <p className="text-xs text-[var(--z3-text-2)]">{student.linked ? 'O aluno já tem login. Você pode definir uma senha nova e mandar de novo.' : 'Crie o login do aluno: o usuário é o e-mail e a senha já vem preenchida.'}</p>
+      <Field label="Usuário (login)"><input className="z3-input" value={student.email} readOnly data-testid="student-access-login" /></Field>
+      <Field label={student.linked ? 'Nova senha' : 'Senha inicial'} hint="Padrão 1234567890. Mínimo de 8 caracteres.">
+        <div className="flex gap-1.5">
+          <input className="z3-input flex-1" type={visible ? 'text' : 'password'} value={password} maxLength={72} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" data-testid="student-access-password" />
+          <button type="button" className="z3-btn !px-2.5" onClick={() => setVisible(!visible)} aria-label={visible ? 'Esconder senha' : 'Mostrar senha'}>{visible ? <EyeOff size={15} /> : <Eye size={15} />}</button>
+        </div>
+      </Field>
+      <button className="z3-btn z3-btn-primary w-full" disabled={!student.active || password.length < 8 || create.isPending} onClick={() => create.mutate()} data-testid="button-create-access">
+        <KeyRound size={15} /> {create.isPending ? 'Criando…' : student.linked ? 'Trocar senha' : 'Criar acesso'}
+      </button>
+      {!student.active ? <p className="text-xs text-amber-800">Ative o aluno para criar o acesso.</p> : null}
+      <ErrorNote error={create.error} />
+      {done ? (
+        <div className="space-y-2 rounded-xl border border-[var(--z3-select)] bg-white p-2.5" data-testid="student-access-done">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--z3-select-ink)]"><Check size={14} /> {done.created ? 'Acesso criado.' : 'Senha atualizada.'} Copie e envie para o aluno:</p>
+          <textarea className="z3-input min-h-[104px] w-full font-mono text-[11px]" readOnly value={message} onFocus={(e) => e.currentTarget.select()} data-testid="student-access-message" />
+          <button type="button" className="z3-btn w-full" onClick={() => void copy()} data-testid="button-copy-access"><Copy size={15} /> {copied ? 'Copiado!' : 'Copiar usuário e senha'}</button>
+          <p className="text-[11px] text-[var(--z3-text-3)]">A senha não fica salva no Zero3 PRO: guarde ou envie agora.</p>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -322,7 +387,7 @@ function GroupsTab({ students, groups }: { students: Student[]; groups: StudentG
     },
   });
   return (
-    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[380px_minmax(0,1fr)] [&>*]:min-w-0">
       <Card data-testid="group-form">
         <p className="mb-3 text-sm font-extrabold">{edit.id ? 'Editar grupo' : 'Novo grupo'}</p>
         <div className="space-y-3">
@@ -381,7 +446,7 @@ function VideosTab() {
   const urlHint = !url ? 'YouTube, Shorts ou Vimeo abrem dentro do app; outros links abrem no navegador.' : !/^https:\/\//i.test(url) ? 'Use um link que comece com https://' : videoEmbedUrl(url) ? 'Link reconhecido: abre dentro do app.' : 'Este link abre no navegador do aluno.';
   const shown = (library.data ?? []).filter((v) => v.title.toLowerCase().includes(query.toLowerCase()));
   return (
-    <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[380px_minmax(0,1fr)] [&>*]:min-w-0">
       <Card data-testid="video-form">
         <p className="mb-3 text-sm font-extrabold">{edit.id ? 'Editar vídeo' : 'Novo vídeo na biblioteca'}</p>
         <div className="space-y-3">
