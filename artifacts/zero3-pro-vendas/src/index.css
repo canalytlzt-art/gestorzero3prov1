@@ -1248,8 +1248,8 @@
   padding: 13mm 13mm 9mm;
   color: #fff;
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(132, 85, 234, .55), transparent 58%),
-    radial-gradient(80% 80% at 0% 100%, rgba(4, 190, 223, .30), transparent 60%),
+    linear-gradient(200deg, rgba(132, 85, 234, .62) 0%, rgba(132, 85, 234, .18) 38%, rgba(20, 22, 28, 0) 62%),
+    linear-gradient(20deg, rgba(4, 190, 223, .30) 0%, rgba(4, 190, 223, 0) 42%),
     #14161c;
   break-inside: avoid;
 }
@@ -1317,3 +1317,44 @@
 
 .z3r-end { display: flex; align-items: center; gap: 4mm; margin: 9mm 13mm 0; padding-top: 3mm; border-top: .3mm solid #e4e7ec; color: #8a8f9a; font-size: 6.5pt; break-inside: avoid; }
 .z3r-end img { height: 4.5mm; width: auto; }
+
+/* Títulos de seção (blocos soltos, usados no PDF paginado e na impressão). */
+.z3r-h3 { display: flex; align-items: center; gap: 2mm; margin: 5mm 0 2.2mm; font-size: 10.5pt; font-weight: 800; color: #1d2029; break-after: avoid; }
+.z3r-h3::before { content: ""; width: 1.2mm; height: 4mm; border-radius: 1mm; background: linear-gradient(180deg, #04BEDF, #8455EA); }
+.z3r-body > .z3r-table, .z3r-body > .z3r-chart { margin-bottom: 2mm; }
+.z3r-closing { position: relative; display: flex; align-items: center; gap: 6mm; margin-top: 8mm; padding: 8mm 13mm; background: #14161c; color: #fff; break-inside: avoid; }
+.z3r-closing-bar { position: absolute; left: 0; right: 0; top: 0; height: 1.3mm; background: linear-gradient(90deg, #04BEDF, #8455EA); }
+.z3r-closing img { height: 9mm; width: auto; }
+.z3r-closing p { margin: 0; display: grid; gap: 1mm; }
+.z3r-closing b { font-size: 9pt; font-weight: 800; }
+.z3r-closing span { color: rgba(255,255,255,.62); font-size: 6.8pt; line-height: 1.45; }
+
+/* ===== PDF paginado (src/components/pdf-report-export.ts): páginas A4 fixas, desenhadas em imagem ===== */
+#zero3-pdf-stage { position: fixed; left: -12000px; top: 0; width: 794px; pointer-events: none; }
+#zero3-pdf-stage .z3p-page { position: relative; overflow: hidden; background: #fff; font-family: 'Montserrat', sans-serif; color: #1d2029; font-size: 8.5pt; line-height: 1.45; margin-bottom: 20px; }
+#zero3-pdf-stage .z3p-page * { box-sizing: border-box; font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0; font-variant-numeric: normal !important; }
+#zero3-pdf-stage .z3r-table thead tr { background: #14161c; }
+#zero3-pdf-stage .z3r-table th { border: 0; box-shadow: 1px 0 0 #14161c; }
+#zero3-pdf-stage .z3p-content { position: absolute; }
+#zero3-pdf-stage .z3p-content > :first-child { margin-top: 0; }
+#zero3-pdf-stage .z3p-content > .z3r-chart, #zero3-pdf-stage .z3p-content > .z3r-table { margin-bottom: 9px; }
+#zero3-pdf-stage .z3r-table-cont { margin-top: 0; }
+#zero3-pdf-stage .z3p-chapter { margin-top: 18px; }
+#zero3-pdf-stage .z3p-chapter .z3r-kpis { margin-bottom: 8px; }
+#zero3-pdf-stage .z3p-top { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0 46px; background: #14161c; color: rgba(255,255,255,.7); font-size: 7.5pt; }
+#zero3-pdf-stage .z3p-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, #04BEDF, #8455EA); }
+#zero3-pdf-stage .z3p-top img { height: 17px; width: auto; }
+#zero3-pdf-stage .z3p-top b { color: #fff; font-weight: 800; }
+#zero3-pdf-stage .z3p-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 46px; background: #14161c; color: rgba(255,255,255,.62); font-size: 7pt; font-weight: 600; z-index: 2; }
+#zero3-pdf-stage .z3p-foot b { color: #fff; font-weight: 800; }
+#zero3-pdf-stage .z3r-closing { position: absolute; left: 0; right: 0; bottom: 38px; margin: 0; padding: 0 46px; }
+#zero3-pdf-stage .z3r-cover { padding: 46px 46px 34px; }
+#zero3-pdf-stage .z3r-graphic { right: -70px; top: -30px; width: 400px; }
+
+#zero3-pdf-busy { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(20,22,28,.55); backdrop-filter: blur(2px); }
+#zero3-pdf-busy > div { display: grid; justify-items: center; gap: 6px; padding: 22px 26px; border-radius: 18px; background: #14161c; color: #fff; font-family: 'Montserrat', sans-serif; box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); }
+#zero3-pdf-busy span { width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,.18); border-top-color: #04BEDF; animation: z3-pdf-spin .8s linear infinite; }
+#zero3-pdf-busy b { font-size: 14px; font-weight: 800; }
+#zero3-pdf-busy small { font-size: 11px; color: rgba(255,255,255,.62); }
+@keyframes z3-pdf-spin { to { transform: rotate(360deg); } }
+@media print { #zero3-pdf-stage, #zero3-pdf-busy { display: none !important; } }

@@ -145,42 +145,61 @@ function chartHtml(table: ReportTable, column: number) {
   return `<figure class="z3r-chart"><figcaption>${escapeHtml(table.headers[column] ?? '')} por ${escapeHtml((table.headers[0] ?? '').toLowerCase())}</figcaption>${rows}</figure>`;
 }
 
-function tableHtml(table: ReportTable) {
+function tableCells(table: ReportTable) {
   const numeric = table.headers.map((_, index) => index > 0 && isNumericColumn(table, index));
-  const cell = (value: string, index: number, tag: 'td' | 'th') => `<${tag}${numeric[index] ? ' class="z3r-num"' : ''}>${escapeHtml(value)}</${tag}>`;
-  const body = table.rows.length
-    ? table.rows.map((row) => `<tr>${row.map((value, index) => cell(value, index, 'td')).join('')}</tr>`).join('')
+  return (value: string, index: number, tag: 'td' | 'th') => `<${tag}${numeric[index] ? ' class="z3r-num"' : ''}>${escapeHtml(value)}</${tag}>`;
+}
+
+/**
+ * Tabela (ou um pedaço dela, quando quebra de página): cabeçalho sempre; total só no último pedaço.
+ * rows = linhas deste pedaço; withSummary = este é o último pedaço.
+ */
+export function tableChunkHtml(table: ReportTable, rows: string[][] = table.rows, withSummary = true, continued = false) {
+  const cell = tableCells(table);
+  const body = rows.length
+    ? rows.map((row) => `<tr>${row.map((value, index) => cell(value, index, 'td')).join('')}</tr>`).join('')
     : `<tr><td colspan="${table.headers.length}" class="z3r-empty">${escapeHtml(table.empty || 'Sem dados no período selecionado.')}</td></tr>`;
-  const foot = table.summary ? `<tfoot><tr>${table.summary.map((value, index) => cell(value, index, 'td')).join('')}</tr></tfoot>` : '';
+  const foot = withSummary && table.summary ? `<tfoot><tr>${table.summary.map((value, index) => cell(value, index, 'td')).join('')}</tr></tfoot>` : '';
   const small = table.rows.length <= 14 ? ' z3r-keep' : '';
-  return `<div class="z3r-table${small}${table.headers.length >= 7 ? ' z3r-table-wide' : ''}"><table><thead><tr>${table.headers.map((value, index) => cell(value, index, 'th')).join('')}</tr></thead><tbody>${body}</tbody>${foot}</table></div>`;
+  return `<div class="z3r-table${small}${table.headers.length >= 7 ? ' z3r-table-wide' : ''}${continued ? ' z3r-table-cont' : ''}"><table><thead><tr>${table.headers.map((value, index) => cell(value, index, 'th')).join('')}</tr></thead><tbody>${body}</tbody>${foot}</table></div>`;
 }
 
-function sectionHtml(section: ReportSection, options: { charts: boolean; tables: boolean }) {
-  if (isKpiTable(section.table)) return '';
-  const column = options.charts && !section.detail ? pickChartColumn(section.table) : null;
-  const chart = column !== null ? chartHtml(section.table, column) : '';
-  const showTable = options.tables || !chart;
-  if (!chart && !showTable) return '';
-  return `<section class="z3r-section">${section.title ? `<h3>${escapeHtml(section.title)}</h3>` : ''}${chart}${showTable ? tableHtml(section.table) : ''}</section>`;
-}
+/** Peças de uma seção, na ordem: título, gráfico (inteiro) e tabela (pode quebrar por linhas). */
+export type ReportBlock =
+  | { kind: 'chapter'; html: string }
+  | { kind: 'title'; html: string }
+  | { kind: 'chart'; html: string }
+  | { kind: 'table'; table: ReportTable };
 
-/** Documento completo (HTML) da ficha. */
-export function buildReportHtml(report: ReportDocument): string {
+export function reportBlocks(report: ReportDocument): ReportBlock[] {
   const multi = report.chapters.length > 1;
-  const chapters = report.chapters.map((chapter, index) => {
-    const sections = chapter.sections.map((section) => sectionHtml(section, report)).join('');
-    if (!sections && !(multi && chapter.kpis.length)) return '';
-    const head = multi && chapter.title
-      ? `<header class="z3r-chapter-head"><span>Seção ${String(index + 1).padStart(2, '0')}</span><h2>${escapeHtml(chapter.title)}</h2></header>${kpiGrid(chapter.kpis, false)}`
-      : '';
-    return `<div class="z3r-chapter">${head}${sections}</div>`;
-  }).join('');
+  const blocks: ReportBlock[] = [];
+  report.chapters.forEach((chapter, index) => {
+    const sections: ReportBlock[] = [];
+    for (const section of chapter.sections) {
+      if (isKpiTable(section.table)) continue;
+      const column = report.charts && !section.detail ? pickChartColumn(section.table) : null;
+      const chart = column !== null ? chartHtml(section.table, column) : '';
+      const showTable = report.tables || !chart;
+      if (!chart && !showTable) continue;
+      if (section.title) sections.push({ kind: 'title', html: `<h3 class="z3r-h3">${escapeHtml(section.title)}</h3>` });
+      if (chart) sections.push({ kind: 'chart', html: chart });
+      if (showTable) sections.push({ kind: 'table', table: section.table });
+    }
+    if (!sections.length && !(multi && chapter.kpis.length)) return;
+    if (multi && chapter.title) {
+      blocks.push({ kind: 'chapter', html: `<header class="z3r-chapter-head"><span>Seção ${String(index + 1).padStart(2, '0')}</span><h2>${escapeHtml(chapter.title)}</h2></header>${kpiGrid(chapter.kpis, false)}` });
+    }
+    blocks.push(...sections);
+  });
+  return blocks;
+}
+
+export function coverHtml(report: ReportDocument) {
   const filters = report.filters ? `<p class="z3r-filters">${escapeHtml(report.filters)}</p>` : '';
   const [mainTitle = report.title, ...rest] = report.title.split(' — ');
   const title = `${escapeHtml(mainTitle)}<i>.</i>${rest.length ? `<small>${escapeHtml(rest.join(' — '))}</small>` : ''}`;
-  return `<article class="z3r">
-  <header class="z3r-cover">
+  return `<header class="z3r-cover">
     ${report.graphicSrc ? `<img class="z3r-graphic" src="${escapeHtml(report.graphicSrc)}" alt="">` : ''}
     <div class="z3r-cover-top">
       <img class="z3r-logo" src="${escapeHtml(report.logoSrc)}" alt="Zero3 PRO">
@@ -192,8 +211,16 @@ export function buildReportHtml(report: ReportDocument): string {
     ${filters}
     ${report.kpis.length ? `<p class="z3r-kpi-title">Resumo do período</p>${kpiGrid(report.kpis, true)}` : ''}
     <div class="z3r-cover-bar"></div>
-  </header>
-  <div class="z3r-body">${chapters || '<p class="z3r-empty">Sem dados no período selecionado.</p>'}</div>
-  <footer class="z3r-end"><img src="${escapeHtml(report.logoLightSrc)}" alt=""><span>Documento interno de gestão · os valores seguem os mesmos totais do Scoreboard e dos gráficos no momento da geração.</span></footer>
-</article>`;
+  </header>`;
+}
+
+/** Fechamento do relatório (faixa escura de ponta a ponta no fim da última página). */
+export function closingHtml(report: ReportDocument) {
+  return `<footer class="z3r-closing"><div class="z3r-closing-bar"></div><img src="${escapeHtml(report.logoSrc)}" alt="Zero3 PRO"><p><b>Fim do relatório · ${escapeHtml(report.period)}</b><span>Documento interno de gestão. Os valores seguem os mesmos totais do Scoreboard e dos gráficos no momento da geração (${escapeHtml(report.generatedAt)}).</span></p></footer>`;
+}
+
+/** Documento contínuo (usado só se o PDF direto falhar e for preciso imprimir). */
+export function buildReportHtml(report: ReportDocument): string {
+  const body = reportBlocks(report).map((block) => block.kind === 'table' ? tableChunkHtml(block.table) : block.html).join('');
+  return `<article class="z3r">${coverHtml(report)}<div class="z3r-body">${body || '<p class="z3r-empty">Sem dados no período selecionado.</p>'}</div>${closingHtml(report)}</article>`;
 }

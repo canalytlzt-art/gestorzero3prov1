@@ -201,8 +201,14 @@ export async function beginDashboardPdf(
   const report = collectDashboardReport(scope, period, options);
   if (report) {
     document.body.dataset.zero3PdfPreparing = 'true';
+    const fileName = `Zero3-PRO-${fileSlug(title)}${period ? `-${fileSlug(period)}` : ''}`;
     try {
-      await printReportDocument(report, `Zero3-PRO-${fileSlug(title)}${period ? `-${fileSlug(period)}` : ''}`);
+      // PDF de verdade, baixado direto (sem margens nem cabeçalho do navegador).
+      const { downloadReportPdf } = await import('./pdf-report-export');
+      await downloadReportPdf(report, fileName);
+    } catch {
+      // Navegador sem suporte: cai para a impressão da ficha.
+      await printReportDocument(report, fileName);
     } finally {
       delete document.body.dataset.zero3PdfPreparing;
     }

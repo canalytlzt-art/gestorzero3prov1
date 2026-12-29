@@ -98,6 +98,8 @@
     "@clerk/backend": "^3.26.2",
     "@workspace/api-zod": "workspace:*",
     "@workspace/timer-engine": "workspace:*",
+    "html2canvas-pro": "^1.6.7",
+    "jspdf": "^3.0.4",
     "xlsx": "^0.18.5"
   }
 }
