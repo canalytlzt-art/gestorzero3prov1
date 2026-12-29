@@ -7,6 +7,8 @@ import {
 import {
   TV_LAYOUTS,
   TV_LAYOUT_LABELS,
+  TV_COLOR_FLOWS,
+  TV_COLOR_FLOW_LABELS,
   allowedActions,
   categoryLabel,
   classProgress,
@@ -364,6 +366,12 @@ function LivePanel({ live, now, roomClasses }: { live: UseRoomResult; now: numbe
             </div>
           )
         ) : null}
+        <label className="block text-sm font-semibold">Cor da TV
+          <select className="z3-input mt-1" value={room?.display.colorFlow ?? 'roxo'} onChange={(e) => void send({ type: 'display.set', patch: { colorFlow: e.target.value as (typeof TV_COLOR_FLOWS)[number] } }, { label: 'Cor da TV' })} data-testid="select-tv-color">
+            {TV_COLOR_FLOWS.map((c) => <option key={c} value={c}>{TV_COLOR_FLOW_LABELS[c]}</option>)}
+          </select>
+          <span className="mt-1 block text-xs font-normal text-[var(--z3-text-3)]">O fundo muda de cor com o tempo da etapa. Vale para todas as TVs desta sala.</span>
+        </label>
         <label className="block text-sm font-semibold">Painel da TV
           <select className="z3-input mt-1" value={room?.display.rotation === 'manual' ? room.display.layout : 'auto'} onChange={(e) => void send(e.target.value === 'auto' ? { type: 'display.set', patch: { rotation: 'stage' } } : { type: 'display.set', patch: { rotation: 'manual', layout: e.target.value as (typeof TV_LAYOUTS)[number] } }, { label: 'Painel da TV' })} data-testid="select-tv-layout">
             <option value="auto">Automático por etapa</option>

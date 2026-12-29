@@ -9,11 +9,15 @@ import {
   blockDurationSec,
   categoryLabel,
   classProgress,
+  currentLoadIndex,
   displaySeconds,
   formatClock,
   paginateDescription,
+  stepColorProgress,
+  stepRemainingMs,
   stepTitle,
   transitionWarning,
+  tvBackgroundMix,
   tvPanel,
   type TvPanel,
   zonedParts,
@@ -25,6 +29,57 @@ import { CategoryTag, LiveBadge, ProgressTrack, fmtMinSec, type TimelineStep } f
 import type { Announcement } from '../backend/types';
 import type { MusicSnapshot } from '../music/music-provider';
 import { NoticeOverlay, type ActiveNotice } from './notice-overlay';
+
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * TV V7 — fundo que muda de cor com o tempo da etapa (azul → roxo, ou o inverso) e o grafismo 03
+ * tom sobre tom só no fundo geral (nunca dentro do painel do cronômetro ou dos cartões).
+ * As camadas trocam de opacidade devagar (sem piscar); com movimento reduzido, sem transição.
+ */
+function TvBackdrop({ mix, graphic }: { mix: { blue: number; purple: number } | null; graphic: boolean }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden data-testid="tv-backdrop" data-mix={mix ? mix.purple.toFixed(2) : 'neutral'}>
+      <div className="absolute inset-0 bg-[linear-gradient(135deg,#1b1e27_0%,#15171d_70%)]" />
+      <div className="z3-tv-layer absolute inset-0 bg-[radial-gradient(120%_90%_at_10%_0%,#0d4a63_0%,#123049_45%,#171f33_100%)]" style={{ opacity: mix ? mix.blue : 0 }} />
+      <div className="z3-tv-layer absolute inset-0 bg-[radial-gradient(120%_90%_at_90%_100%,#5a34b8_0%,#3b2a85_45%,#252456_100%)]" style={{ opacity: mix ? mix.purple : 0 }} />
+      {graphic ? <img src={`${basePath}/brand/zero3-03-grafismo.svg`} alt="" draggable={false} className="absolute select-none tv-portrait:hidden" style={{ left: '32.45%', top: '11.67%', width: '24.8%', opacity: 0.07 }} data-testid="tv-graphic-03" /> : null}
+    </div>
+  );
+}
+
+/** Grade de cargas por % (V7): rodada atual em ciano, anteriores apagadas. */
+function LoadGrid({ steps, current, portrait = false }: { steps: Block['loadSequence']; current: number | null; portrait?: boolean }) {
+  const n = steps.length;
+  const cols = n <= 4 ? n : n <= 8 ? 4 : 5;
+  // Em retrato só cabe uma linha: mostra a fileira da rodada atual (ex.: rodadas 5–8 na rodada 5).
+  const first = portrait ? Math.floor((current ?? 0) / cols) * cols : 0;
+  const visible = portrait ? steps.slice(first, first + cols) : steps;
+  const rows = portrait ? 1 : Math.ceil(n / cols);
+  // Em retrato (TV vertical/celular) a altura não limita: linhas de altura fixa, medidas pela largura.
+  const big = portrait ? 'text-[min(6vw,3vh)]' : rows <= 2 ? 'text-[min(6.6vh,3.7vw)]' : rows === 3 ? 'text-[min(4.6vh,2.6vw)]' : 'text-[min(3.4vh,2vw)]';
+  const small = portrait ? 'text-[min(2.3vw,1.2vh)]' : rows <= 2 ? 'text-[min(2.4vh,1.4vw)]' : 'text-[min(1.9vh,1.1vw)]';
+  return (
+    <div className={portrait ? 'shrink-0' : 'min-h-0 flex-1'} data-testid="tv-load-grid">
+      <p className={`mb-[1vh] font-bold uppercase tracking-[0.12em] text-white/70 ${portrait ? 'text-[min(2.4vw,1.3vh)]' : 'text-[min(2.2vh,1.35vw)]'}`}>Sequência de cargas</p>
+      <div className={`grid ${portrait ? 'gap-[1.4vw]' : 'h-[calc(100%-4vh)] gap-[0.7vw]'}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: portrait ? 'min(17vw, 9vh)' : `repeat(${rows}, minmax(0, 1fr))` }}>
+        {visible.map((st, k) => {
+          const i = first + k;
+          const now = i === current;
+          const done = current !== null && i < current;
+          return (
+            <div key={i} className={`flex min-h-0 flex-col justify-between rounded-[0.8vw] border p-[1vh_0.9vw] ${now ? 'border-[var(--z3-cyan)] bg-[#0e3341] shadow-[inset_0.3vw_0_0_var(--z3-cyan)]' : 'border-white/10 bg-[#1b1e27]'}`} data-testid="tv-load-card" data-state={now ? 'current' : done ? 'done' : 'next'}>
+              <p className={`${small} font-bold uppercase tracking-[0.06em] ${now ? 'text-[var(--z3-cyan)]' : 'text-white/75'}`}>Round {pad2(i + 1)}</p>
+              <p className={`${big} text-center font-extrabold tabular-nums leading-none tracking-[-0.03em] ${now ? 'text-[var(--z3-cyan)]' : done ? 'text-white/45' : 'text-white'}`}>{String(st.percent).replace('.', ',')}%</p>
+              <p className={`${small} text-center ${now ? 'text-[var(--z3-cyan)]' : done ? 'text-white/45' : 'text-white/85'}`}>{st.reps ? `${st.reps} ${st.reps === '1' ? 'rep' : 'reps'}` : '\u00a0'}</p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /** Escolhe o painel conforme o modo de troca. A troca de painel nunca altera o cronômetro. */
 export function resolveLayout(display: DisplaySettings, pos: ClockPosition | null, nowMs: number): TvLayout {
@@ -177,7 +232,7 @@ function useStepFit(key: string, portrait: boolean) {
 }
 
 /** Coluna esquerda: série (etapa N/M), tipo, título completo e descrição (quebra linha; longa pagina a cada 8 s). */
-function StepInfo({ block, index, total, active, nowMs, portrait }: { block: Block; index: number; total: number; active: boolean; nowMs: number; portrait: boolean }) {
+function StepInfo({ block, index, total, active, nowMs, portrait, loadIndex = null }: { block: Block; index: number; total: number; active: boolean; nowMs: number; portrait: boolean; loadIndex?: number | null }) {
   const base = stepText(block);
   const title = block.name.trim() || categoryLabel(block);
   const hasVariants = !!(block.variants.rx || block.variants.scaled);
@@ -187,6 +242,21 @@ function StepInfo({ block, index, total, active, nowMs, portrait }: { block: Blo
   const pages = paginateDescription(text, fit.descLines, DESC_CHARS);
   const page = pages.length > 1 ? Math.floor(nowMs / DESC_PAGE_MS) % pages.length : 0;
   const clamp = fit.titleLines ? { display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, WebkitLineClamp: fit.titleLines, overflow: 'hidden' } : undefined;
+  if (block.loadSequence.length) {
+    // V7: título, resumo em ciano, até 2 linhas de descrição e a grade de cargas por rodada.
+    return (
+      <section className="flex h-full min-h-0 min-w-0 flex-col gap-[1.4vh] overflow-hidden" data-testid="tv-step-info" data-load-grid="1">
+        <div className="flex shrink-0 flex-wrap items-center gap-[0.8vw]">
+          <CategoryTag block={block} active={active} dark size="lg" />
+          <span className="text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.12em] text-white/60" data-testid="tv-step-series">Etapa {index + 1}/{total}</span>
+        </div>
+        <h2 className="shrink-0 truncate font-[family-name:var(--z3-font-display)] text-[min(6.4vh,3.8vw)] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]" title={title} data-testid="tv-step-title">{title}</h2>
+        <p className="shrink-0 text-[min(3vh,1.9vw)] font-bold text-[var(--z3-cyan)]">{timerSummary(block)}</p>
+        {base ? <p className="shrink-0 whitespace-pre-line break-words text-[min(2.6vh,1.6vw)] font-semibold leading-snug text-white/85 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden" data-testid="tv-description-text">{base}</p> : null}
+        <LoadGrid steps={block.loadSequence} current={loadIndex} portrait={portrait} />
+      </section>
+    );
+  }
   return (
     <section ref={fit.sectionRef} className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden ${fit.compact ? 'gap-[0.6vh]' : 'gap-[1.6vh]'}`} data-testid="tv-step-info" data-desc-lines={pages.length ? fit.descLines : 0} data-title-lines={fit.titleLines ?? ''} data-compact={fit.compact ? '1' : undefined}>
       {fit.compact ? null : (
@@ -228,10 +298,64 @@ const PANEL_TONE: Record<TvPanel['mode'], string> = {
   timer: 'text-[var(--z3-cyan)]',
 };
 
+const RING_STROKE: Partial<Record<TvPanel['mode'], string>> = {
+  prep: 'var(--z3-phase-prep)',
+  paused: 'var(--z3-phase-paused)',
+  transition: 'rgba(255,255,255,0.18)',
+};
+
+/**
+ * V7 — cronômetro circular: o anel mostra o tempo que falta no round/intervalo (cheio no início,
+ * vazio no fim); números em Montserrat ExtraBold tabulares; "Etapa mm:ss" = o que falta da etapa.
+ */
+function RingClock({ panel, pos, stepLeftMs, hero }: { panel: TvPanel; pos: ClockPosition; stepLeftMs: number | null; hero: boolean }) {
+  const seg = pos.segment;
+  const urgent = panel.direction === 'down' && pos.phase === 'running' && pos.remainingMs !== null && pos.remainingMs <= 10_000;
+  const rest = (panel.mode === 'tabata' && panel.heading === 'Descanso') || panel.mode === 'rest' || pos.phase === 'resting';
+  const remaining = pos.segmentProgress === null ? null : Math.max(0, Math.min(1, 1 - pos.segmentProgress));
+  const C = 2 * Math.PI * 46;
+  const stroke = RING_STROKE[panel.mode] ?? (rest ? '#c4adf8' : '#8455ea');
+  const rounds = seg?.round && seg.totalRounds && seg.totalRounds > 1 ? `Round ${pad2(seg.round)}/${pad2(seg.totalRounds)}` : null;
+  const heading = rounds && panel.mode !== 'paused' && panel.mode !== 'prep' && panel.mode !== 'transition' ? `${rounds} · ${panel.heading}` : panel.heading;
+  const caption = rounds && panel.mode !== 'paused' && panel.mode !== 'transition' && panel.mode !== 'prep' ? (rest ? 'Descanso' : 'Tempo do round') : panel.detail;
+  const showStep = stepLeftMs !== null && seg && pos.remainingMs !== null && Math.abs(stepLeftMs - pos.remainingMs) > 999 && panel.mode !== 'transition';
+  const chars = Math.max(5, panel.value.length);
+  return (
+    <div className={`flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-[1.6vh] ${hero ? '[--ring:min(60vh,40vw)]' : '[--ring:min(48vh,27vw)]'} tv-portrait:[--ring:min(24vh,50vw)]`} data-testid="tv-ring-clock">
+      <p className={`shrink-0 text-[min(3.2vh,2vw)] font-extrabold uppercase tracking-[0.1em] tv-portrait:text-[min(2.4vh,3.6vw)] ${panel.mode === 'prep' ? 'text-[var(--z3-phase-prep)]' : panel.mode === 'paused' ? 'text-[var(--z3-phase-paused)]' : panel.mode === 'transition' ? 'text-white/70' : 'text-[#a98bf5]'}`} data-testid="tv-panel-heading">{heading}</p>
+      <div className="relative shrink-0" style={{ width: 'var(--ring)', height: 'var(--ring)' }}>
+        <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+          <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="3" />
+          {remaining !== null ? <circle className="z3-ring-arc" cx="50" cy="50" r="46" fill="none" stroke={urgent ? 'var(--z3-phase-paused)' : stroke} strokeWidth="3" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - remaining)} data-testid="tv-ring-arc" data-remaining={remaining.toFixed(3)} /> : null}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <div
+            className="font-[family-name:var(--z3-font-display)] font-extrabold leading-none tracking-[-0.045em] [font-variant-numeric:tabular-nums]"
+            style={{ fontSize: `calc(var(--ring) * ${(0.255 * 5) / chars})`, color: urgent ? 'var(--z3-phase-paused)' : panel.mode === 'paused' ? 'rgba(255,255,255,0.55)' : '#fff' }}
+            data-testid="tv-clock"
+          >
+            {panel.value}
+          </div>
+          {caption ? <p className="mt-[1.4vh] max-w-[80%] text-center text-[min(2.6vh,1.6vw)] font-bold uppercase tracking-[0.08em] text-white/80 tv-portrait:text-[min(2vh,3vw)]" data-testid="tv-panel-detail">{caption}</p> : null}
+        </div>
+      </div>
+      {showStep ? <p className="shrink-0 text-[min(3.2vh,2vw)] font-extrabold uppercase tracking-[0.06em] tv-portrait:text-[min(2.4vh,3.6vw)]" data-testid="tv-step-left">Etapa <span className="ml-[0.6vw] [font-variant-numeric:tabular-nums]">{formatClock(stepLeftMs!)}</span></p> : null}
+    </div>
+  );
+}
+
 /** Coluna direita: painel de tempo de largura fixa (nunca empurrado pela descrição). */
-function TimePanel({ panel, pos, extra, className = '' }: { panel: TvPanel; pos: ClockPosition | null; extra?: ReactNode; className?: string }) {
+function TimePanel({ panel, pos, extra, className = '', stepLeftMs = null, hero = false }: { panel: TvPanel; pos: ClockPosition | null; extra?: ReactNode; className?: string; stepLeftMs?: number | null; hero?: boolean }) {
   const urgent = panel.direction === 'down' && pos?.phase === 'running' && pos.remainingMs !== null && pos.remainingMs <= 10_000;
   const rest = panel.mode === 'tabata' && panel.heading === 'Descanso';
+  if (pos && panel.mode !== 'clock') {
+    return (
+      <aside className={`flex h-full min-h-0 w-full flex-col items-center justify-center gap-[1.2vh] overflow-hidden rounded-[1.2vw] border-[0.18vw] bg-[#171a22]/95 p-[2.2vh_1.4vw] text-center ${panel.pulse ? 'z3-prep-pulse' : panel.mode === 'paused' ? 'border-[var(--z3-phase-paused)]' : 'border-white/10'} shadow-[inset_0_0.35vh_0_0_#8455ea] ${className}`} data-testid="tv-time-panel" data-mode={panel.mode}>
+        <RingClock panel={panel} pos={pos} stepLeftMs={stepLeftMs} hero={hero} />
+        {extra}
+      </aside>
+    );
+  }
   return (
     <aside
       className={`flex h-full min-h-0 w-full flex-col items-center justify-center gap-[1.4vh] overflow-hidden rounded-[1.2vw] border-[0.3vw] p-[2.4vh_1.6vw] text-center ${panel.pulse ? 'z3-prep-pulse' : panel.mode === 'paused' ? 'border-[var(--z3-phase-paused)]' : 'border-white/10'} bg-white/[0.03] ${className}`}
@@ -381,6 +505,8 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
   const nextBlock = warning?.nextBlockIndex !== null && warning?.nextBlockIndex !== undefined ? blocks[warning.nextBlockIndex] : currentIndex >= 0 ? blocks[currentIndex + 1] ?? null : null;
   const progress = session && pos ? classProgress(session.content, session.timeline, pos) : 0;
   const quickSingle = session?.kind === 'quick' && blocks.length === 1;
+  const colorMix = contrast ? null : tvBackgroundMix(display?.colorFlow ?? 'roxo', session ? stepColorProgress(session.timeline, pos) : null);
+  const stepLeftMs = session ? stepRemainingMs(session.timeline, pos) : null;
   const portrait = useViewportPortrait(fit && !preview);
 
   const [flashVisible, setFlashVisible] = useState(false);
@@ -495,7 +621,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
     // no fluxo, abaixo do painel (encolhem o painel em vez de cobri-lo).
     body = (
       <div className="flex h-full flex-col items-stretch justify-center gap-[2vh] px-[6vw] py-[4vh]" data-testid="tv-center">
-        <div className="min-h-0 w-full flex-1"><TimePanel panel={panel} pos={pos} extra={session.message ? <p className="mt-[1vh] text-[min(3vh,1.9vw)] font-semibold text-white/85">{session.message}</p> : null} /></div>
+        <div className="min-h-0 w-full flex-1"><TimePanel panel={panel} pos={pos} stepLeftMs={stepLeftMs} hero extra={session.message ? <p className="mt-[1vh] text-[min(3vh,1.9vw)] font-semibold text-white/85">{session.message}</p> : null} /></div>
         {shownNotice && !overStage ? <NoticeOverlay active={shownNotice} dock="flow" /> : null}
         {showWarning && nextBlock ? <TransitionWarning nextBlock={nextBlock} pos={pos} remainingMs={warning?.remainingMs ?? null} dock="flow" /> : null}
       </div>
@@ -516,13 +642,14 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
             ))}
           </div>
         ) : shownBlock ? (
-          <StepInfo block={shownBlock} index={blocks.indexOf(shownBlock)} total={blocks.length} active={shownBlock.id === currentBlock?.id} nowMs={nowMs} portrait={portrait} />
+          <StepInfo block={shownBlock} index={blocks.indexOf(shownBlock)} total={blocks.length} active={shownBlock.id === currentBlock?.id} nowMs={nowMs} portrait={portrait} loadIndex={currentLoadIndex(shownBlock, pos, shownBlock.id === currentBlock?.id)} />
         ) : <div />}
         {shownNotice && !overStage ? <NoticeOverlay active={shownNotice} dock="cell" preview={preview} /> : null}
         </div>
         <TimePanel
           panel={panel}
           pos={pos}
+          stepLeftMs={stepLeftMs}
           className="tv-portrait:order-first tv-portrait:h-auto"
           extra={
             <>
@@ -537,12 +664,14 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
 
   return (
     <div
-      className={`relative flex w-full flex-col overflow-hidden text-white ${portrait ? 'z3-tv-fill-h' : 'aspect-video'} ${contrast ? 'bg-black' : 'bg-[var(--z3-graphite)]'} ${preview ? 'rounded-[16px]' : ''}`}
+      className={`relative isolate flex w-full flex-col overflow-hidden text-white ${portrait ? 'z3-tv-fill-h' : 'aspect-video'} ${contrast ? 'bg-black' : 'bg-[var(--z3-graphite)]'} ${preview ? 'rounded-[16px]' : ''}`}
       data-z3-theme={contrast ? 'contrast' : 'dark'}
       data-testid="tv-stage"
       data-layout={layout}
       {...(portrait ? { 'data-tv-portrait': '' } : {})}
+      data-color-flow={display?.colorFlow ?? 'roxo'}
     >
+      {contrast ? null : <TvBackdrop mix={colorMix} graphic={!portrait} />}
       {header}
       {actionStrip}
       <div className="relative min-h-0 flex-1">

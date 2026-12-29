@@ -23,7 +23,9 @@ import { MascoteTimer, mascoteTvVisivel } from '@/features/mascote/timer';
  * Monta estados determinísticos com o motor real (applyRoomCommand) para conferir o layout em
  * qualquer resolução: /demo/tv-lab?estado=andamento&aviso=side&longo=1&controles=1&offline=1
  * Estados: espera, sem-aula, preparacao, andamento, transicao, pausado, descanso, ultimo-round,
- * concluido e rapido (cronômetro rápido de uma etapa). mascote=0 esconde o 03 do cabeçalho; ajuste=<s> desloca o instante (ex.: -7.5).
+ * concluido, rapido (cronômetro rápido de uma etapa) e cargas (V7: EMOM 8×2 min com sequência de cargas;
+ * rodada=<1..8>, fim=1 mostra a etapa concluída aguardando o coach). cor=roxo|azul|cinza escolhe a cor da TV.
+ * mascote=0 esconde o 03 do cabeçalho; ajuste=<s> desloca o instante (ex.: -7.5).
  * Dados fictícios. O relógio é fixo (23/12/2026 09:30 em Brasília) para prints repetíveis.
  */
 const BASE = Date.UTC(2026, 11, 23, 12, 30, 0);
@@ -54,8 +56,22 @@ function cmd(room: RoomState, command: RoomCommandInput, at: number, id: string)
 }
 
 /** Leva a sala até o estado pedido e devolve o instante (s) em que a tela é desenhada. */
-function scenario(estado: string, long: boolean): { room: RoomState; at: number } {
+function scenario(estado: string, long: boolean, round = 5, ended = false): { room: RoomState; at: number } {
   let room = initialRoom('lab-room', 'Box Principal (demo)', BASE);
+  if (estado === 'cargas') {
+    // V7: técnica em EMOM 8×2 min com a sequência de cargas; etapa 2 de 3 (como no material da V7).
+    const v7: BlockInput[] = [
+      { id: 'at', category: 'ativacao', name: 'Ativação', timer: { format: 'countdown', durationSec: 310 } },
+      { id: 'pp', category: 'tecnica', name: 'Push Press', description: 'Barra no rack frontal; dip curto e explosão.', timer: { format: 'emom', intervalSec: 120, intervals: 8, labels: [] }, transition: 'confirm', loadSequence: [50, 60, 70, 75, 80, 85, 90, 95].map((percent) => ({ percent, reps: '2' })) },
+      { id: 'wd', category: 'wod', name: "AMRAP 10'", timer: { format: 'amrap', durationSec: 600 } },
+    ];
+    room = cmd(room, { type: 'session.loadQuick', title: '13:00 · CrossFit', blocks: v7, defaultPrepSec: 0 }, 0, 'load-v7');
+    if (room.session) room = { ...room, session: { ...room.session, kind: 'class', coachName: 'Gabriel' } };
+    room = cmd(room, { type: 'clock', action: 'start' }, 0, 'start-v7');
+    room = cmd(room, { type: 'clock', action: 'stepNext' }, 1, 'to-pp');
+    room = cmd(room, { type: 'clock', action: 'resume' }, 2, 'go-pp');
+    return { room, at: ended ? 2 + 960 + 3 : 2 + (Math.min(8, Math.max(1, round)) - 1) * 120 + 1 };
+  }
   if (estado === 'rapido') {
     // Cronômetro rápido de uma etapa: layout de cronômetro máximo.
     room = cmd(room, { type: 'session.loadQuick', title: 'Cronômetro rápido', blocks: [{ id: 'q', category: 'wod', name: 'EMOM 10', timer: { format: 'emom', intervalSec: 60, intervals: 10 } }], defaultPrepSec: 10 }, 0, 'load-q');
@@ -99,7 +115,14 @@ export function TvLab() {
   const offline = search.get('offline') === '1';
   const notices = useMemo(() => NOTICES(long), [long]);
   const idleState = estado === 'espera' || estado === 'sem-aula';
-  const { room, at } = useMemo(() => (idleState ? { room: initialRoom('lab-room', 'Box Principal (demo)', BASE), at: 0 } : scenario(estado, long)), [estado, long, idleState]);
+  const round = Number(search.get('rodada') ?? 5) || 5;
+  const ended = search.get('fim') === '1';
+  const cor = search.get('cor');
+  const { room, at } = useMemo(() => {
+    const base = idleState ? { room: initialRoom('lab-room', 'Box Principal (demo)', BASE), at: 0 } : scenario(estado, long, round, ended);
+    if (cor === 'roxo' || cor === 'azul' || cor === 'cinza') return { ...base, room: cmd(base.room, { type: 'display.set', patch: { colorFlow: cor } }, 0, 'cor') };
+    return base;
+  }, [estado, long, idleState, round, ended, cor]);
   const ajuste = Number(search.get('ajuste') ?? 0) || 0;
   const now = BASE + (at + ajuste) * S;
   const session = room.session;

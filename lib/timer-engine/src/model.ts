@@ -253,6 +253,14 @@ export const blockSchema = z.object({
   /** Aviso antecipado da mudança de etapa (s antes do fim). */
   warnBeforeSec: z.number().int().min(0).max(120).default(10),
   alerts: alertsSchema.default({}),
+  /**
+   * TV V7 — sequência de cargas por rodada (% da carga de referência e repetições), exibida em
+   * cartões na TV com a rodada atual em destaque. Vazio = sem grade (a descrição aparece normal).
+   */
+  loadSequence: z
+    .array(z.object({ percent: z.number().min(1).max(200), reps: z.string().trim().max(12).default("") }))
+    .max(30)
+    .default([]),
 });
 export type Block = z.infer<typeof blockSchema>;
 export type BlockInput = z.input<typeof blockSchema>;

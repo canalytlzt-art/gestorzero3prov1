@@ -18,6 +18,8 @@ import {
   formatClock,
   parseWodText,
   tabataTotalSec,
+  formatLoadSequence,
+  parseLoadSequence,
 } from '@workspace/timer-engine';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, FileText, Plus, Trash2, Wand2 } from 'lucide-react';
 import { ConfirmButton, Field, formatDuration } from './ui';
@@ -298,6 +300,7 @@ export function BlockDetails({ block, onChange, listId, lockTiming, customCatego
                 </Field>
               ))}
             </div>
+            <LoadSequenceField block={block} onChange={onChange} />
             <StaffInfoEditor value={block.staffInfo} onChange={(staffInfo) => onChange({ ...block, staffInfo })} title="Informações ao profissional desta etapa" />
           </div>
         </details>
@@ -411,5 +414,31 @@ function AddBlockMenu({ onAdd, disabled }: { onAdd: (b: Block) => void; disabled
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * TV V7 — sequência de cargas por rodada (% da carga de referência e repetições). O texto livre é
+ * lido ao sair do campo; a prévia mostra como os cartões aparecem na TV.
+ */
+function LoadSequenceField({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+  const [text, setText] = useState(() => formatLoadSequence(block.loadSequence));
+  const parsed = parseLoadSequence(text);
+  const commit = () => {
+    const next = parseLoadSequence(text);
+    setText(formatLoadSequence(next));
+    if (JSON.stringify(next) !== JSON.stringify(block.loadSequence)) onChange({ ...block, loadSequence: next });
+  };
+  return (
+    <Field label="Sequência de cargas na TV (% por rodada)" hint={text.trim() ? (parsed.length ? `${parsed.length} rodada(s): a TV mostra um cartão por rodada e destaca a atual.` : 'Não entendi. Exemplo: 50% x2, 60% x2, 70% x2') : 'Opcional. Ex.: 50% x2, 60% x2, 70% x2, 75% x2 (uma rodada por item; use ponto para decimal).'}>
+      <input className="z3-input" value={text} placeholder="50% x2, 60% x2, 70% x2" onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} data-testid="load-sequence-input" />
+      {parsed.length ? (
+        <div className="mt-2 flex flex-wrap gap-1.5" data-testid="load-sequence-preview">
+          {parsed.map((p, i) => (
+            <span key={i} className="rounded-lg border border-[var(--z3-border)] bg-[var(--z3-surface-2)] px-2 py-1 text-xs"><b className="text-[var(--z3-text-3)]">R{i + 1}</b> <b>{String(p.percent).replace('.', ',')}%</b>{p.reps ? ` · ${p.reps} reps` : ''}</span>
+          ))}
+        </div>
+      ) : null}
+    </Field>
   );
 }

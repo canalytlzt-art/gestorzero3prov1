@@ -36,7 +36,7 @@ npx pnpm@10.26.1 --filter @workspace/zero3-pro-vendas run test:workers  # worker
 node scripts/dev/timer-demo.mjs                                          # prévia: http://127.0.0.1:5173/demo/timer
 ```
 Build: `$env:PORT=5173; $env:BASE_PATH='/'; $env:NODE_ENV='production'; npx pnpm@10.26.1 --filter @workspace/zero3-pro-vendas run build`.
-Em 28/12/2026, a suíte do Gestor no Windows teve 302 aprovações, 0 falhas e 1 teste pulado (integração A+B+C); a dos Workers, 53 de 53. Os testes de exportação XLSX validam ZIP e XML diretamente no Node, sem Python.
+Em 28/12/2026, a suíte do Gestor no Windows teve 308 aprovações, 0 falhas e 1 teste pulado (integração A+B+C); a dos Workers, 53 de 53. Os testes de exportação XLSX validam ZIP e XML diretamente no Node, sem Python.
 
 ## Skills do projeto
 `zero3-arquitetura`, `zero3-design`, `zero3-timer`, `zero3-qa`, `zero3-seguranca`, `zero3-cloudflare` (em `.claude/skills/`). Carregue a skill do assunto antes de alterar a área correspondente.

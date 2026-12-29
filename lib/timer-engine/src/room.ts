@@ -32,6 +32,11 @@ export const displaySettingsSchema = z.object({
   showMusic: z.boolean().default(false),
   highContrast: z.boolean().default(false),
   focusBlockId: z.string().max(64).nullable().default(null),
+  /**
+   * TV V7 — cor de fundo pela etapa: "roxo" começa azul e termina roxo (padrão), "azul" começa roxo e
+   * termina azul, "cinza" mantém o fundo fixo. Escolhida por sala na gestão.
+   */
+  colorFlow: z.enum(["roxo", "azul", "cinza"]).default("roxo"),
 });
 export type DisplaySettings = z.infer<typeof displaySettingsSchema>;
 
