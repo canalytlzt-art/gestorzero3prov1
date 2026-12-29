@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { can, type TimerPermission } from '@workspace/timer-engine';
@@ -24,6 +24,7 @@ import { CONFIG_AREAS, ConfigHubPage, SupportPage } from './pages/support';
 import { EmptyState, ErrorNote } from './components/ui';
 import { StudentsPage } from './pages/students';
 import { StudentApp } from './pages/student-app';
+import { StudentPreviewPage } from './pages/student-preview';
 import { useClerk } from '@clerk/react';
 
 const NAV: Array<{ path: string; label: string; permission?: TimerPermission; testId: string; also?: string[] }> = [
@@ -61,7 +62,8 @@ const CONFIG_PERMS: Record<string, TimerPermission | undefined> = {
   '/avisos': 'settings.manage',
 };
 
-export function TimerRoutes() {
+/** `hideNav`: dentro do Gestor o menu do Timer fica no menu lateral (29/12/2026); a prévia local também usa o lateral. */
+export function TimerRoutes({ hideNav = false }: { hideNav?: boolean } = {}) {
   const { base, tvPath } = useTimer();
   const me = useTimerMe();
   const [location] = useLocation();
@@ -74,7 +76,7 @@ export function TimerRoutes() {
   const blocked = ROUTE_PERMS.find(([path, permission]) => isAt(path) && !can(me.data?.role, permission));
   return (
     <div className="z3-timer" data-testid="timer-module">
-      <nav className="z3-scroll-row -mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Seções do Timer">
+      {hideNav ? null : <nav className="z3-scroll-row -mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Seções do Timer">
         {items.map((item) => {
           const href = `${base}${item.path}`;
           const active = item.path === '' ? location === base || location === `${base}/` : [item.path, ...(item.also ?? [])].some(isAt);
@@ -85,7 +87,7 @@ export function TimerRoutes() {
           );
         })}
         <a href={tvPath} target="_blank" rel="noreferrer" className="z3-btn z3-btn-dark !min-h-9 shrink-0 !text-[13px]" data-testid="timer-nav-tv">TV ↗</a>
-      </nav>
+      </nav>}
       {inConfig ? (
         <nav className="z3-scroll-row -mx-1 mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-[var(--z3-border)] bg-[var(--z3-surface)] p-1" aria-label="Configurações do Timer" data-testid="timer-config-nav">
           {configAreas.map((a) => (
@@ -106,6 +108,7 @@ export function TimerRoutes() {
         <Route path={`${base}/programa/:id`}>{(params) => <ProgramEditorPage key={params.id} id={params.id} />}</Route>
         <Route path={`${base}/aula/:id`}>{(params) => <ClassPage key={params.id} id={params.id} />}</Route>
         <Route path={`${base}/professores`}><ProfessorsPage /></Route>
+        <Route path={`${base}/alunos/previa`}><StudentPreviewPage /></Route>
         <Route path={`${base}/alunos`}><StudentsPage /></Route>
         <Route path={`${base}/comando`}><CommandCenterPage /></Route>
         <Route path={`${base}/rapido`}><QuickTimerPage /></Route>
@@ -130,11 +133,26 @@ const getHttpBackend = () =>
   (httpBackend ??= import.meta.env.VITE_ZERO3_DEMO === '1' ? createDemoTimerBackend() : createHttpTimerBackend());
 
 /** Módulo do Timer dentro do Gestor (Workspace). */
-export default function TimerModule() {
+export default function TimerModule({ sideNav = false }: { sideNav?: boolean }) {
   return (
     <TimerProvider backend={getHttpBackend()} base="/timer" tvPath="/tv">
-      <TimerRoutes />
+      <TimerRoutes hideNav={sideNav} />
     </TimerProvider>
+  );
+}
+
+/**
+ * Visualizar como aluno (dentro do celular da página Treino dos alunos): app do aluno escolhido, somente leitura.
+ * O servidor confere students.manage e recusa gravações (cabeçalho x-zero3-student-preview).
+ */
+export function StudentPreviewApp() {
+  const id = new URLSearchParams(window.location.search).get('aluno') ?? '';
+  const backend = useMemo(() => createHttpTimerBackend({ previewStudentId: id }), [id]);
+  return (
+    <div className="relative">
+      <StudentApp backend={backend} />
+      <div className="pointer-events-none fixed right-2 top-2 z-40 rounded-full bg-[#8455ea] px-3 py-1 text-[11px] font-extrabold uppercase text-white" data-testid="student-preview-badge">Prévia · somente leitura</div>
+    </div>
   );
 }
 

@@ -32,7 +32,7 @@ import {
   resolveTimerActor,
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
-import { handleStudentRequest, routeStudentsStaff, saveStudent } from "./students";
+import { handleStudentRequest, routeStudentPreview, routeStudentsStaff, saveStudent } from "./students";
 import { viewScreen } from "./student-extras";
 import { buildBriefingPdf } from "./briefing";
 import { type LinkProblem, ensureDisplayLink, getDisplayLink, issueLinkSession, LINK_SESSION_TTL_SEC, linkKeyAvailable, linkPath, resolveLinkSession, revokeLinkSockets, rotateDisplayLink, setDisplayLinkActive, verifyLinkToken } from "./display-links";
@@ -418,6 +418,12 @@ async function coachRoomIds(env: WorkerEnv, memberId: string | null): Promise<Se
 export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerActor, path: string): Promise<Response> {
   const url = new URL(request.url);
   const method = request.method;
+  // Visualizar como aluno: somente leitura e somente para quem gerencia alunos.
+  const previewStudent = request.headers.get("x-zero3-student-preview");
+  if (previewStudent && path.startsWith("/timer/student/")) {
+    if (!can(actor.role, "students.manage")) return apiError(403, "Seu perfil não pode visualizar o app do aluno.", "timer_forbidden");
+    return routeStudentPreview(request, env, previewStudent.slice(0, 64), path);
+  }
   const seg = path.split("/").filter(Boolean); // ["timer", ...]
   const deny = (permission: Parameters<typeof requirePermission>[1]) => requirePermission(actor, permission);
 

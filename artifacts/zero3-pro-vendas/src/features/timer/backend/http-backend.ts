@@ -3,11 +3,11 @@ import { TimerApiError, type TimerBackend } from './types';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function baseRequest<T>(method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T> {
   const response = await fetch(`${basePath}/api${path}`, {
     method,
     credentials: 'same-origin',
-    headers: { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+    headers: { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...extra },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const text = await response.text();
@@ -31,7 +31,14 @@ const q = (params: Record<string, string | undefined>) => {
   return text ? `?${text}` : '';
 };
 
-export function createHttpTimerBackend(): TimerBackend {
+/**
+ * `previewStudentId`: "Visualizar como aluno" — as rotas do app do aluno vão com o cabeçalho de prévia
+ * (somente leitura, conferido no servidor).
+ */
+export function createHttpTimerBackend(options: { previewStudentId?: string } = {}): TimerBackend {
+  const preview = options.previewStudentId;
+  const request = <T,>(method: string, path: string, body?: unknown) =>
+    baseRequest<T>(method, path, body, preview && path.startsWith('/timer/student/') ? { 'x-zero3-student-preview': preview } : undefined);
   return {
     kind: 'http',
     me: () => request('GET', '/timer/me'),

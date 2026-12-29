@@ -88,3 +88,35 @@ describe("Coach: vincular treino ao horário e descrição (29/12/2026)", () => 
     expect((await detail()).source).toBe("program");
   });
 });
+
+describe("Visualizar como aluno (29/12/2026)", () => {
+  async function asPreview(actor: TimerActor, studentId: string, method: string, path: string, body?: unknown) {
+    const request = new Request(`${ORIGIN}/api${path}`, {
+      method,
+      headers: { "content-type": "application/json", origin: ORIGIN, "x-zero3-student-preview": studentId },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    let response: Response;
+    try {
+      response = await routeTimer(request, env, actor, new URL(request.url).pathname.slice(4));
+    } catch (error) {
+      response = routeError(error, request);
+    }
+    const text = await response.text();
+    return { status: response.status, data: text ? JSON.parse(text) : null };
+  }
+
+  it("equipe vê o app do aluno escolhido só para leitura", async () => {
+    const aluna = (await call(admin, "POST", "/timer/students", { displayName: "Lia Prévia", email: "lia.previa@example.invalid" })).data;
+    const me = await asPreview(admin, aluna.id, "GET", "/timer/student/me");
+    expect(me.status).toBe(200);
+    expect(me.data.displayName ?? me.data.name ?? JSON.stringify(me.data)).toContain("Lia Prévia");
+    expect((await asPreview(admin, aluna.id, "GET", "/timer/student/workouts")).status).toBe(200);
+    // Nada é gravado em nome do aluno.
+    const blocked = await asPreview(admin, aluna.id, "POST", "/timer/student/prs", { movement: "back-squat", kind: "load", value: 100000, date: "2026-12-29" });
+    expect(blocked.status).toBe(403);
+    expect(blocked.data.error).toMatch(/somente leitura/);
+    expect((await call(admin, "GET", "/timer/students")).status).toBe(200);
+    expect((await asPreview(admin, "aluno-inexistente", "GET", "/timer/student/me")).status).toBe(404);
+  });
+});

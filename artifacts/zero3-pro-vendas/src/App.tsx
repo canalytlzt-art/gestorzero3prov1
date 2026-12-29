@@ -5,12 +5,14 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { ptBR } from '@clerk/localizations';
 import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowRight, BarChart3, CalendarDays, Check, CircleHelp, ClipboardList, FileText, LockKeyhole, LogOut, RefreshCw } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, BarChart3, CalendarCheck, CalendarDays, Check, CircleHelp, ClipboardList, FileText, LockKeyhole, LogOut, Receipt, RefreshCw, Trophy, Users } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { BrandLogo, brandLogoSrc } from '@/components/brand-logo';
 import { LandingHero } from '@/components/landing-hero';
 import { GestorHomeSummary } from '@/components/gestor-home-summary';
-import { MainNav, type NavGroup, type NavItem } from '@/components/main-nav';
+import { SideNavLayout, type SideGroup } from '@/components/side-nav';
+import { timerSideGroups } from '@/features/timer/side-groups';
+import { StudentLoginScreen } from '@/features/timer/pages/student-login';
 import { Toaster } from '@/components/ui/toaster';
 import { PurpleSelect } from '@/components/ui/purple-select';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -54,6 +56,7 @@ const TimerModule = lazy(() => import('@/features/timer/timer-module'));
 const TimerTvRoute = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.TimerTvRoute })));
 const StudentScreenTvRoute = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.StudentScreenTvRoute })));
 const TimerOnlyGate = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.TimerOnlyGate })));
+const StudentPreviewApp = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.StudentPreviewApp })));
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
@@ -806,43 +809,39 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
   const queryClient = useQueryClient();
   const timerPermissions = timerOnly ? (queryClient.getQueryData<{ permissions?: string[] }>(['timer', 'http', 'me'])?.permissions ?? []) : null;
   const allowed = (permission?: string) => !permission || timerPermissions === null || timerPermissions.includes(permission);
-  const timerItems: NavItem[] = ([
-    { label: 'Visão geral', path: '/timer', testId: 'nav-timer-overview', match: (l: string) => l === '/timer' },
-    { label: 'Calendário', path: '/timer/calendario', testId: 'nav-timer-calendar' },
-    { label: 'Gestão de treinos', path: '/timer/treinos', testId: 'nav-timer-trainings', permission: 'program.edit', match: (l: string) => ['/timer/treinos', '/timer/semana', '/timer/programa'].some((p) => l.startsWith(p)) },
-    { label: 'Gestão de professores', path: '/timer/professores', testId: 'nav-timer-professors', permission: 'class.assign' },
-    { label: 'Alunos', path: '/timer/alunos', testId: 'nav-timer-students', permission: 'students.manage' },
-    { label: 'Coach', path: '/timer/comando', testId: 'nav-timer-coach', permission: 'session.control' },
-    { label: 'Cronômetro rápido', path: '/timer/rapido', testId: 'nav-timer-quick', permission: 'session.control' },
-    { label: 'TV', path: '/tv', testId: 'nav-timer-tv' },
-    { label: 'Suporte', path: '/timer/suporte', testId: 'nav-timer-support' },
-    { label: 'Configurações', path: '/timer/config', testId: 'nav-timer-settings', match: (l: string) => ['/timer/config', '/timer/admin', '/timer/salas', '/timer/audio', '/timer/biblioteca', '/timer/avisos'].some((p) => l.startsWith(p)) },
-  ] as Array<NavItem & { permission?: string }>).filter((item) => allowed(item.permission)).map(({ permission: _p, ...item }) => item);
-  const navGroups: NavGroup[] = timerOnly
-    ? [{ id: 'timer', label: 'Timer', testId: 'tab-timer', items: timerItems }]
+  // Menu lateral (29/12/2026): Gestor, Timer e Treino dos alunos. Rotas inalteradas; permissões do Timer seguem o perfil.
+  const timerGroups = timerSideGroups({ base: '/timer', tvPath: '/tv', studentLoginPath: '/aluno/entrar', allowed });
+  const navGroups: SideGroup[] = timerOnly
+    ? timerGroups
     : [
         {
           id: 'gestor',
           label: 'Gestor',
-          testId: 'nav-gestor',
           items: [
-            { label: 'Lançamentos', path: '/', testId: 'tab-lancamentos', match: (l) => tab === 'sales' && !l.startsWith('/timer') },
-            { label: 'Clientes', path: '/clientes', testId: 'tab-clientes' },
-            { label: 'Scoreboard', path: '/scoreboard', testId: 'tab-scoreboard' },
-            { label: 'Gráficos', path: '/graficos', testId: 'tab-graficos' },
-            { label: 'Ocupação · Check-in', path: '/ocupacao', testId: 'tab-ocupacao' },
+            { label: 'Lançamentos', path: '/', testId: 'tab-lancamentos', icon: Receipt, match: (l) => tab === 'sales' && !l.startsWith('/timer') },
+            { label: 'Clientes', path: '/clientes', testId: 'tab-clientes', icon: Users },
+            { label: 'Scoreboard', path: '/scoreboard', testId: 'tab-scoreboard', icon: Trophy },
+            { label: 'Gráficos', path: '/graficos', testId: 'tab-graficos', icon: BarChart3 },
+            { label: 'Ocupação · Check-in', path: '/ocupacao', testId: 'tab-ocupacao', icon: CalendarCheck },
           ],
         },
-        { id: 'timer', label: 'Timer', testId: 'tab-timer', items: timerItems },
+        ...timerGroups,
       ];
+  const inStudents = location === '/timer/alunos' || location.startsWith('/timer/alunos/');
+  const heading = inStudents ? { label: 'Treino dos alunos', eyebrow: 'área do profissional e do aluno' } : activeTab;
 
   return (
-    <div className="app-shell">
-      <header className="z3-brand-header sticky top-0 z-20 border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
-        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:px-7 lg:px-10">
-          <div className="flex items-center gap-8">
+    <SideNavLayout
+      groups={navGroups}
+      location={location}
+      onNavigate={setLocation}
+      hrefFor={(path) => `${basePath}${path}`}
+      topbar={(menuButton) => (
+      <header className="z3-brand-header sticky top-0 z-20 h-[72px] border-b border-[var(--z3-graphite-3)] bg-[var(--z3-graphite)] text-white">
+        <div className="flex h-[72px] items-center justify-between gap-3 px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2 sm:gap-4">
+            {menuButton}
             <Brand tone="dark" height={24} />
-            <MainNav groups={navGroups} location={location} onNavigate={setLocation} variant="desktop" />
           </div>
           <div className="flex items-center gap-3">
             <div className="hidden text-right lg:block"><p className="text-xs font-bold text-white" data-testid="text-user-name">{name}</p><p className="mt-0.5 text-[10px] text-white/60">Acesso da equipe</p></div>
@@ -850,21 +849,22 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
             <button onClick={() => void signOut({ redirectUrl: basePath || '/' })} aria-label="Sair da conta" title="Sair da conta" className="grid h-9 w-9 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white" data-testid="button-sign-out"><LogOut size={16} /></button>
           </div>
         </div>
-        <MainNav groups={navGroups} location={location} onNavigate={setLocation} variant="mobile" />
       </header>
+      )}
+    >
       <main className="mx-auto max-w-[1440px] px-4 pb-12 pt-8 sm:px-7 md:pt-10 lg:px-10">
         <div className="page-enter">
           <div className="mb-7 flex flex-col justify-between gap-4 md:mb-8 md:flex-row md:items-end">
             <div>
-              <p className="eyebrow text-[9px] font-bold text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> {activeTab.eyebrow}</p>
-              <h1 className="mt-2 font-[family-name:var(--app-font-serif)] text-[clamp(2.3rem,4vw,3.4rem)] font-extrabold leading-none tracking-[-.075em] text-[#2e3139]">{activeTab.label}<span className="ml-2 text-[var(--z3-cyan)]">.</span></h1>
+              <p className="eyebrow text-[9px] font-bold text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> {heading.eyebrow}</p>
+              <h1 className="mt-2 font-[family-name:var(--app-font-serif)] text-[clamp(2.3rem,4vw,3.4rem)] font-extrabold leading-none tracking-[-.075em] text-[#2e3139]">{heading.label}<span className="ml-2 text-[var(--z3-cyan)]">.</span></h1>
             </div>
             <div className="flex items-center gap-2 text-xs font-medium text-[#797d87]"><CalendarDays size={15} className="text-[var(--z3-cyan-ink)]" /> Acompanhe o ritmo do time</div>
           </div>
           {PreviaMascote && new URLSearchParams(window.location.search).has('mascote')
             ? <Suspense><PreviaMascote /></Suspense>
             : tab === 'timer'
-            ? <Suspense fallback={<div className="rounded-[22px] border border-[#e1e4e8] bg-[#ffffff] px-5 py-8 text-sm font-semibold text-[#6b7280]" role="status">Carregando Timer…</div>}><TimerModule /></Suspense>
+            ? <Suspense fallback={<div className="rounded-[22px] border border-[#e1e4e8] bg-[#ffffff] px-5 py-8 text-sm font-semibold text-[#6b7280]" role="status">Carregando Timer…</div>}><TimerModule sideNav /></Suspense>
             : tab === 'customers'
             ? <Suspense fallback={<div className="rounded-[22px] border border-[#e5e7ea] bg-[#fdfdfe] px-5 py-8 text-sm font-semibold text-[#6d7483]" role="status">Carregando clientes…</div>}><CustomersPage /></Suspense>
             : tab === 'scoreboard'
@@ -876,7 +876,7 @@ function Workspace({ timerOnly = false }: { timerOnly?: boolean }) {
                 : <><GestorHomeSummary /><section id="lancamentos" className="scroll-mt-28" aria-label="Lançamentos"><SalesManagement /></section></>}
         </div>
       </main>
-    </div>
+    </SideNavLayout>
   );
 }
 
@@ -937,6 +937,36 @@ function AuthLoading() {
   </main>;
 }
 
+/** Login do aluno (29/12/2026): só entrar; o cadastro é feito pela equipe. Depois de entrar vai para /aluno. */
+function StudentSignInPage() {
+  return (
+    <StudentLoginScreen
+      form={
+        <SignIn
+          routing="path"
+          path={`${basePath}/aluno/entrar`}
+          forceRedirectUrl={`${basePath}/aluno`}
+          appearance={{ elements: { footerAction: { display: 'none' }, card: { boxShadow: 'none', border: 'none' }, cardBox: { boxShadow: 'none', width: '100%' }, rootBox: { width: '100%' } } }}
+        />
+      }
+    />
+  );
+}
+
+/** Entrada do aluno: logado vai para o app do aluno (pelo mesmo controle de acesso); sem login, para o login do aluno. */
+function StudentHome() {
+  const { isLoaded } = useUser();
+  if (!isLoaded) return <AuthLoading />;
+  return <><Show when="signed-in"><AccessGate /></Show><Show when="signed-out"><Redirect to="/aluno/entrar" /></Show></>;
+}
+
+/** Visualizar como aluno (abre dentro do celular em Treino dos alunos): exige login da equipe. */
+function StudentPreviewRoute() {
+  const { isLoaded } = useUser();
+  if (!isLoaded) return <AuthLoading />;
+  return <><Show when="signed-in"><Suspense fallback={<AuthLoading />}><StudentPreviewApp /></Suspense></Show><Show when="signed-out"><Redirect to="/sign-in" /></Show></>;
+}
+
 function SignInPage() {
   return <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f1f3f7] px-4 py-10"><div className="mb-7 flex flex-col items-center text-center"><Brand variant="primary" height={60} /><p className="mt-3 text-sm text-[#71757f]">Entre para acompanhar o ritmo das vendas.</p></div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></main>;
 }
@@ -973,6 +1003,9 @@ function Router() {
     <Route path="/tv"><Suspense fallback={<AuthLoading />}><TimerTvRoute /></Suspense></Route>
     {/* TV do aluno: link temporário (3 h) gerado em "Esperar a TV" no app do aluno; sem login. */}
     <Route path="/tv/aluno"><Suspense fallback={<AuthLoading />}><StudentScreenTvRoute /></Suspense></Route>
+    <Route path="/aluno/entrar/*?" component={StudentSignInPage} />
+    <Route path="/aluno/previa"><StudentPreviewRoute /></Route>
+    <Route path="/aluno" component={StudentHome} />
     <Route path="/sign-in/*?" component={SignInPage} />
     <Route path="/sign-up/*?" component={SignUpPage} />
     <Route component={NotFound} />

@@ -432,7 +432,7 @@ export async function routeStudentsStaff(request: Request, env: WorkerEnv, actor
 
 // ------------------------------------------------------------------ app do aluno
 
-type LinkedStudent = { id: string; display_name: string; email: string; active: number };
+export type LinkedStudent = { id: string; display_name: string; email: string; active: number };
 
 /**
  * Resolve o aluno da sessão: pelo vínculo Clerk; se ainda não houver, pelo e-mail verificado
@@ -471,10 +471,25 @@ export async function handleStudentRequest(request: Request, env: WorkerEnv, aut
   const student = await resolveStudent(env, auth);
   if (!student) return null;
   if (student.active !== 1) return apiError(403, "Seu acesso de aluno está desativado. Fale com o seu professor.", "student_inactive");
-  const url = new URL(request.url);
-  const method = request.method;
   // O aluno não usa o Timer da equipe: o frontend troca para o app do aluno com este código.
   if (!path.startsWith("/timer/student/")) return apiError(403, "Esta conta é de aluno.", "timer_student");
+  return routeStudentApp(request, env, student, path);
+}
+
+/**
+ * "Visualizar como aluno" (29/12/2026): quem gerencia alunos (students.manage) vê o app de um aluno escolhido,
+ * somente leitura (GET). O aluno é informado no cabeçalho x-zero3-student-preview; nada é gravado em nome dele.
+ */
+export async function routeStudentPreview(request: Request, env: WorkerEnv, studentId: string, path: string): Promise<Response> {
+  if (request.method !== "GET") return apiError(403, "Prévia do aluno: somente leitura. Nada foi salvo.", "student_preview_read_only");
+  const student = await env.DB.prepare("SELECT id, display_name, email, active FROM timer_students WHERE id = ?").bind(studentId).first<LinkedStudent>();
+  if (!student) return apiError(404, "Aluno não encontrado.", "student_not_found");
+  return routeStudentApp(request, env, student, path);
+}
+
+async function routeStudentApp(request: Request, env: WorkerEnv, student: LinkedStudent, path: string): Promise<Response> {
+  const url = new URL(request.url);
+  const method = request.method;
   if (path === "/timer/student/me" && method === "GET") {
     const { results = [] } = await env.DB.prepare(
       "SELECT g.name FROM timer_student_group_members m JOIN timer_student_groups g ON g.id = m.group_id WHERE m.student_id = ? AND g.active = 1 ORDER BY g.name",

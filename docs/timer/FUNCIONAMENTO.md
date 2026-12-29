@@ -26,6 +26,13 @@
    - A cor de fundo da TV (termina no roxo, no azul ou sempre cinza) é escolhida por sala no Coach, em **Cor da TV**.
 4. Ociosa, a TV mostra a aula do horário/próxima aula, avisos e mensagem institucional; atualiza sozinha na virada do dia; nunca inicia aula sozinha.
 
+## Menu lateral (29/12/2026)
+- Gestor, Timer e **Treino dos alunos** ficam num menu à esquerda. No computador ele fica fixo; no celular e no tablet abre na frente pelo botão ☰ ou **arrastando da borda esquerda** (arrastar para a esquerda, tocar fora ou Esc fecha).
+- **Treino dos alunos:**
+  - **Área do profissional** (`/timer/alunos`): treinos enviados, alunos, grupos e vídeos. Dá para editar no celular e no computador.
+  - **Visualizar como aluno** (`/timer/alunos/previa`): o app do aluno escolhido dentro de um celular. Fica **somente leitura**: o servidor recusa gravações feitas pela prévia (cabeçalho `x-zero3-student-preview`, exige `students.manage`).
+  - **Login do aluno** (`/aluno/entrar`): página só de login, sem cadastro. O cadastro é feito pela equipe com o e-mail do aluno. Depois de entrar, o aluno vai para `/aluno` e abre o app.
+
 ## No app do aluno (celular)
 O menu fica escondido no botão **03** no centro da barra inferior; ele abre quatro áreas:
 1. **Treino:** WOD do dia como aparece na aula, calendário com os anteriores, marcar feito no próprio dia, comentários e vídeos. Se o treino tiver % de um movimento com PR registrado, aparece **Sua carga pelo PR** (ex.: Snatch 75% de 100 kg = 75 kg).
