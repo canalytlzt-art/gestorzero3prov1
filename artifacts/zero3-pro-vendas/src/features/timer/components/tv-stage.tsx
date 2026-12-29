@@ -35,7 +35,8 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
  * TV V7 — fundo que muda de cor com o tempo da etapa (azul → roxo, ou o inverso) e o grafismo 03
- * tom sobre tom só no fundo geral (nunca dentro do painel do cronômetro ou dos cartões).
+ * tom sobre tom no fundo geral, centralizado e em tamanho médio (29/12/2026). O painel do cronômetro é
+ * levemente translúcido, então o 03 aparece por trás dele; os cartões continuam opacos.
  * As camadas trocam de opacidade devagar (sem piscar); com movimento reduzido, sem transição.
  */
 function TvBackdrop({ mix, graphic }: { mix: { blue: number; purple: number } | null; graphic: boolean }) {
@@ -44,7 +45,7 @@ function TvBackdrop({ mix, graphic }: { mix: { blue: number; purple: number } | 
       <div className="absolute inset-0 bg-[linear-gradient(135deg,#1b1e27_0%,#15171d_70%)]" />
       <div className="z3-tv-layer absolute inset-0 bg-[radial-gradient(120%_90%_at_10%_0%,#0d4a63_0%,#123049_45%,#171f33_100%)]" style={{ opacity: mix ? mix.blue : 0 }} />
       <div className="z3-tv-layer absolute inset-0 bg-[radial-gradient(120%_90%_at_90%_100%,#5a34b8_0%,#3b2a85_45%,#252456_100%)]" style={{ opacity: mix ? mix.purple : 0 }} />
-      {graphic ? <img src={`${basePath}/brand/zero3-03-grafismo.svg`} alt="" draggable={false} className="absolute select-none tv-portrait:hidden" style={{ left: '32.45%', top: '11.67%', width: '24.8%', opacity: 0.07 }} data-testid="tv-graphic-03" /> : null}
+      {graphic ? <img src={`${basePath}/brand/zero3-03-grafismo.svg`} alt="" draggable={false} className="absolute left-1/2 top-1/2 w-[46%] max-h-[56%] -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.08] tv-portrait:w-[78%] tv-portrait:max-h-[40%]" data-testid="tv-graphic-03" /> : null}
     </div>
   );
 }
@@ -350,7 +351,7 @@ function TimePanel({ panel, pos, extra, className = '', stepLeftMs = null, hero 
   const rest = panel.mode === 'tabata' && panel.heading === 'Descanso';
   if (pos && panel.mode !== 'clock') {
     return (
-      <aside className={`flex h-full min-h-0 w-full flex-col items-center justify-center gap-[1.2vh] overflow-hidden rounded-[1.2vw] border-[0.18vw] bg-[#171a22]/95 p-[2.2vh_1.4vw] text-center ${panel.pulse ? 'z3-prep-pulse' : panel.mode === 'paused' ? 'border-[var(--z3-phase-paused)]' : 'border-white/10'} shadow-[inset_0_0.35vh_0_0_#8455ea] ${className}`} data-testid="tv-time-panel" data-mode={panel.mode}>
+      <aside className={`flex h-full min-h-0 w-full flex-col items-center justify-center gap-[1.2vh] overflow-hidden rounded-[1.2vw] border-[0.18vw] bg-[#171a22]/75 p-[2.2vh_1.4vw] text-center ${panel.pulse ? 'z3-prep-pulse' : panel.mode === 'paused' ? 'border-[var(--z3-phase-paused)]' : 'border-white/10'} shadow-[inset_0_0.35vh_0_0_#8455ea] ${className}`} data-testid="tv-time-panel" data-mode={panel.mode}>
         <RingClock panel={panel} pos={pos} stepLeftMs={stepLeftMs} hero={hero} />
         {extra}
       </aside>
@@ -673,7 +674,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
       {...(portrait ? { 'data-tv-portrait': '' } : {})}
       data-color-flow={display?.colorFlow ?? 'roxo'}
     >
-      {contrast ? null : <TvBackdrop mix={colorMix} graphic={!portrait} />}
+      {contrast ? null : <TvBackdrop mix={colorMix} graphic />}
       {header}
       {actionStrip}
       <div className="relative min-h-0 flex-1">

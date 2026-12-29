@@ -38,7 +38,7 @@ Temas: claro, `data-z3-theme="dark"`, `data-z3-theme="contrast"`. `prefers-reduc
   - A pausa congela a cor. Concluída ou aguardando o coach, fica na cor final. Etapa sem tempo, ou sem aula, fica neutra (grafite).
   - Escolha por sala no painel Coach ("Cor da TV": termina no roxo, termina no azul ou sempre cinza), em `display.colorFlow`. Alto contraste ignora a cor.
   - A troca é suave (1,2 s, sem piscar); com movimento reduzido, a cor muda sem animação.
-- **Grafismo 03:** `public/brand/zero3-03-grafismo.svg`, branco a 7%, só no fundo geral (left 32,45%, top 11,67%, largura 24,8% em 16:9). Oculto em retrato.
+- **Grafismo 03:** `public/brand/zero3-03-grafismo.svg`, branco a 8%, no fundo geral, **centralizado** e em tamanho médio (46% da largura em 16:9, no máximo 56% da altura; 78% da largura em retrato). Serve também de fundo das telas de espera. O painel do cronômetro fica levemente translúcido (75%) para o 03 aparecer por trás; cartões de carga continuam opacos.
 - **Cronômetro em anel:** o anel roxo mostra o que falta do round ou intervalo (lilás no descanso, âmbar na pausa e nos 10 s finais).
   - Números em Montserrat ExtraBold tabular.
   - Título "ROUND 05/08 · EMOM", legenda "Tempo do round" e, embaixo, "Etapa mm:ss" com o tempo que falta da etapa.
