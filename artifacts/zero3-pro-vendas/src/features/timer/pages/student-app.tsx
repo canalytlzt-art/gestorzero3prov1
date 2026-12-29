@@ -1,12 +1,15 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, LogOut, Maximize2, MessageCircle, PlayCircle } from 'lucide-react';
-import { categoryLabel, zonedParts } from '@workspace/timer-engine';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Dumbbell, LogOut, Maximize2, MessageCircle, PlayCircle, Timer, UserRound } from 'lucide-react';
+import { type PrBest, bestPrs, categoryLabel, suggestedLoads, zonedParts } from '@workspace/timer-engine';
 import { BrandLogo } from '@/components/brand-logo';
-import type { StudentWorkout, TimerBackend } from '../backend/types';
+import type { StudentMe, StudentWorkout, TimerBackend } from '../backend/types';
 import { ErrorNote } from '../components/ui';
-import { VideoLink, VideoOverlay, WorkoutTablet } from '../components/workout-tablet';
+import { LoadChips, VideoLink, VideoOverlay, WorkoutTablet } from '../components/workout-tablet';
 import { STATUS_CLASS, STATUS_LABEL } from './students';
+import { StudentPr, studentPrKey } from './student-pr';
+import { StudentTimer } from './student-timer';
+import { useStudentPrefs } from './student-prefs';
 
 const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -35,16 +38,44 @@ const DAY_LABEL: Record<StudentWorkout['status'], string> = { done: 'Concluído'
 const dayStatus = (ws: StudentWorkout[]): StudentWorkout['status'] | null =>
   !ws.length ? null : ws.some((w) => w.status === 'missed') ? 'missed' : ws.some((w) => w.status === 'pending') ? 'pending' : 'done';
 
+type Section = 'treino' | 'timer' | 'pr' | 'perfil';
+const SECTIONS: Array<{ id: Section; label: string; hint: string; icon: typeof Timer }> = [
+  { id: 'treino', label: 'Treino', hint: 'WOD do dia e calendário', icon: CalendarDays },
+  { id: 'timer', label: 'Timer', hint: 'Cronômetro e TV', icon: Timer },
+  { id: 'pr', label: 'PR', hint: 'Cargas e calculadora', icon: Dumbbell },
+  { id: 'perfil', label: 'Perfil', hint: 'Dados e preferências', icon: UserRound },
+];
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 /**
- * App do aluno (uma tela): perfil, treino do dia como aparece na aula (sem cronômetro) e
- * calendário com os treinos anteriores. Marca como feito só no próprio dia.
+ * App do aluno (celular primeiro): treino do dia e calendário, cronômetro (com TV temporária), PR e
+ * perfil. O menu fica escondido no botão 03 da barra inferior e abre as quatro áreas.
  */
 export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSignOut?: () => void }) {
+  const [section, setSection] = useState<Section>(() => {
+    try {
+      const s = sessionStorage.getItem('zero3-student-section');
+      return s === 'timer' || s === 'pr' || s === 'perfil' ? s : 'treino';
+    } catch {
+      return 'treino';
+    }
+  });
+  const go = (s: Section) => {
+    setSection(s);
+    try {
+      sessionStorage.setItem('zero3-student-section', s);
+    } catch {
+      // sem sessionStorage
+    }
+    window.scrollTo({ top: 0 });
+  };
   const qc = useQueryClient();
   const today = zonedParts(Date.now()).date;
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
   const me = useQuery({ queryKey: ['student', backend.kind, 'me'], queryFn: () => backend.studentMe() });
+  const prs = useQuery({ queryKey: studentPrKey(backend.kind), queryFn: () => backend.studentPrs() });
+  const best = useMemo(() => bestPrs(prs.data ?? []), [prs.data]);
   const from = `${month}-01`;
   // Mês inteiro: treinos futuros já escalados aparecem em cinza (em andamento = do dia em diante).
   const to = lastDay(month);
@@ -80,18 +111,22 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
             <p className="truncate text-xs text-white/60">{me.data?.groups.length ? me.data.groups.join(' · ') : 'Aluno Zero3 PRO'}</p>
           </div>
         </div>
-        <div className="mx-auto mt-4 grid max-w-xl grid-cols-3 gap-2 text-center">
+        {section === 'treino' ? <div className="mx-auto mt-4 grid max-w-xl grid-cols-3 gap-2 text-center">
           {(['done', 'missed', 'pending'] as const).map((s) => (
             <div key={s} className="rounded-xl bg-white/10 px-2 py-2">
               <p className="text-xl font-extrabold">{all.filter((w) => w.status === s).length}</p>
               <p className="text-[11px] text-white/60">{s === 'done' ? 'Feitos no mês' : s === 'missed' ? 'Não feitos' : 'A fazer'}</p>
             </div>
           ))}
-        </div>
+        </div> : null}
       </header>
 
-      <main className="mx-auto max-w-xl space-y-4 px-4 py-5">
+      <main className="mx-auto max-w-xl space-y-4 px-4 pb-32 pt-5">
         <ErrorNote error={me.error ?? list.error ?? todayList.error} />
+        {section === 'timer' ? <StudentTimer backend={backend} me={me.data} workouts={[...(todayList.data ?? []), ...all.filter((w) => w.date !== today)]} /> : null}
+        {section === 'pr' ? <StudentPr backend={backend} /> : null}
+        {section === 'perfil' ? <StudentProfile me={me.data} onSignOut={onSignOut} /> : null}
+        {section === 'treino' ? <>
         <section ref={workoutSection} className="scroll-mt-4">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--z3-cyan-ink,#0a7f95)]">{selected === today ? 'WOD de hoje' : fmtLong(selected)}</p>
           {dayList.length === 0 ? (
@@ -100,7 +135,7 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
             </div>
           ) : (
             <div className="space-y-3">
-              {dayList.map((w) => <WorkoutCard key={w.id} w={w} backend={backend} onSaved={() => qc.invalidateQueries({ queryKey: ['student', backend.kind, 'workouts'] })} />)}
+              {dayList.map((w) => <WorkoutCard key={w.id} w={w} backend={backend} best={best} onSaved={() => qc.invalidateQueries({ queryKey: ['student', backend.kind, 'workouts'] })} />)}
             </div>
           )}
         </section>
@@ -143,7 +178,105 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
           <MonthList list={all} selected={selected} onPick={pickDay} />
         </section>
         {selected !== today ? <button className="z3-btn w-full" onClick={() => { setSelected(today); setMonth(today.slice(0, 7)); }}>Voltar para hoje</button> : null}
+        </> : null}
       </main>
+      <BottomBar section={section} onGo={go} />
+    </div>
+  );
+}
+
+/** Barra inferior discreta: o botão 03 no centro abre Treino, Timer, PR e Perfil. */
+function BottomBar({ section, onGo }: { section: Section; onGo: (s: Section) => void }) {
+  const [open, setOpen] = useState(false);
+  const current = SECTIONS.find((s) => s.id === section)!;
+  const [clock, setClock] = useState(() => zonedParts(Date.now()).time.slice(0, 5));
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(zonedParts(Date.now()).time.slice(0, 5)), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  return (
+    <>
+      {open ? <button type="button" className="fixed inset-0 z-40 bg-[#15171d]/45 backdrop-blur-[2px]" aria-label="Fechar menu" onClick={() => setOpen(false)} /> : null}
+      {open ? (
+        <nav className="z3-sheet-in fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-50 mx-auto grid max-w-sm grid-cols-2 gap-2 px-4" aria-label="Menu do aluno" data-testid="student-menu">
+          {SECTIONS.map(({ id, label, hint, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`flex items-center gap-3 rounded-2xl border p-3 text-left shadow-lg transition ${section === id ? 'border-[var(--z3-purple,#8455ea)] bg-[#f6f2fe]' : 'border-[var(--z3-border)] bg-white hover:border-[var(--z3-cyan,#04bedf)]'}`}
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => { onGo(id); setOpen(false); }}
+              data-testid={`student-nav-${id}`}
+            >
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${section === id ? 'bg-[var(--z3-purple,#8455ea)] text-white' : 'bg-[#15171d] text-[var(--z3-cyan,#04bedf)]'}`}><Icon size={18} /></span>
+              <span className="min-w-0"><span className="block text-sm font-extrabold">{label}</span><span className="block truncate text-[11px] text-[var(--z3-text-3)]">{hint}</span></span>
+            </button>
+          ))}
+        </nav>
+      ) : null}
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#15171d]/95 pb-[env(safe-area-inset-bottom)] text-white backdrop-blur" data-testid="student-bottom-bar">
+        <div className="relative mx-auto flex h-16 max-w-xl items-center justify-between px-5">
+          <span className="flex items-center gap-2 text-sm font-bold text-white/85" data-testid="student-section-label"><current.icon size={16} className="text-[var(--z3-cyan,#04bedf)]" /> {current.label}</span>
+          <button
+            type="button"
+            className={`absolute left-1/2 top-0 grid h-16 w-16 -translate-x-1/2 -translate-y-5 place-items-center rounded-full border-4 border-[#15171d] bg-gradient-to-br from-[#04bedf] to-[#8455ea] shadow-[0_8px_24px_rgba(132,85,234,0.45)] transition ${open ? 'scale-95' : ''}`}
+            aria-label={open ? 'Fechar menu do aluno' : 'Abrir menu do aluno'}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            data-testid="student-menu-button"
+          >
+            <img src={`${basePath}/brand/zero3-03-grafismo.svg`} alt="" className="w-9 select-none" draggable={false} />
+          </button>
+          <span className="z3-digits text-sm font-bold text-white/60" aria-label="Horário de Brasília">{clock}</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const ROUNDING_LABEL = { 1: '1 kg', 0.5: '0,5 kg', 2.5: '2,5 kg' } as const;
+
+/** Perfil do aluno: dados cadastrados pelo box e preferências deste aparelho. */
+function StudentProfile({ me, onSignOut }: { me: StudentMe | undefined; onSignOut?: () => void }) {
+  const [prefs, setPrefs] = useStudentPrefs();
+  const chip = (active: boolean) => `z3-chip ${active ? '!border-[var(--z3-purple,#8455ea)] !bg-[var(--z3-purple-soft,#f1ebfd)] !text-[var(--z3-purple-ink,#6a3bd6)]' : ''}`;
+  return (
+    <div className="space-y-4" data-testid="student-profile">
+      <section className="rounded-2xl border border-[var(--z3-border)] bg-white p-4">
+        <p className="text-sm font-extrabold">Seus dados</p>
+        <dl className="mt-3 space-y-2 text-sm">
+          <div className="flex justify-between gap-3"><dt className="text-[var(--z3-text-3)]">Nome</dt><dd className="truncate font-semibold">{me?.name ?? '—'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-[var(--z3-text-3)]">E-mail</dt><dd className="truncate font-semibold">{me?.email ?? '—'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-[var(--z3-text-3)]">Grupos</dt><dd className="truncate font-semibold">{me?.groups.length ? me.groups.join(', ') : 'Nenhum'}</dd></div>
+        </dl>
+        <p className="mt-3 text-[11px] text-[var(--z3-text-3)]">Nome, e-mail e grupos são cadastrados pelo box. Para mudar, fale com o seu coach.</p>
+      </section>
+      <section className="space-y-4 rounded-2xl border border-[var(--z3-border)] bg-white p-4">
+        <p className="text-sm font-extrabold">Preferências deste aparelho</p>
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--z3-text-3)]">Arredondar cargas do PR</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {([1, 0.5, 2.5] as const).map((r) => <button key={r} type="button" className={chip(prefs.rounding === r)} aria-pressed={prefs.rounding === r} onClick={() => setPrefs({ rounding: r })} data-testid={`profile-rounding-${r}`}>{ROUNDING_LABEL[r]}</button>)}
+          </div>
+        </div>
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--z3-text-3)]">Cor do cronômetro</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {([['roxo', 'Termina no roxo'], ['azul', 'Termina no azul'], ['cinza', 'Sempre cinza']] as const).map(([v, l]) => <button key={v} type="button" className={chip(prefs.colorFlow === v)} aria-pressed={prefs.colorFlow === v} onClick={() => setPrefs({ colorFlow: v })} data-testid={`profile-color-${v}`}>{l}</button>)}
+          </div>
+        </div>
+        <label className="flex items-center justify-between gap-3">
+          <span><span className="block text-sm font-semibold">Som do cronômetro</span><span className="block text-[11px] text-[var(--z3-text-3)]">Bipes de largada, último minuto e fim, como na TV.</span></span>
+          <input type="checkbox" className="h-5 w-5 accent-[#8455ea]" checked={prefs.sound} onChange={(e) => setPrefs({ sound: e.target.checked })} data-testid="profile-sound" />
+        </label>
+      </section>
+      {onSignOut ? <button type="button" className="z3-btn w-full" onClick={onSignOut} data-testid="profile-sign-out"><LogOut size={16} /> Sair da conta</button> : null}
     </div>
   );
 }
@@ -184,8 +317,10 @@ function MarkControls({ w, backend, onSaved }: { w: StudentWorkout; backend: Tim
 }
 
 /** Resumo do treino; tocar abre o "tablet" (tela cheia, com vídeos e comentários). */
-function WorkoutCard({ w, backend, onSaved }: { w: StudentWorkout; backend: TimerBackend; onSaved: () => void }) {
+function WorkoutCard({ w, backend, best, onSaved }: { w: StudentWorkout; backend: TimerBackend; best: Map<string, PrBest>; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
+  const [prefs] = useStudentPrefs();
+  const loads = useMemo(() => suggestedLoads(w.content, best, prefs.rounding), [w.content, best, prefs.rounding]);
   const [video, setVideo] = useState<StudentWorkout['videos'][number] | null>(null);
   const blocks = w.content?.blocks ?? [];
   const status = <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[w.status]}`} data-testid="student-workout-status">{STATUS_LABEL[w.status]}</span>;
@@ -210,6 +345,7 @@ function WorkoutCard({ w, backend, onSaved }: { w: StudentWorkout; backend: Time
           <span className="inline-flex items-center gap-1"><MessageCircle size={13} /> {w.commentCount ? `${w.commentCount} comentário${w.commentCount === 1 ? '' : 's'}` : 'Comentar'}</span>
         </p>
       </button>
+      {loads.length ? <div className="px-4 pb-3"><LoadChips loads={loads} compact /></div> : null}
       {w.videos.length ? (
         <div className="flex flex-wrap gap-1.5 px-4 pb-3">{w.videos.map((v, i) => <VideoLink key={`${v.url}-${i}`} video={v} onOpen={() => setVideo(v)} />)}</div>
       ) : null}
@@ -227,6 +363,7 @@ function WorkoutCard({ w, backend, onSaved }: { w: StudentWorkout; backend: Time
           content={w.content}
           videos={w.videos}
           footer={<MarkControls w={w} backend={backend} onSaved={onSaved} />}
+          loads={loads}
           onClose={() => setOpen(false)}
         />
       ) : null}

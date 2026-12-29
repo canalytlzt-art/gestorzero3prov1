@@ -37,9 +37,10 @@ SQLite-backed (disponível no plano Free), WebSocket Hibernation (`acceptWebSock
 | Head Coach | `timer_members.role=head_coach` | programar, publicar, modelos, atribuir aulas, assumir sessões |
 | Coach | `timer_members.role=coach` | ver publicadas, adaptar/operar a própria aula, cronômetro rápido, biblioteca própria |
 | TV | link fixo da sala (`/tv?sala=…#tv=…`, trocado por sessão HttpOnly; desativar/trocar no Gestor) | somente leitura de conteúdo público da sua sala |
+| TV do aluno | link temporário de 3 h (`/tv/aluno?tela=…#t=…`, HMAC do id da tela, sem segredo guardado) | somente leitura do cronômetro que o aluno abriu; consulta `POST /api/timer/screen/view` a cada 2 s |
 
 ## Modelo de dados (migration 0009, aditiva)
-`timer_members`, `timer_rooms`, `timer_class_slots` (grade), `timer_programs` (programação diária, `revision`), `timer_class_instances` (aula: `override_json`, `started_snapshot_json`, `revision`, único por slot+data), `timer_sessions`, `timer_templates` (biblioteca opcional), `timer_devices` e `timer_pairing_codes` (do pareamento por código, retirado em 28/12/2026; tabelas mantidas porque as migrations são só aditivas), `timer_settings`. Link da TV: `timer_display_links` (migration 0016).
+`timer_members`, `timer_rooms`, `timer_class_slots` (grade), `timer_programs` (programação diária, `revision`), `timer_class_instances` (aula: `override_json`, `started_snapshot_json`, `revision`, único por slot+data), `timer_sessions`, `timer_templates` (biblioteca opcional), `timer_devices` e `timer_pairing_codes` (do pareamento por código, retirado em 28/12/2026; tabelas mantidas porque as migrations são só aditivas), `timer_settings`. Link da TV: `timer_display_links` (migration 0016). App do aluno: PR em `timer_student_prs` (carga em gramas) e telas temporárias da TV do aluno em `timer_student_screens` (migration 0023; estado validado pelo motor, versão para a TV só baixar o que mudou).
 Concorrência otimista por `revision`; exclusão/edição de uma aula nunca toca outras aulas.
 
 ## Integrações futuras (contratos, não implementadas)

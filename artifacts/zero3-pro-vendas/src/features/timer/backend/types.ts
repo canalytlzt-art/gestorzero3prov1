@@ -2,8 +2,10 @@ import type {
   CommandEnvelope,
   CommandResult,
   ProgramContent,
+  PrRecord,
   RoomState,
   ServerMessage,
+  StudentScreen,
   TimerPermission,
   TimerRole,
 } from '@workspace/timer-engine';
@@ -267,7 +269,7 @@ export interface WorkoutVideo { title: string; url: string; blockId: string | nu
 /** Vídeo da biblioteca reutilizável ("SNATCH" → link). */
 export interface LibraryVideo { id: string; title: string; url: string; active: boolean; createdAt: string }
 /** Comentário geral (blockId null) ou de uma etapa; visível a todos que receberam o treino. */
-export interface WorkoutComment { id: string; authorKind: 'student' | 'staff'; authorName: string; mine: boolean; blockId: string | null; blockLabel: string | null; text: string; createdAt: string }
+export interface WorkoutComment { id: string; authorKind: 'student' | 'staff'; authorName: string; mine: boolean; /** Regra do servidor: aluno só o próprio até 10 min; equipe qualquer um. */ canDelete: boolean; blockId: string | null; blockLabel: string | null; text: string; createdAt: string }
 export interface WorkoutRecipient { studentId: string; name: string; status: WorkoutStatus; doneAt: string | null; comment: string | null }
 export interface WorkoutAssignment {
   id: string; date: string; title: string; notes: string; content: ProgramContent | null;
@@ -281,6 +283,11 @@ export interface StudentWorkout {
   createdByName: string | null; status: WorkoutStatus; doneAt: string | null; comment: string | null; canMark: boolean;
   videos: WorkoutVideo[]; commentCount: number;
 }
+/** Registro de PR enviado pelo aluno (carga em kg; null = PR de repetições). */
+export interface PrInputData { movementId: string; loadKg: number | null; reps: number; date: string; note: string }
+/** Tela temporária da TV do aluno (3 h). path inclui a assinatura no fragmento (#t=…). */
+export interface StudentScreenView { id: string; version: number; expiresAt: string; path: string | null }
+export interface StudentScreenRead { version: number; serverNow: number; expiresAt: string; clientOffsetMs: number; unchanged: boolean; ownerName?: string; state?: unknown }
 export type WorkoutInput = { date: string; title: string; notes: string; content: ProgramContent | null; targetType: 'student' | 'group'; targetId: string; videos: Array<{ title: string; url: string; blockId: string | null }> };
 
 export interface TimerBackend {
@@ -299,6 +306,19 @@ export interface TimerBackend {
   /** Comentários do treino: `as` = 'staff' (Gestor) ou 'student' (app do aluno). */
   listWorkoutComments(id: string, as: 'staff' | 'student'): Promise<WorkoutComment[]>;
   addWorkoutComment(id: string, as: 'staff' | 'student', input: { text: string; blockId: string | null }): Promise<WorkoutComment[]>;
+  /** Apaga um comentário (D9: aluno só o próprio até 10 min; equipe qualquer um). */
+  deleteWorkoutComment(id: string, as: 'staff' | 'student', commentId: string): Promise<WorkoutComment[]>;
+  /** PR do aluno logado. */
+  studentPrs(): Promise<PrRecord[]>;
+  addStudentPr(input: PrInputData): Promise<PrRecord[]>;
+  deleteStudentPr(id: string): Promise<PrRecord[]>;
+  /** Cronômetro do aluno na TV (link de 3 h). */
+  studentScreen(): Promise<StudentScreenView | null>;
+  openStudentScreen(state: StudentScreen, clientNow: number): Promise<StudentScreenView>;
+  updateStudentScreen(state: StudentScreen, clientNow: number): Promise<StudentScreenView>;
+  closeStudentScreen(): Promise<void>;
+  /** Leitura pública da TV do aluno (sem login, com a assinatura do link). */
+  viewStudentScreen(id: string, token: string, since?: number): Promise<StudentScreenRead>;
   readonly kind: 'http' | 'demo';
   me(): Promise<TimerMe>;
   listMembers(): Promise<Member[]>;

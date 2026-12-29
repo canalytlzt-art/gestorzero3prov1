@@ -17,6 +17,7 @@ import {
   normalizeNotices,
   pickRelevantClass,
   position,
+  suggestClassSwitch,
   transitionWarning,
   zonedParts,
   type ClockPosition,
@@ -474,6 +475,11 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
   const own = (c: ClassItem) => !!me.data?.memberId && c.coachId === me.data.memberId;
   const canActivateOn = (c: ClassItem) => canAssign || (own(c) && canControl);
   const selectedIsOnAir = !!selected?.id && session?.classInstanceId === selected.id;
+  // Sugestão de troca de aula pelo horário de Brasília (nunca troca sozinha: o coach confirma).
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const loadedKey = session?.classInstanceId ? (() => { const c = roomClasses.find((x) => x.id === session.classInstanceId); return c ? keyOf(c) : null; })() : null;
+  const suggestion = canControl && !loading ? suggestClassSwitch(roomClasses.map((c) => ({ ...c, key: keyOf(c) })), currentTime.slice(0, 5), loadedKey) : null;
+  const showSuggestion = suggestion && dismissed !== suggestion.cls.key && !(session && session.clock.status === 'running' && suggestion.reason === 'upcoming' && !loadedKey);
 
   return (
     <div className="z3-surface space-y-3 p-4" data-testid="tv-remote">
@@ -481,6 +487,25 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
         <p className="z3-eyebrow">controle da TV · {room?.roomName ?? 'sala'}</p>
         <span className="z3-chip" data-testid="on-air">{session ? (onAir ? `No ar: ${session.title}` : session.clock.status === 'finished' ? `Último quadro: ${session.title}` : `Carregada: ${session.title}`) : 'Tela Livre'}</span>
       </div>
+      {showSuggestion && suggestion ? (
+        <div className="rounded-2xl border border-[#f2c94c] bg-[#fff8e1] p-3 text-sm text-[#5c4400]" role="status" data-testid="class-switch-suggestion">
+          <p className="flex items-center gap-2 font-extrabold"><BellRing size={15} /> Atenção: aula diferente</p>
+          <p className="mt-1 text-xs">
+            {suggestion.reason === 'current' ? 'Pelo horário de Brasília, agora é a aula das ' : 'Pelo horário de Brasília, a próxima aula começa às '}
+            <b>{suggestion.cls.startTime}</b> ({suggestion.cls.title} · {coach(suggestion.cls.coachId)}).
+            {' '}{session ? <>A TV está com <b>{session.title}</b>.</> : 'A TV está em Tela Livre.'} A troca é manual.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {onAir ? (
+              <ConfirmButton className="z3-btn z3-btn-dark !min-h-9" confirmLabel={`Encerrar “${session?.title}” e carregar ${suggestion.cls.startTime}`} onConfirm={() => load.mutate({ c: suggestion.cls, force: true })} testId="button-switch-class">Trocar para {suggestion.cls.startTime}</ConfirmButton>
+            ) : (
+              <button className="z3-btn z3-btn-primary !min-h-9" disabled={load.isPending} onClick={() => load.mutate({ c: suggestion.cls, force: false })} data-testid="button-switch-class"><Play size={14} /> Carregar {suggestion.cls.startTime}</button>
+            )}
+            <button className="z3-btn z3-btn-ghost !min-h-9" onClick={() => setDismissed(suggestion.cls.key)} data-testid="button-dismiss-switch">Agora não</button>
+          </div>
+          {!selected ? <ErrorNote error={load.error} /> : null}
+        </div>
+      ) : null}
       {session && !onAir ? (
         <div className="flex flex-wrap gap-2">
           {nextClass ? <button className="z3-btn z3-btn-primary" disabled={load.isPending} onClick={() => load.mutate({ c: nextClass, force: false })} data-testid="button-load-next">Carregar próximo horário ({nextClass.startTime})</button> : null}

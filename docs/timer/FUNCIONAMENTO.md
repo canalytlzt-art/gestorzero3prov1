@@ -14,6 +14,7 @@
 2. Na aula: **Adaptar** muda só aquele horário (descrição, movimentos, tempos, descansos, RX/Scaled).
 3. **Central de Comando** (celular): carregar a aula → **Iniciar** → pausar/continuar, avançar etapa, ±10 s/±1 min, marcar rounds, mensagem na TV, painel da TV, silenciar, alerta.
 4. **Cronômetro rápido**: escolha o tipo, ajuste e **Iniciar na TV** — sem cadastrar aula.
+5. **Sugestão de troca de aula:** pelo horário de Brasília da grade, o controle da TV avisa "Atenção: aula diferente" quando a aula do horário (ou a próxima, a até 10 min) não é a que está na TV. A troca é sempre manual: **Carregar** (ou **Trocar**, com confirmação, se houver aula no ar) ou **Agora não**.
 
 ## Na TV
 1. Um administrador abre **Configurações → Salas e TVs**, toca em **Tela da TV** na sala desejada e copia o link fixo da sala. Não há código nem login na TV.
@@ -23,13 +24,22 @@
    - A cor de fundo da TV (termina no roxo, no azul ou sempre cinza) é escolhida por sala no Coach, em **Cor da TV**.
 4. Ociosa, a TV mostra a aula do horário/próxima aula, avisos e mensagem institucional; atualiza sozinha na virada do dia; nunca inicia aula sozinha.
 
+## No app do aluno (celular)
+O menu fica escondido no botão **03** no centro da barra inferior; ele abre quatro áreas:
+1. **Treino:** WOD do dia como aparece na aula, calendário com os anteriores, marcar feito no próprio dia, comentários e vídeos. Se o treino tiver % de um movimento com PR registrado, aparece **Sua carga pelo PR** (ex.: Snatch 75% de 100 kg = 75 kg).
+2. **Timer:** o mesmo motor e a mesma tela da TV, no tamanho do celular. Puxa um treino do calendário (hoje ou anteriores) ou monta um cronômetro rápido (Contagem, AMRAP, For Time, EMOM, Tabata). **Só o timer / Mostrar treino** alterna a tela. O cronômetro fica salvo no aparelho (sobrevive a recarregar).
+   - **Esperar a TV:** gera um link temporário (**3 horas**) para abrir no navegador de uma TV, sem login e sem código. Cada comando no celular aparece na TV; **Desligar a TV**, **Gerar outro link** ou o fim das 3 h encerram a tela. O link só existe se o aluno iniciar o cronômetro e pedir a TV.
+3. **PR:** catálogo de força, LPO, musculação e ginástica; registra carga × repetições (ou máximo de repetições na ginástica), mostra o melhor 1RM e a evolução; **calculadora** por porcentagem com arredondamento de 1 kg (padrão), 0,5 kg ou 2,5 kg.
+4. **Perfil:** dados cadastrados pelo box, preferências do aparelho (arredondamento, cor do cronômetro, som) e sair.
+- Comentários: o aluno apaga o próprio comentário em até **10 minutos**; coach e administrador apagam qualquer um (fica na auditoria).
+
 ## Prévia local (sem login)
 ```powershell
 node scripts/dev/timer-demo.mjs
 ```
 - **Gestor completo:** http://127.0.0.1:5173/ — Lançamentos, Check-in, Scoreboard, Gráficos e Timer com o design real.
   A API local (`artifacts/zero3-pro-vendas/dev/demo-api-plugin.ts`) roda a **lógica real do Worker** sobre SQLite em memória (`node:sqlite`, migrations reais) com dados fictícios recriados a cada início; o Clerk é substituído por um usuário fictício (`dev/clerk-shim.tsx`). Nada disso entra no build de produção.
-- **Timer isolado:** http://127.0.0.1:5173/demo/timer · **TV:** http://127.0.0.1:5173/demo/tv (abas do mesmo navegador sincronizam). O seletor "Perfil simulado" alterna Administrador/Head Coach/Coach.
+- **Timer isolado:** http://127.0.0.1:5173/demo/timer · **TV:** http://127.0.0.1:5173/demo/tv · **App do aluno:** http://127.0.0.1:5173/demo/aluno (a TV do aluno abre em /demo/tv/aluno pelo link gerado no Timer) — abas do mesmo navegador sincronizam. O seletor "Perfil simulado" alterna Administrador/Head Coach/Coach.
 
 ## V1.4 — fluxo operacional
 1. **Gestão de treinos / Calendário:** o primeiro treino da data é o *principal* e vale para todas as aulas. Treinos extras são *alternativos*. A ficha (clique no treino) mostra etapas, aulas vinculadas e publicação, e permite Editar, Prévia TV, Definir principal e Ativar (aula ou sala).

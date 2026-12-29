@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ExternalLink, MessageCircle, PlayCircle, Send, X } from 'lucide-react';
-import { categoryLabel, type ProgramContent } from '@workspace/timer-engine';
+import { ArrowLeft, Dumbbell, ExternalLink, MessageCircle, PlayCircle, Send, Trash2, X } from 'lucide-react';
+import { categoryLabel, formatKg, type ProgramContent, type SuggestedLoad } from '@workspace/timer-engine';
 import { BrandLogo } from '@/components/brand-logo';
 import type { TimerBackend, WorkoutComment, WorkoutVideo } from '../backend/types';
 import { ErrorNote } from './ui';
@@ -109,10 +109,27 @@ export function StepChip({ label }: { label: string }) {
   return <span className="inline-flex max-w-full items-center rounded-full bg-[var(--z3-cyan-soft,#e3f7fb)] px-2 py-0.5 text-[11px] font-bold text-[var(--z3-cyan-ink,#056f83)]" data-testid="comment-step-chip"><span className="truncate">{label}</span></span>;
 }
 
+/** Cargas sugeridas pelo PR (ex.: "75% · 75 kg"); o aluno decide se usa. */
+export function LoadChips({ loads, compact = false }: { loads: SuggestedLoad[]; compact?: boolean }) {
+  if (!loads.length) return null;
+  return (
+    <div className={`${compact ? 'mt-2' : 'mt-3'} rounded-xl border border-[#9fe3f1] bg-[#ecfafd] px-3 py-2`} data-testid="suggested-loads">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--z3-cyan-ink,#056f83)]"><Dumbbell size={12} /> Sua carga pelo PR · {loads[0]!.movementName}{new Set(loads.map((l) => l.movementId)).size > 1 ? ' e outros' : ''}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {loads.map((l) => (
+          <span key={`${l.movementId}-${l.percent}`} className="rounded-lg bg-white px-2 py-1 text-xs font-semibold shadow-sm" data-testid="suggested-load">
+            <span className="text-[var(--z3-text-3)]">{new Set(loads.map((x) => x.movementId)).size > 1 ? `${l.movementName} ` : ''}{l.percent}%</span> <b className="z3-digits text-[var(--z3-text)]">{formatKg(l.kg)}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const fmtTime = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export function WorkoutTablet({
-  workoutId, as, backend, title, subtitle, badge, notes, content, videos, footer, onClose,
+  workoutId, as, backend, title, subtitle, badge, notes, content, videos, footer, onClose, loads = [],
 }: {
   workoutId: string;
   as: 'student' | 'staff';
@@ -125,6 +142,8 @@ export function WorkoutTablet({
   videos: WorkoutVideo[];
   footer?: ReactNode;
   onClose: () => void;
+  /** Cargas sugeridas pelo PR do aluno (só no app do aluno). */
+  loads?: SuggestedLoad[];
 }) {
   const qc = useQueryClient();
   const [video, setVideo] = useState<WorkoutVideo | null>(null);
@@ -140,6 +159,13 @@ export function WorkoutTablet({
     onSuccess: (list) => {
       qc.setQueryData<WorkoutComment[]>(key, list);
       setText('');
+      qc.invalidateQueries({ queryKey: [as === 'student' ? 'student' : 'timer', backend.kind] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (commentId: string) => backend.deleteWorkoutComment(workoutId, as, commentId),
+    onSuccess: (list) => {
+      qc.setQueryData<WorkoutComment[]>(key, list);
       qc.invalidateQueries({ queryKey: [as === 'student' ? 'student' : 'timer', backend.kind] });
     },
   });
@@ -209,6 +235,7 @@ export function WorkoutTablet({
                       ))}
                     </ul>
                   ) : null}
+                  <LoadChips loads={loads.filter((l) => l.blockId === b.id)} />
                   {b.variants.rx || b.variants.scaled || b.variants.beginner ? (
                     <p className="mt-2 text-xs text-[var(--z3-text-3)]">{[b.variants.rx && `RX: ${b.variants.rx}`, b.variants.scaled && `Scaled: ${b.variants.scaled}`, b.variants.beginner && `Iniciante: ${b.variants.beginner}`].filter(Boolean).join(' · ')}</p>
                   ) : null}
@@ -231,7 +258,7 @@ export function WorkoutTablet({
               <p className="text-sm font-extrabold">Comentários</p>
               <span className="text-xs text-[var(--z3-text-3)]">todos deste treino veem</span>
             </div>
-            <ErrorNote error={comments.error} />
+            <ErrorNote error={comments.error ?? remove.error} />
             <ol className="flex-1 space-y-2 overflow-y-auto px-4 pb-3" data-testid="comments-list">
               {(comments.data ?? []).length === 0 && !comments.isLoading ? <li className="rounded-xl bg-[var(--z3-bg,#f3f5f8)] p-3 text-center text-xs text-[var(--z3-text-3)]">Nenhum comentário ainda. Comente o treino ou uma etapa.</li> : null}
               {(comments.data ?? []).map((c) => (
@@ -241,6 +268,19 @@ export function WorkoutTablet({
                     {c.authorKind === 'staff' ? <span className="rounded-full bg-[#15171d] px-1.5 py-px text-[10px] font-bold text-white">Coach</span> : null}
                     {c.blockLabel ? <StepChip label={c.blockLabel} /> : null}
                     <span className="ml-auto text-[10px] text-[var(--z3-text-3)]">{fmtTime(c.createdAt)}</span>
+                    {c.canDelete ? (
+                      <button
+                        type="button"
+                        className="grid h-7 w-7 place-items-center rounded-full text-[var(--z3-text-3)] hover:bg-white hover:text-[#b42323] disabled:opacity-40"
+                        disabled={remove.isPending}
+                        onClick={() => { if (window.confirm(c.mine ? 'Apagar o seu comentário?' : `Apagar o comentário de ${c.authorName}?`)) remove.mutate(c.id); }}
+                        aria-label="Apagar comentário"
+                        title={as === 'student' ? 'Você pode apagar o seu comentário até 10 minutos depois de enviar.' : 'Apagar comentário'}
+                        data-testid="button-delete-comment"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    ) : null}
                   </div>
                   <p className="whitespace-pre-wrap break-words">{c.text}</p>
                 </li>

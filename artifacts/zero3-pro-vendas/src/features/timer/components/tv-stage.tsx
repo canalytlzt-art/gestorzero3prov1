@@ -440,6 +440,8 @@ export interface TvStageProps {
   fit?: boolean;
   forceLayout?: TvLayout;
   preview?: boolean;
+  /** Altura do palco em retrato (padrão: tela inteira). O cronômetro do aluno usa h-full acima dos controles. */
+  heightClass?: string;
 }
 
 const FLASH_LABEL: Record<string, string> = {
@@ -489,7 +491,7 @@ function TransitionWarning({ nextBlock, pos, remainingMs, dock }: { nextBlock: B
 }
 
 /** Palco 16:9 da TV (Full HD/4K): grafite sólido, alto contraste, sem menus do Gestor. */
-export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, status, mascot, fit = false, forceLayout, preview }: TvStageProps) {
+export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, announcements = [], institutional, music = null, flash, overlay, notice = null, headerActions, status, mascot, fit = false, forceLayout, preview, heightClass }: TvStageProps) {
   const session = room?.session ?? null;
   const display = room?.display;
   const layout: TvLayout = forceLayout ?? (display ? resolveLayout(display, pos, nowMs) : 'wod_full');
@@ -664,7 +666,7 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
 
   return (
     <div
-      className={`relative isolate flex w-full flex-col overflow-hidden text-white ${portrait ? 'z3-tv-fill-h' : 'aspect-video'} ${contrast ? 'bg-black' : 'bg-[var(--z3-graphite)]'} ${preview ? 'rounded-[16px]' : ''}`}
+      className={`relative isolate flex w-full flex-col overflow-hidden text-white ${portrait ? heightClass ?? 'z3-tv-fill-h' : 'aspect-video'} ${contrast ? 'bg-black' : 'bg-[var(--z3-graphite)]'} ${preview ? 'rounded-[16px]' : ''}`}
       data-z3-theme={contrast ? 'contrast' : 'dark'}
       data-testid="tv-stage"
       data-layout={layout}

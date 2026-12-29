@@ -1,10 +1,11 @@
-import { DATE_RE, addDays, categoryLabel, isValidDate, programContentSchema, publicProgramContent, type ProgramContent, zonedParts } from "@workspace/timer-engine";
+import { DATE_RE, addDays, canDeleteComment, categoryLabel, isValidDate, programContentSchema, publicProgramContent, type ProgramContent, zonedParts } from "@workspace/timer-engine";
 import { z } from "zod";
 import { apiError, json, readJson } from "../http";
 import type { AuthContext, WorkerEnv } from "../types";
 import type { TimerActor } from "./access";
 import { clerkInstance } from "./registry";
 import { audit, httpError } from "./store";
+import { addPr, closeScreen, deletePr, getActiveScreen, listPrs, openScreen, updateScreen } from "./student-extras";
 
 /**
  * Alunos, grupos e treinos enviados pelos professores (28/12/2026).
@@ -18,6 +19,7 @@ import { audit, httpError } from "./store";
  *   treino (videos_json), gerais ou de uma etapa. Só links https.
  * - Comentários: gerais ou de uma etapa (o nome da etapa é resolvido no servidor a partir do treino).
  *   Todos os alunos que receberam o treino e a equipe veem. Não geram notificação (sem "flood").
+ *   Apagar: o autor (aluno) até 10 min depois de enviar; a equipe (coach, head coach, admin) qualquer um.
  */
 
 export type WorkoutStatus = "pending" | "done" | "missed";
@@ -33,7 +35,7 @@ export interface Student {
 }
 export interface WorkoutVideo { title: string; url: string; blockId: string | null; blockLabel: string | null }
 export interface LibraryVideo { id: string; title: string; url: string; active: boolean; createdAt: string }
-export interface WorkoutComment { id: string; authorKind: "student" | "staff"; authorName: string; mine: boolean; blockId: string | null; blockLabel: string | null; text: string; createdAt: string }
+export interface WorkoutComment { id: string; authorKind: "student" | "staff"; authorName: string; mine: boolean; canDelete: boolean; blockId: string | null; blockLabel: string | null; text: string; createdAt: string }
 export interface StudentGroup { id: string; name: string; active: boolean; studentIds: string[] }
 export interface WorkoutRecipient { studentId: string; name: string; status: WorkoutStatus; doneAt: string | null; comment: string | null }
 export interface WorkoutAssignment {
@@ -231,9 +233,24 @@ const MAX_COMMENTS_PER_WORKOUT = 300;
 
 type CommentRow = { id: string; author_kind: "student" | "staff"; author_id: string; author_name: string; block_id: string | null; block_label: string | null; text: string; created_at: string };
 
-export async function listComments(env: WorkerEnv, assignmentId: string, viewerId: string): Promise<WorkoutComment[]> {
+export async function listComments(env: WorkerEnv, assignmentId: string, viewerId: string, viewer: "student" | "staff"): Promise<WorkoutComment[]> {
   const { results = [] } = await env.DB.prepare("SELECT * FROM timer_workout_comments WHERE assignment_id = ? ORDER BY created_at, id").bind(assignmentId).all<CommentRow>();
-  return results.map((c) => ({ id: c.id, authorKind: c.author_kind, authorName: c.author_name, mine: c.author_id === viewerId, blockId: c.block_id, blockLabel: c.block_label, text: c.text, createdAt: c.created_at }));
+  const now = Date.now();
+  return results.map((c) => {
+    const mine = c.author_id === viewerId;
+    return { id: c.id, authorKind: c.author_kind, authorName: c.author_name, mine, canDelete: canDeleteComment({ viewer, mine, createdAt: c.created_at, now }), blockId: c.block_id, blockLabel: c.block_label, text: c.text, createdAt: c.created_at };
+  });
+}
+
+/** Apaga um comentário: o aluno só o próprio e até 10 min; a equipe qualquer um (com registro na auditoria). */
+async function deleteComment(env: WorkerEnv, assignmentId: string, commentId: string, viewer: { kind: "student" | "staff"; id: string }): Promise<{ list: WorkoutComment[]; removed: CommentRow }> {
+  const c = await env.DB.prepare("SELECT * FROM timer_workout_comments WHERE id = ? AND assignment_id = ?").bind(commentId, assignmentId).first<CommentRow>();
+  if (!c) throw httpError(404, "Comentário não encontrado.", "comment_not_found");
+  if (!canDeleteComment({ viewer: viewer.kind, mine: c.author_id === viewer.id, createdAt: c.created_at, now: Date.now() })) {
+    throw httpError(403, c.author_id === viewer.id ? "Passaram os 10 minutos para apagar este comentário." : "Você só pode apagar os seus comentários.", "comment_delete_forbidden");
+  }
+  await env.DB.prepare("DELETE FROM timer_workout_comments WHERE id = ? AND assignment_id = ?").bind(commentId, assignmentId).run();
+  return { list: await listComments(env, assignmentId, viewer.id, viewer.kind), removed: c };
 }
 
 async function addComment(env: WorkerEnv, assignmentId: string, input: z.output<typeof commentInput>, author: { kind: "student" | "staff"; id: string; name: string }): Promise<WorkoutComment[]> {
@@ -245,7 +262,7 @@ async function addComment(env: WorkerEnv, assignmentId: string, input: z.output<
   if (input.blockId && !label) throw httpError(400, "Etapa não encontrada neste treino.", "block_not_found");
   await env.DB.prepare("INSERT INTO timer_workout_comments (id, assignment_id, author_kind, author_id, author_name, block_id, block_label, text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .bind(newId(), assignmentId, author.kind, author.id, author.name, input.blockId, label, input.text, nowIso()).run();
-  return listComments(env, assignmentId, author.id);
+  return listComments(env, assignmentId, author.id, author.kind);
 }
 
 async function commentCounts(env: WorkerEnv, ids: string[]): Promise<Map<string, number>> {
@@ -396,8 +413,13 @@ export async function routeStudentsStaff(request: Request, env: WorkerEnv, actor
     return json(await saveVideo(env, { id: seg[2], ...(await parse(request, videoInput)) }, actor.userId));
   }
   if (seg[1] === "workouts" && seg[2] && seg[3] === "comments" && seg.length === 4) {
-    if (method === "GET") return json(await listComments(env, seg[2], actor.userId));
+    if (method === "GET") return json(await listComments(env, seg[2], actor.userId, "staff"));
     if (method === "POST") return json(await addComment(env, seg[2], await parse(request, commentInput), { kind: "staff", id: actor.userId, name: staffName(actor) }), 201);
+  }
+  if (seg[1] === "workouts" && seg[2] && seg[3] === "comments" && seg[4] && seg.length === 5 && method === "DELETE") {
+    const { list, removed } = await deleteComment(env, seg[2], seg[4], { kind: "staff", id: actor.userId });
+    await audit(env, { actorId: actor.userId, actorName: actor.name, action: "workout.comment.delete", summary: `Comentário de ${removed.author_name} apagado`, before: { id: removed.id, assignmentId: seg[2], text: removed.text.slice(0, 120) } });
+    return json(list);
   }
   if (seg[1] === "workouts" && seg[2] && seg[3] === "cancel" && seg.length === 4 && method === "POST") {
     const res = await env.DB.prepare("UPDATE timer_workout_assignments SET status = 'cancelled', updated_at = ? WHERE id = ?").bind(nowIso(), seg[2]).run();
@@ -473,9 +495,29 @@ export async function handleStudentRequest(request: Request, env: WorkerEnv, aut
       "SELECT 1 AS ok FROM timer_workout_recipients r JOIN timer_workout_assignments a ON a.id = r.assignment_id WHERE r.assignment_id = ? AND r.student_id = ? AND a.status = 'active'",
     ).bind(seg[3], student.id).first<{ ok: number }>();
     if (!recipient) return apiError(404, "Treino não encontrado.", "workout_not_found");
-    if (method === "GET") return json(await listComments(env, seg[3], student.id));
+    if (method === "GET") return json(await listComments(env, seg[3], student.id, "student"));
     if (method === "POST") return json(await addComment(env, seg[3], await parse(request, commentInput), { kind: "student", id: student.id, name: student.display_name }), 201);
   }
+  if (seg[2] === "workouts" && seg[3] && seg[4] === "comments" && seg[5] && seg.length === 6 && method === "DELETE") {
+    const recipient = await env.DB.prepare(
+      "SELECT 1 AS ok FROM timer_workout_recipients r JOIN timer_workout_assignments a ON a.id = r.assignment_id WHERE r.assignment_id = ? AND r.student_id = ? AND a.status = 'active'",
+    ).bind(seg[3], student.id).first<{ ok: number }>();
+    if (!recipient) return apiError(404, "Treino não encontrado.", "workout_not_found");
+    return json((await deleteComment(env, seg[3], seg[5], { kind: "student", id: student.id })).list);
+  }
+  // PR (repetição máxima): só os registros do próprio aluno.
+  if (path === "/timer/student/prs") {
+    if (method === "GET") return json(await listPrs(env, student.id));
+    if (method === "POST") return json(await addPr(env, student.id, await readJson(request), today()), 201);
+  }
+  if (seg[2] === "prs" && seg[3] && seg.length === 4 && method === "DELETE") return json(await deletePr(env, student.id, seg[3]));
+  // Cronômetro do aluno na TV (link temporário de 3 h).
+  if (path === "/timer/student/screen") {
+    if (method === "GET") return json(await getActiveScreen(env, student.id));
+    if (method === "POST") return json(await openScreen(env, student.id, await readJson(request)), 201);
+    if (method === "PUT") return json(await updateScreen(env, student.id, await readJson(request)));
+  }
+  if (path === "/timer/student/screen/close" && method === "POST") return json(await closeScreen(env, student.id));
   if (seg[2] === "workouts" && seg[3] && seg[4] === "done" && seg.length === 5 && method === "POST") {
     const input = await parse(request, z.object({ done: z.boolean(), comment: z.string().trim().max(400).nullable().default(null) }));
     const row = await env.DB.prepare(

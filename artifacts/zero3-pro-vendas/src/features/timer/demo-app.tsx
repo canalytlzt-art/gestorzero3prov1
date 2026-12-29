@@ -7,6 +7,7 @@ import { TvLab } from './tv-lab';
 import { TimerRoutes } from './timer-module';
 import { BrandLogo } from '@/components/brand-logo';
 import { StudentApp } from './pages/student-app';
+import { StudentScreenTv } from './pages/student-screen-tv';
 
 /** Casca da prévia local (somente demonstração; nunca entra no build de produção). */
 
@@ -15,7 +16,11 @@ export function DemoTimerApp({ backend, roleSwitcher }: { backend: TimerBackend;
   const content = useMemo(() => <TimerRoutes />, []);
   if (location.startsWith('/demo/aluno')) {
     // App do aluno (prévia): a "aluna logada" é a primeira aluna fictícia.
-    return <div className="relative"><StudentApp backend={backend} /><div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold uppercase text-black">Demonstração · dados fictícios</div></div>;
+    return <div className="relative"><StudentApp backend={backend} /><div className="pointer-events-none fixed right-2 top-2 z-40 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold uppercase text-black">Demonstração · dados fictícios</div></div>;
+  }
+  if (location.startsWith('/demo/tv/aluno')) {
+    // TV do aluno (prévia): abre pelo link gerado em Timer → Esperar a TV no app do aluno.
+    return <div className="relative"><StudentScreenTv backend={backend} /><div className="pointer-events-none fixed left-2 top-2 z-50 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-extrabold uppercase text-black" data-testid="demo-badge">Demonstração · dados fictícios</div></div>;
   }
   if (location.startsWith('/demo/tv-lab')) {
     // Laboratório de layout da TV (estados fixos, dados fictícios).

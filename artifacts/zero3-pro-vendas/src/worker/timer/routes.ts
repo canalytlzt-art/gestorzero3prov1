@@ -33,6 +33,7 @@ import {
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
 import { handleStudentRequest, routeStudentsStaff, saveStudent } from "./students";
+import { viewScreen } from "./student-extras";
 import { buildBriefingPdf } from "./briefing";
 import { type LinkProblem, ensureDisplayLink, getDisplayLink, issueLinkSession, LINK_SESSION_TTL_SEC, linkKeyAvailable, linkPath, resolveLinkSession, revokeLinkSockets, rotateDisplayLink, setDisplayLinkActive, verifyLinkToken } from "./display-links";
 import { avatarLog, avatarNoticesEnabled, createAvatarNotice, createAvatarSend, displayedKeys, getAvatarNotice, listAvatarNotices, liveAvatarNotices, logAvatar, pendingAvatarSends, setAvatarNoticeStatus, updateAvatarNotice } from "./avatar-notices-store";
@@ -170,6 +171,9 @@ export async function handleTimerPublicRequest(request: Request, env: WorkerEnv,
     response.headers.append("set-cookie", buildCookie(session.name, session.value, request, LINK_SESSION_TTL_SEC));
     return response;
   }
+
+  // TV do aluno (link temporário de 3 h gerado no app do aluno): leitura pública com a assinatura do link.
+  if (path === "/timer/screen/view" && method === "POST") return privateDisplay(json(await viewScreen(env, await readJson(request))));
 
   if (path.startsWith("/timer/display/")) {
     const roomParam = new URL(request.url).searchParams.get("room");

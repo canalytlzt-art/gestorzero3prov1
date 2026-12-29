@@ -347,3 +347,8 @@ input[type='checkbox'].z3-toggle,
 /* Moldura 16:9 limitada pela altura da tela; em retrato ocupa a largura toda. */
 .z3-tv-frame { max-width: calc(100vh * 16 / 9); max-width: calc(100dvh * 16 / 9); }
 @media (orientation: portrait) { .z3-tv-frame { max-width: none; } }
+
+/* App do aluno: menu do botão 03 sobe da barra inferior. */
+@keyframes z3-sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+.z3-sheet-in { animation: z3-sheet-in 180ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .z3-sheet-in { animation: none; } }

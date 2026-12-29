@@ -52,6 +52,7 @@ const CustomersPage = lazy(() => import('@/components/customers-page'));
 // Zero3 PRO Timer: módulo independente, carregado sob demanda.
 const TimerModule = lazy(() => import('@/features/timer/timer-module'));
 const TimerTvRoute = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.TimerTvRoute })));
+const StudentScreenTvRoute = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.StudentScreenTvRoute })));
 const TimerOnlyGate = lazy(() => import('@/features/timer/timer-module').then((m) => ({ default: m.TimerOnlyGate })));
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
@@ -970,6 +971,8 @@ function Router() {
     <Route path="/timer/*"><ProtectedWorkspace /></Route>
     {/* Modo TV: sem menus do Gestor; acesso pelo link da sala (cookie da sala) ou usuário logado. */}
     <Route path="/tv"><Suspense fallback={<AuthLoading />}><TimerTvRoute /></Suspense></Route>
+    {/* TV do aluno: link temporário (3 h) gerado em "Esperar a TV" no app do aluno; sem login. */}
+    <Route path="/tv/aluno"><Suspense fallback={<AuthLoading />}><StudentScreenTvRoute /></Suspense></Route>
     <Route path="/sign-in/*?" component={SignInPage} />
     <Route path="/sign-up/*?" component={SignUpPage} />
     <Route component={NotFound} />

@@ -14,6 +14,7 @@ import { CommandCenterPage } from './pages/command-center';
 import { QuickTimerPage } from './pages/quick-timer';
 import { TvPage } from './pages/tv-page';
 import { TvErrorBoundary, tvFallback } from './live/tv-self-heal';
+import { StudentScreenTv } from './pages/student-screen-tv';
 import { BrandLogo as TvLogo } from '@/components/brand-logo';
 import { AdminPage, AudioSettingsPage, DevicesPage } from './pages/manage';
 import { LibraryPage, TemplateEditorPage } from './pages/library';
@@ -138,6 +139,13 @@ export default function TimerModule() {
 }
 
 /** Modo TV real (fora do Workspace; sem menus do Gestor; acesso pelo link da sala ou login). */
+/** TV do aluno: link temporário de 3 h gerado no app do aluno (sem login). */
+export function StudentScreenTvRoute() {
+  return (
+    <TvErrorBoundary fallback={tvFallback(<TvLogo tone="dark" variant="primary" height="12vh" />)}><StudentScreenTv backend={getHttpBackend()} /></TvErrorBoundary>
+  );
+}
+
 export function TimerTvRoute() {
   return (
     <TimerProvider backend={getHttpBackend()} base="/timer" tvPath="/tv">

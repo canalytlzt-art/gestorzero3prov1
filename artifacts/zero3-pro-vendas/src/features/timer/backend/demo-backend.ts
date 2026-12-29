@@ -36,6 +36,13 @@ import {
   targetsDevice,
   OCCURRENCE_VALIDITY_MS,
   playKey,
+  type PrRecord,
+  type StudentScreen,
+  STUDENT_SCREEN_TTL_MS,
+  canDeleteComment,
+  kgToGrams,
+  prInputSchema,
+  studentScreenSchema,
 } from '@workspace/timer-engine';
 import { DEMO_MEMBERS, DEMO_ROOM, DEMO_ROOMS, demoPrograms, demoSlots, demoSlotsRoom2, demoTemplates } from './demo-seed';
 import {
@@ -88,7 +95,9 @@ interface DemoDb {
   students?: Student[];
   studentGroups?: StudentGroup[];
   videoLibrary?: LibraryVideo[];
-  workoutComments?: Array<Omit<WorkoutComment, 'mine'> & { assignmentId: string; authorId: string }>;
+  workoutComments?: Array<Omit<WorkoutComment, 'mine' | 'canDelete'> & { assignmentId: string; authorId: string }>;
+  prs?: Array<PrRecord & { studentId: string }>;
+  screens?: Array<{ id: string; token: string; studentId: string; state: StudentScreen; version: number; offset: number; expiresAt: string; closedAt: string | null }>;
   workouts?: Array<Omit<WorkoutAssignment, 'recipients' | 'commentCount'> & { recipients: Array<{ studentId: string; doneAt: string | null; comment: string | null }> }>;
   displayLinks?: Record<string, { version: number; active: boolean; updatedAt: string }>;
   avatarEnabled?: boolean;
@@ -380,10 +389,21 @@ export function createDemoTimerBackend(): TimerBackend {
 
   // ---- alunos (demonstração): a "aluna logada" do app do aluno é sempre a primeira aluna fictícia.
   const demoToday = () => zonedParts(Date.now()).date;
+  const commentsView = (db: DemoDb, id: string, as: 'staff' | 'student'): WorkoutComment[] => {
+    const viewer = as === 'student' ? db.students![0]!.id : 'staff-demo';
+    const now = Date.now();
+    return (db.workoutComments ?? []).filter((c) => c.assignmentId === id).map(({ assignmentId: _a, authorId, ...c }) => ({ ...c, mine: authorId === viewer, canDelete: canDeleteComment({ viewer: as, mine: authorId === viewer, createdAt: c.createdAt, now }) }));
+  };
+  const prsOf = (db: DemoDb): PrRecord[] => {
+    const sid = db.students![0]!.id;
+    return (db.prs ?? []).filter((p) => p.studentId === sid).map(({ studentId: _s, ...p }) => p).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  };
+  const activeScreen = (db: DemoDb) => (db.screens ?? []).find((x) => !x.closedAt && Date.parse(x.expiresAt) > Date.now() && x.studentId === db.students![0]!.id) ?? null;
+  const screenView = (x: NonNullable<DemoDb['screens']>[number]) => ({ id: x.id, version: x.version, expiresAt: x.expiresAt, path: `/demo/tv/aluno?tela=${encodeURIComponent(x.id)}#t=${x.token}` });
   const wStatus = (date: string, doneAt: string | null): WorkoutStatus => (doneAt ? 'done' : date < demoToday() ? 'missed' : 'pending');
   const studentsDb = () => {
     const db = load();
-    if (db.students) return db;
+    if (db.students) return db.prs ? db : seedPrs(db);
     const students: Student[] = [
       { id: 'stu-bia', displayName: 'Bia Souza (demo)', email: 'bia@exemplo.invalid', active: true, linked: true, groupIds: ['grp-rx'], createdAt: new Date().toISOString() },
       { id: 'stu-caio', displayName: 'Caio Lima (demo)', email: 'caio@exemplo.invalid', active: true, linked: false, groupIds: ['grp-rx', 'grp-ini'], createdAt: new Date().toISOString() },
@@ -403,8 +423,13 @@ export function createDemoTimerBackend(): TimerBackend {
       { title: 'SNATCH', url: videoLibrary[0]!.url, blockId: null, blockLabel: null },
       ...(firstBlock ? [{ title: 'THRUSTER', url: videoLibrary[1]!.url, blockId: firstBlock.id, blockLabel: firstBlock.name.trim() || categoryLabel(firstBlock) }] : []),
     ];
+    // Treino de hoje com força em % (mostra as cargas sugeridas pelo PR da aluna).
+    const todayContent = content ? programContentSchema.parse({ ...content, blocks: [
+      { id: 'demo-forca', category: 'forca', name: 'Back Squat', description: 'Back Squat 5 x 3 @ 65–80%\n2 min entre as séries', timer: { format: 'emom', intervalSec: 120, intervals: 5, labels: [] }, loadSequence: [65, 70, 75, 75, 80].map((percent) => ({ percent, reps: '3' })) },
+      ...content.blocks,
+    ] }) : null;
     const mk = (d: number, title: string, targetType: 'student' | 'group', targetId: string, targetName: string, ids: string[], done: string[]) => ({
-      id: uid('wod'), date: addDays(demoToday(), d), title, notes: d === 0 ? 'Aqueça bem os ombros antes.' : '', content, targetType, targetId, targetName,
+      id: uid('wod'), date: addDays(demoToday(), d), title, notes: d === 0 ? 'Aqueça bem os ombros antes.' : '', content: d === 0 ? todayContent : content, targetType, targetId, targetName,
       status: 'active' as const, createdByName: 'Coach Ana (demo)', createdAt: new Date().toISOString(), videos: d === 0 ? demoVideos : [],
       recipients: ids.map((studentId) => ({ studentId, doneAt: done.includes(studentId) ? new Date().toISOString() : null, comment: null })),
     });
@@ -420,6 +445,18 @@ export function createDemoTimerBackend(): TimerBackend {
       ...(firstBlock ? [{ id: uid('cmt'), assignmentId: workouts[0]!.id, authorKind: 'student' as const, authorId: 'stu-caio', authorName: 'Caio Lima (demo)', blockId: firstBlock.id, blockLabel: firstBlock.name.trim() || categoryLabel(firstBlock), text: 'Posso trocar por uma variação mais leve?', createdAt: new Date().toISOString() }] : []),
     ];
     const next = { ...db, students, studentGroups, workouts, videoLibrary, workoutComments };
+    return seedPrs(next);
+  };
+  /** PRs fictícios da aluna da prévia (uma vez por navegador). */
+  const seedPrs = (db: DemoDb): DemoDb => {
+    const day = (n: number) => addDays(demoToday(), n);
+    const rec = (movementId: string, kg: number | null, reps: number, d: number) => ({ id: uid('pr'), studentId: 'stu-bia', movementId, loadG: kg === null ? null : kgToGrams(kg), reps, date: day(d), note: '', createdAt: new Date().toISOString() });
+    const prs = [
+      rec('back-squat', 90, 1, -60), rec('back-squat', 100, 1, -12), rec('back-squat', 85, 3, -30),
+      rec('snatch', 55, 1, -45), rec('snatch', 60, 1, -8), rec('clean', 75, 1, -20), rec('clean-and-jerk', 72.5, 1, -20),
+      rec('deadlift', 120, 1, -15), rec('push-press', 55, 1, -25), rec('pull-up', null, 14, -10), rec('double-under', null, 60, -5),
+    ];
+    const next = { ...db, prs };
     save(next);
     return next;
   };
@@ -536,8 +573,78 @@ export function createDemoTimerBackend(): TimerBackend {
     },
     listWorkoutComments: async (id, as) => {
       const db = studentsDb();
+      return delay(commentsView(db, id, as));
+    },
+    deleteWorkoutComment: async (id, as, commentId) => {
+      const db = studentsDb();
+      const c = (db.workoutComments ?? []).find((x) => x.id === commentId && x.assignmentId === id) ?? fail(404, 'Comentário não encontrado.', 'comment_not_found');
       const viewer = as === 'student' ? db.students![0]!.id : 'staff-demo';
-      return delay((db.workoutComments ?? []).filter((c) => c.assignmentId === id).map(({ assignmentId: _a, authorId, ...c }) => ({ ...c, mine: authorId === viewer })));
+      if (as === 'staff') require('students.manage');
+      if (!canDeleteComment({ viewer: as, mine: c.authorId === viewer, createdAt: c.createdAt, now: Date.now() })) {
+        fail(403, c.authorId === viewer ? 'Passaram os 10 minutos para apagar este comentário.' : 'Você só pode apagar os seus comentários.', 'comment_delete_forbidden');
+      }
+      const next = { ...db, workoutComments: (db.workoutComments ?? []).filter((x) => x.id !== commentId) };
+      save(next);
+      return delay(commentsView(next, id, as));
+    },
+    studentPrs: async () => {
+      const db = studentsDb();
+      return delay(prsOf(db));
+    },
+    addStudentPr: async (input) => {
+      const db = studentsDb();
+      const parsed = prInputSchema.safeParse(input);
+      if (!parsed.success) fail(400, parsed.error!.issues[0]?.message ?? 'Dados inválidos.', 'invalid_request');
+      const v = parsed.data!;
+      if (v.date > demoToday()) fail(400, 'A data do PR não pode ser no futuro.', 'invalid_date');
+      const rec = { id: uid('pr'), studentId: db.students![0]!.id, movementId: v.movementId, loadG: v.loadKg === null ? null : kgToGrams(v.loadKg), reps: v.reps, date: v.date, note: v.note, createdAt: new Date().toISOString() };
+      const next = { ...db, prs: [rec, ...(db.prs ?? [])] };
+      save(next);
+      return delay(prsOf(next));
+    },
+    deleteStudentPr: async (id) => {
+      const db = studentsDb();
+      if (!(db.prs ?? []).some((p) => p.id === id)) fail(404, 'Registro de PR não encontrado.', 'pr_not_found');
+      const next = { ...db, prs: (db.prs ?? []).filter((p) => p.id !== id) };
+      save(next);
+      return delay(prsOf(next));
+    },
+    studentScreen: async () => {
+      const s = activeScreen(studentsDb());
+      return delay(s ? screenView(s) : null);
+    },
+    openStudentScreen: async (state, clientNow) => {
+      const db = studentsDb();
+      const parsed = studentScreenSchema.safeParse(state);
+      if (!parsed.success) fail(400, 'Estado do cronômetro inválido.', 'invalid_screen_state');
+      const now = new Date().toISOString();
+      const screen = { id: uid('tela'), token: Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b % 64]).join('').slice(0, 43), studentId: db.students![0]!.id, state: parsed.data!, version: 1, offset: Date.now() - clientNow, expiresAt: new Date(Date.now() + STUDENT_SCREEN_TTL_MS).toISOString(), closedAt: null };
+      save({ ...db, screens: [...(db.screens ?? []).map((x) => (x.closedAt ? x : { ...x, closedAt: now })), screen] });
+      return delay(screenView(screen));
+    },
+    updateStudentScreen: async (state, clientNow) => {
+      const db = studentsDb();
+      const cur = activeScreen(db) ?? fail(410, 'O link da TV expirou ou foi encerrado. Gere outro.', 'screen_expired');
+      const parsed = studentScreenSchema.safeParse(state);
+      if (!parsed.success) fail(400, 'Estado do cronômetro inválido.', 'invalid_screen_state');
+      const next = { ...cur, state: parsed.data!, version: cur.version + 1, offset: Date.now() - clientNow };
+      save({ ...db, screens: (db.screens ?? []).map((x) => (x.id === cur.id ? next : x)) });
+      return delay(screenView(next));
+    },
+    closeStudentScreen: async () => {
+      const db = studentsDb();
+      const now = new Date().toISOString();
+      save({ ...db, screens: (db.screens ?? []).map((x) => (x.closedAt ? x : { ...x, closedAt: now })) });
+    },
+    viewStudentScreen: async (id, token, since) => {
+      const db = studentsDb();
+      const s = (db.screens ?? []).find((x) => x.id === id && x.token === token) ?? fail(404, 'Link de TV inválido.', 'screen_invalid');
+      if (s.closedAt) fail(410, 'O aluno encerrou esta tela.', 'screen_closed');
+      if (Date.parse(s.expiresAt) <= Date.now()) fail(410, 'Este link de TV expirou (vale 3 horas).', 'screen_expired');
+      const base = { version: s.version, serverNow: Date.now(), expiresAt: s.expiresAt, clientOffsetMs: s.offset };
+      if (since === s.version) return delay({ ...base, unchanged: true });
+      const owner = db.students!.find((x) => x.id === s.studentId)?.displayName.split(/\s+/)[0] ?? '';
+      return delay({ ...base, unchanged: false, ownerName: owner, state: s.state });
     },
     addWorkoutComment: async (id, as, input) => {
       const db = studentsDb();
@@ -550,7 +657,7 @@ export function createDemoTimerBackend(): TimerBackend {
       const c = { id: uid('cmt'), assignmentId: id, ...author, blockId: b ? b.id : null, blockLabel: b ? b.name.trim() || categoryLabel(b) : null, text: text.slice(0, 500), createdAt: new Date().toISOString() };
       const next = { ...db, workoutComments: [...(db.workoutComments ?? []), c] };
       save(next);
-      return delay(next.workoutComments.filter((x) => x.assignmentId === id).map(({ assignmentId: _a, authorId, ...x }) => ({ ...x, mine: authorId === author.authorId })));
+      return delay(commentsView(next, id, as));
     },
     me: () => delay({ role: role(), name: actor().name, memberId: memberIdForRole[role()], email: null, permissions: permissionsFor(role()), rooms: DEMO_ROOMS }),
     listMembers: () => delay(load().members),

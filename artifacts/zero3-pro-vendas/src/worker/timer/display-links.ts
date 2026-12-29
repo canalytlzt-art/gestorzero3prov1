@@ -71,6 +71,17 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** Assinatura com a mesma chave dos links de TV; o rótulo do dado separa cada uso (ex.: "student-screen|<id>"). */
+export async function signValue(env: WorkerEnv, data: string): Promise<string | null> {
+  return mac(env, data);
+}
+
+/** Confere uma assinatura de signValue em tempo constante. */
+export async function verifySignedValue(env: WorkerEnv, data: string, signature: string): Promise<boolean> {
+  const expected = await mac(env, data);
+  return !!expected && safeEqual(expected, signature);
+}
+
 export async function linkKeyAvailable(env: WorkerEnv): Promise<boolean> {
   return (await linkKey(env)) !== null;
 }
