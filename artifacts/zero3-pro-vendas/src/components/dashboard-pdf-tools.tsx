@@ -291,7 +291,7 @@ export function DownloadPdfButton({
   const [tables, setTables] = useState(true);
   const generate = () => {
     setOpen(false);
-    // Fecha a janela antes de imprimir (o diálogo não pode aparecer no PDF).
+    // Fecha a janela antes de gerar (no caminho de impressão o diálogo não pode aparecer no PDF).
     window.setTimeout(() => { void beginDashboardPdf(scope, title, period, { charts, tables: tables || !charts }); }, 120);
   };
   return (
@@ -362,7 +362,7 @@ export function PdfOptionsDialog({
         <DialogHeader className="text-left">
           <div className="mb-1 h-1 w-14 rounded-full bg-gradient-to-r from-[#04BEDF] to-[#8455EA]" aria-hidden="true" />
           <DialogTitle className="flex items-center gap-2 text-base font-extrabold tracking-[-.03em] text-[#31343c]"><FileText size={17} className="text-[var(--z3-cyan-ink)]" /> Como deixar o PDF</DialogTitle>
-          <DialogDescription className="text-xs leading-5 text-[#7b808b]">{title}{period ? ` · ${period}` : ''}. Sai em A4 em pé (ótimo para o celular), com a marca Zero3 PRO.</DialogDescription>
+          <DialogDescription className="text-xs leading-5 text-[#7b808b]">{title}{period ? ` · ${period}` : ''}. O arquivo PDF é baixado direto, em A4 em pé, com a marca Zero3 PRO (no celular e no computador).</DialogDescription>
         </DialogHeader>
         {presets?.length ? (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modelos prontos">

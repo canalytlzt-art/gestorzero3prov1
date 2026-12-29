@@ -73,6 +73,6 @@ node scripts/dev/timer-demo.mjs
 Os botões **PDF** do Scoreboard, de Gráficos (Faturamento, Check-in, Contratos) e do **Baixar relatório completo** geram uma ficha própria, igual no celular e no computador:
 1. Escolha o período e os filtros na tela (o PDF usa exatamente o mesmo recorte).
 2. Toque **PDF**, marque o que entra (gráfico, tabela, histórico, nomes) e **Gerar PDF**.
-3. No celular, escolha **Salvar como PDF** na janela de impressão.
+3. O arquivo PDF é baixado direto (aparece "Gerando PDF" por alguns segundos). Não abre a janela de impressão, então não entram margens nem o endereço do navegador.
 
-A ficha tem capa preta com a logo, período e filtros, **resumo do período** com os mesmos indicadores do topo da tela, gráficos de barras feitos com os números e as tabelas com subtotais. Os totais são os mesmos do Scoreboard e dos gráficos no momento da geração.
+Cada página é A4 preenchida de ponta a ponta: faixa preta no topo (logo, relatório e período) e no rodapé (Página X de Y), com o fechamento escuro na última página. A ficha tem capa preta com a logo, período e filtros, **resumo do período** com os mesmos indicadores do topo da tela, gráficos de barras feitos com os números e as tabelas com subtotais. Os totais são os mesmos do Scoreboard e dos gráficos no momento da geração.
