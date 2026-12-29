@@ -137,7 +137,7 @@ export default function TimerModule() {
   );
 }
 
-/** Modo TV real (fora do Workspace; sem menus do Gestor; acesso por pareamento ou login). */
+/** Modo TV real (fora do Workspace; sem menus do Gestor; acesso pelo link da sala ou login). */
 export function TimerTvRoute() {
   return (
     <TimerProvider backend={getHttpBackend()} base="/timer" tvPath="/tv">

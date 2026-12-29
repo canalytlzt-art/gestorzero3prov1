@@ -23,7 +23,7 @@ export function ScheduleDialog({ open, onOpenChange, rooms, members, initialDate
   const roomId = form.roomId || initialRoomId || rooms[0]?.id || '';
   const duration = timeToMinutes(form.end) - timeToMinutes(form.start);
   const errors: string[] = [];
-  if (!roomId) errors.push('Cadastre uma sala em Administrativo → Salas e dispositivos.');
+  if (!roomId) errors.push('Cadastre uma sala em Administrativo → Salas e TVs.');
   if (!form.title.trim()) errors.push('Informe a modalidade.');
   if (!form.start || !form.end || duration < 5) errors.push('O fim deve ser pelo menos 5 minutos depois do início.');
   if (duration > 240) errors.push('Duração máxima de 4 horas.');

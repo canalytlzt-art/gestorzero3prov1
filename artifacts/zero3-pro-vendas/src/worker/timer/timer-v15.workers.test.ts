@@ -143,13 +143,10 @@ describe("V1.5 — TV não recebe informações ao profissional", () => {
     const program = (await call(admin, "POST", "/timer/programs", { date: today, title: "Hoje", content })).data;
     await call(admin, "POST", `/timer/programs/${program.id}/publish`, { expectedRevision: 1 });
     await slot("23:58", bruno.id);
-    const start = await SELF.fetch(`${ORIGIN}/api/timer/pairing/start`, { method: "POST" });
-    const { code } = (await start.json()) as { code: string };
-    const pairCookie = start.headers.get("set-cookie")!.split(";")[0];
-    await call(admin, "POST", "/timer/pairing/claim", { code, roomId: room.id, name: "TV" });
-    const paired = await SELF.fetch(`${ORIGIN}/api/timer/pairing/status`, { headers: { cookie: pairCookie } });
-    const deviceCookie = paired.headers.getSetCookie().find((c) => c.startsWith("z3_device="))!.split(";")[0];
-    const body = await (await SELF.fetch(`${ORIGIN}/api/timer/display/today`, { headers: { cookie: deviceCookie } })).text();
+    const link = await call(admin, "GET", `/timer/rooms/${room.id}/display-link`);
+    const session = await SELF.fetch(`${ORIGIN}/api/timer/display/link-session`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ room: room.id, token: link.data.path.split("#tv=")[1] }) });
+    const tvCookie = session.headers.getSetCookie().find((c) => c.startsWith("z3_tvl_"))!.split(";")[0];
+    const body = await (await SELF.fetch(`${ORIGIN}/api/timer/display/today?room=${room.id}`, { headers: { cookie: tvCookie } })).text();
     expect(body).toContain("21-15-9");
     expect(body).not.toContain("PRIVADO");
     expect(body).not.toContain("data:image");

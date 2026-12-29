@@ -113,13 +113,6 @@ export function createHttpTimerBackend(): TimerBackend {
     putSetting: async (key, value) => {
       await request('PUT', `/timer/settings/${key}`, value);
     },
-    listDevices: () => request('GET', '/timer/devices'),
-    revokeDevice: async (id) => {
-      await request('DELETE', `/timer/devices/${id}`);
-    },
-    claimPairing: (code, roomId, name) => request('POST', '/timer/pairing/claim', { code, roomId, name }),
-    startPairing: () => request('POST', '/timer/pairing/start'),
-    pairingStatus: () => request('GET', '/timer/pairing/status'),
     displayToday: (roomId) => request('GET', `/timer/display/today${q({ room: roomId })}`),
     displayCampaigns: (roomId) => request('GET', `/timer/display/campaigns${q({ room: roomId })}`),
     logCampaign: async (roomId, entry) => {

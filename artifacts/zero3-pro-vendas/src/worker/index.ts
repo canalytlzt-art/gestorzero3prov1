@@ -42,7 +42,7 @@ async function handleApi(request: Request, env: WorkerEnv): Promise<Response> {
     });
   }
 
-  // Timer: pareamento e leitura da TV (cookie de dispositivo, sem sessão Clerk).
+  // Timer: leitura da TV pelo link da sala (cookie da sala, sem sessão Clerk) e webhook do Clerk.
   if (path.startsWith("/timer/")) {
     const publicResponse = await handleTimerPublicRequest(request, env, path);
     if (publicResponse) return publicResponse;

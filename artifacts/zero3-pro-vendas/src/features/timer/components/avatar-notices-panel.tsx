@@ -124,7 +124,7 @@ function Preview({ d }: { d: Draft }) {
   );
 }
 
-function NoticeForm({ initial, editing, rooms, devices, onClose }: { initial: Draft; editing: AvatarNotice | null; rooms: Array<{ id: string; name: string }>; devices: Array<{ id: string; roomId: string; name: string }>; onClose: () => void }) {
+function NoticeForm({ initial, editing, rooms, onClose }: { initial: Draft; editing: AvatarNotice | null; rooms: Array<{ id: string; name: string }>; onClose: () => void }) {
   const { backend } = useTimer();
   const qc = useQueryClient();
   const [d, setD] = useState<Draft>(initial);
@@ -141,7 +141,6 @@ function NoticeForm({ initial, editing, rooms, devices, onClose }: { initial: Dr
     },
   });
   const toggle = <T,>(arr: T[], v: T, on: boolean) => (on ? [...new Set([...arr, v])] : arr.filter((x) => x !== v));
-  const visibleDevices = devices.filter((dv) => !d.rooms.length || d.rooms.includes(dv.roomId));
   return (
     <Card className="mt-3 grid gap-4 xl:grid-cols-[1fr_440px]" data-testid="avatar-notice-form">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -178,14 +177,9 @@ function NoticeForm({ initial, editing, rooms, devices, onClose }: { initial: Dr
             {AVATAR_WINDOWS.map((w) => <label key={w} className="flex items-center gap-1.5"><input type="checkbox" checked={d.windows.includes(w)} onChange={(e) => set({ windows: toggle(d.windows, w, e.target.checked) })} data-testid={`avatar-window-${w}`} /> {AVATAR_WINDOW_LABELS[w]}</label>)}
           </div>
         </Field>
-        <Field label="Salas" hint="Nenhuma marcada = todas.">
+        <Field label="Salas" hint="Nenhuma marcada = todas. Aparece em todas as TVs abertas com o link da sala.">
           <div className="flex flex-wrap gap-3 text-sm">
             {rooms.map((r) => <label key={r.id} className="flex items-center gap-1.5"><input type="checkbox" checked={d.rooms.includes(r.id)} onChange={(e) => set({ rooms: toggle(d.rooms, r.id, e.target.checked) })} /> {r.name}</label>)}
-          </div>
-        </Field>
-        <Field label="TVs" hint="Nenhuma marcada = todas as TVs das salas.">
-          <div className="flex flex-wrap gap-3 text-sm">
-            {visibleDevices.length ? visibleDevices.map((dv) => <label key={dv.id} className="flex items-center gap-1.5"><input type="checkbox" checked={d.devices.includes(dv.id)} onChange={(e) => set({ devices: toggle(d.devices, dv.id, e.target.checked) })} /> {dv.name}</label>) : <span className="text-[var(--z3-text-3)]">Nenhuma TV pareada.</span>}
           </div>
         </Field>
         <div className="sm:col-span-2"><Field label="Quem aparece"><CastEditor d={d} set={set} /></Field></div>
@@ -204,13 +198,12 @@ function NoticeForm({ initial, editing, rooms, devices, onClose }: { initial: Dr
   );
 }
 
-function SendNow({ n, rooms, devices, onDone }: { n: AvatarNotice; rooms: Array<{ id: string; name: string }>; devices: Array<{ id: string; roomId: string; name: string }>; onDone: () => void }) {
+function SendNow({ n, rooms, onDone }: { n: AvatarNotice; rooms: Array<{ id: string; name: string }>; onDone: () => void }) {
   const { backend } = useTimer();
   const qc = useQueryClient();
   const [roomSel, setRoomSel] = useState<string[]>(n.rooms.length ? n.rooms : []);
-  const [devSel, setDevSel] = useState<string[]>(n.devices);
   const send = useMutation({
-    mutationFn: () => backend.sendAvatarNotice(n.id, { rooms: roomSel, devices: devSel }),
+    mutationFn: () => backend.sendAvatarNotice(n.id, { rooms: roomSel, devices: [] }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['timer', backend.kind, 'avatar-notices'] }); onDone(); },
   });
   const names = (ids: string[], list: Array<{ id: string; name: string }>) => ids.map((id) => list.find((x) => x.id === id)?.name ?? id).join(', ');
@@ -220,11 +213,8 @@ function SendNow({ n, rooms, devices, onDone }: { n: AvatarNotice; rooms: Array<
       <div className="mt-2 flex flex-wrap gap-3 text-sm">
         {rooms.map((r) => <label key={r.id} className="flex items-center gap-1.5"><input type="checkbox" checked={roomSel.includes(r.id)} onChange={(e) => setRoomSel(e.target.checked ? [...roomSel, r.id] : roomSel.filter((x) => x !== r.id))} data-testid={`avatar-send-room-${r.id}`} /> {r.name}</label>)}
       </div>
-      <div className="mt-2 flex flex-wrap gap-3 text-sm">
-        {devices.filter((dv) => roomSel.includes(dv.roomId)).map((dv) => <label key={dv.id} className="flex items-center gap-1.5"><input type="checkbox" checked={devSel.includes(dv.id)} onChange={(e) => setDevSel(e.target.checked ? [...devSel, dv.id] : devSel.filter((x) => x !== dv.id))} /> {dv.name}</label>)}
-      </div>
       <p className="mt-2 text-xs text-[var(--z3-text-2)]" data-testid="avatar-send-summary">
-        {roomSel.length ? <>Sala(s): <b>{names(roomSel, rooms)}</b> · TV(s): <b>{devSel.length ? names(devSel, devices) : 'todas da sala'}</b>. Respeita a janela escolhida e a contagem crítica; vale por 5 min.</> : 'Escolha a sala para confirmar.'}
+        {roomSel.length ? <>Sala(s): <b>{names(roomSel, rooms)}</b> · todas as TVs abertas com o link da sala. Respeita a janela escolhida e a contagem crítica; vale por 5 min.</> : 'Escolha a sala para confirmar.'}
       </p>
       <div className="mt-2 flex gap-2">
         <button className="z3-btn z3-btn-primary !min-h-9" disabled={!roomSel.length || send.isPending} onClick={() => send.mutate()} data-testid="avatar-send-confirm-button"><Send size={14} /> Confirmar envio</button>
@@ -257,8 +247,6 @@ export function AvatarNoticesPanel({ rooms }: { rooms: Array<{ id: string; name:
   const qc = useQueryClient();
   const key = ['timer', backend.kind, 'avatar-notices'];
   const list = useQuery({ queryKey: key, queryFn: () => backend.listAvatarNotices(), refetchInterval: 30_000 });
-  const devicesQ = useQuery({ queryKey: ['timer', backend.kind, 'devices'], queryFn: () => backend.listDevices(), retry: false });
-  const devices = (devicesQ.data ?? []).filter((dv) => !dv.revokedAt);
   const [form, setForm] = useState<{ draft: Draft; editing: AvatarNotice | null } | null>(null);
   const [open, setOpen] = useState<{ id: string; what: 'log' | 'send' } | null>(null);
   const done = () => qc.invalidateQueries({ queryKey: key });
@@ -281,7 +269,7 @@ export function AvatarNoticesPanel({ rooms }: { rooms: Array<{ id: string; name:
           <button className="z3-btn z3-btn-primary" onClick={() => setForm({ draft: emptyDraft(), editing: null })} data-testid="button-new-avatar-notice"><Plus size={15} /> Novo aviso</button>
         </div>
       </div>
-      {form ? <NoticeForm key={form.editing?.id ?? 'new'} initial={form.draft} editing={form.editing} rooms={rooms} devices={devices} onClose={() => setForm(null)} /> : null}
+      {form ? <NoticeForm key={form.editing?.id ?? 'new'} initial={form.draft} editing={form.editing} rooms={rooms} onClose={() => setForm(null)} /> : null}
       <ErrorNote error={list.error ?? flag.error ?? status.error ?? dup.error} />
       <div className="mt-3 space-y-2" data-testid="avatar-notice-list">
         {items.length === 0 && list.isSuccess ? <EmptyState icon={<Users size={20} />} title="Nenhum aviso com avatar">Crie um aviso, escolha Gabriel, Guilherme ou os dois e programe o horário.</EmptyState> : null}
@@ -308,7 +296,7 @@ export function AvatarNoticesPanel({ rooms }: { rooms: Array<{ id: string; name:
                 <button className="z3-btn z3-btn-ghost !min-h-9" onClick={() => setOpen(open?.id === n.id && open.what === 'log' ? null : { id: n.id, what: 'log' })} data-testid="avatar-log-toggle"><ListChecks size={14} /> Registro</button>
               </div>
               {open?.id === n.id && open.what === 'log' ? <NoticeLog id={n.id} /> : null}
-              {open?.id === n.id && open.what === 'send' ? <SendNow n={n} rooms={rooms} devices={devices} onDone={() => setOpen({ id: n.id, what: 'log' })} /> : null}
+              {open?.id === n.id && open.what === 'send' ? <SendNow n={n} rooms={rooms} onDone={() => setOpen({ id: n.id, what: 'log' })} /> : null}
             </Card>
           );
         })}

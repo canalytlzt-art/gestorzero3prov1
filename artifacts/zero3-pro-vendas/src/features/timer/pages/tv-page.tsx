@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from 'wouter';
 import { Maximize2, WifiOff } from 'lucide-react';
@@ -11,7 +11,7 @@ import { useFrame, useRoom } from '../live/use-room';
 import { useCuePlayer, useWakeLock } from '../audio/use-cue-player';
 import { useTvSelfHeal } from '../live/tv-self-heal';
 import { TvStage, TvViewport } from '../components/tv-stage';
-import { TvSetupControls, VideoSoundTest } from '../components/tv-setup-controls';
+import { TvSetupControls } from '../components/tv-setup-controls';
 import { BrandLogo } from '@/components/brand-logo';
 import { demoMusicProvider, noMusicProvider, useMusic } from '../music/music-provider';
 import { TimerApiError } from '../backend/types';
@@ -21,19 +21,6 @@ import { MascoteTimer, mascoteTvVisivel } from '@/features/mascote/timer';
 const CampaignOverlay = lazy(() => import('../components/campaign-overlay'));
 // Avisos com avatares: só carregado quando há aviso na tela (flag ligada no servidor).
 const AvatarOverlay = lazy(() => import('../components/avatar-overlay'));
-
-async function beepUnlock(): Promise<boolean> {
-  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return false;
-  const ctx = new Ctx();
-  await ctx.resume().catch(() => undefined);
-  const osc = ctx.createOscillator();
-  osc.frequency.value = 880;
-  osc.connect(ctx.destination);
-  osc.start();
-  osc.stop(ctx.currentTime + 0.25);
-  return ctx.state === 'running';
-}
 
 function requestFullscreen() {
   const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
@@ -45,71 +32,72 @@ function requestFullscreen() {
   }
 }
 
-/** Tela de pareamento: a TV mostra um código; um administrador confirma em "Salas e dispositivos". */
-function Pairing({ onPaired }: { onPaired: () => void }) {
-  const { backend } = useTimer();
-  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    backend.startPairing().then((c) => alive && setCode(c)).catch((e: Error) => alive && setError(e.message));
-    return () => {
-      alive = false;
-    };
-  }, [backend]);
-  useEffect(() => {
-    if (!code) return;
-    const id = window.setInterval(async () => {
-      try {
-        const status = await backend.pairingStatus();
-        if (status.paired) onPaired();
-      } catch (e) {
-        if (e instanceof TimerApiError && e.status === 410) {
-          setCode(null);
-          backend.startPairing().then(setCode).catch(() => undefined);
-        }
-      }
-    }, 3000);
-    return () => window.clearInterval(id);
-  }, [code, backend, onPaired]);
+declare global {
+  interface Window { __z3TvLinkToken?: string }
+}
+type LinkProblem = 'display_link_invalid' | 'display_link_disabled' | 'display_link_unavailable';
+/** none = sem token nesta carga; exchanging = trocando o token pela sessão; retrying = sem rede, tenta de novo. */
+type LinkPhase = 'none' | 'exchanging' | 'retrying' | 'ok' | LinkProblem;
+/**
+ * Token do link guardado neste navegador (por sala). A TV volta sozinha depois de recarregar, perder o
+ * cookie ou ser reativada no Gestor, sem precisar colar o link de novo. O token só abre a tela pública
+ * daquela sala; "Gerar novo link" o invalida na hora.
+ */
+const tokenKey = (roomId: string) => `z3.tv.token.${roomId}`;
+function storedToken(roomId: string | undefined): string | null {
+  if (!roomId) return null;
+  try {
+    return localStorage.getItem(tokenKey(roomId));
+  } catch {
+    return null;
+  }
+}
+function storeToken(roomId: string, token: string | null) {
+  try {
+    if (token) localStorage.setItem(tokenKey(roomId), token);
+    else localStorage.removeItem(tokenKey(roomId));
+    localStorage.removeItem(`z3.tv.link.${roomId}`); // marcador antigo (antes de 28/12/2026)
+  } catch {
+    // sem armazenamento: a sessão continua no cookie
+  }
+}
+const RETRY_MS = 10_000;
+const DISABLED_CHECK_MS = 30_000;
+const isLinkProblem = (code: string | undefined): code is LinkProblem => code === 'display_link_invalid' || code === 'display_link_disabled' || code === 'display_link_unavailable';
+
+function TvMessage({ title, body, testId, code }: { title: string; body: ReactNode; testId: string; code?: string }) {
   return (
-    <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-pairing">
+    <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid={testId} data-code={code}>
       <div className="max-w-3xl text-center">
         <BrandLogo tone="dark" variant="primary" height="12vh" className="mx-auto" />
-        <p className="z3-eyebrow mt-6 !text-[var(--z3-cyan)]">Timer · modo TV</p>
-        <h1 className="mt-4 font-[family-name:var(--z3-font-display)] text-[min(6vh,4vw)] font-extrabold">Parear esta TV com uma sala</h1>
-        <p className="mt-3 text-[min(2.6vh,1.8vw)] text-white/70">No Gestor, abra <b>Timer → Salas e dispositivos</b> e informe o código abaixo. O código expira em 10 minutos e não dá acesso administrativo.</p>
-        <p className="z3-digits mt-8 text-[min(18vh,13vw)] font-extrabold tracking-[0.12em] text-[var(--z3-cyan)]" data-testid="pairing-code">{code?.code ?? '······'}</p>
-        {error ? <p className="mt-4 text-red-300">{error}</p> : null}
-        <div className="mt-8"><VideoSoundTest videoId={null} unlockSound={beepUnlock} /></div>
+        <h1 className="mt-8 font-[family-name:var(--z3-font-display)] text-[min(7vh,5vw)] font-extrabold">{title}</h1>
+        <div className="mt-4 text-[min(2.8vh,1.9vw)] leading-relaxed text-white/75">{body}</div>
       </div>
     </div>
   );
 }
 
-declare global {
-  interface Window { __z3TvLinkToken?: string }
-}
-type LinkProblem = 'display_link_invalid' | 'display_link_disabled' | 'display_link_unavailable';
-type LinkPhase = 'none' | 'exchanging' | 'ok' | LinkProblem;
-const linkMarker = (roomId: string) => `z3.tv.link.${roomId}`;
-const isLinkProblem = (code: string | undefined): code is LinkProblem => code === 'display_link_invalid' || code === 'display_link_disabled' || code === 'display_link_unavailable';
+const WHERE_LINK = <>No Gestor: <b className="text-white">Timer → Salas e TVs → Tela da TV → Copiar link</b>. Cole o link no navegador desta TV.</>;
 
 /** TV por link bloqueada: retira todo o conteúdo anterior da tela. */
 function TvBlocked({ code }: { code: LinkProblem }) {
-  const text = {
-    display_link_disabled: { title: 'Tela desativada', body: 'A administração desativou a exibição desta sala. O treino e o cronômetro da sala não foram alterados.' },
-    display_link_invalid: { title: 'Link inválido', body: 'Este link não vale mais ou está incompleto. Abra o link atual da sala (Administrativo → Salas → Tela da TV).' },
-    display_link_unavailable: { title: 'Tela indisponível', body: 'Os links de TV não estão configurados neste ambiente.' },
-  }[code];
+  if (code === 'display_link_disabled') {
+    return <TvMessage testId="tv-link-blocked" code={code} title="Tela desativada" body={<p>A administração desativou esta tela. Ela volta sozinha quando a tela for ativada de novo no Gestor. O treino e o cronômetro da sala não foram alterados.</p>} />;
+  }
+  if (code === 'display_link_unavailable') {
+    return <TvMessage testId="tv-link-blocked" code={code} title="Tela indisponível" body={<p>Os links de TV não estão configurados neste ambiente.</p>} />;
+  }
+  return <TvMessage testId="tv-link-blocked" code={code} title="Link trocado ou incompleto" body={<p>Este link não vale mais (foi gerado um link novo) ou chegou cortado. {WHERE_LINK}</p>} />;
+}
+
+/** Aberta sem link (ou o navegador perdeu a sessão e não tem o link guardado). Nunca há código. */
+function TvNotConnected({ hasRoom }: { hasRoom: boolean }) {
   return (
-    <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] p-8 text-white" data-z3-theme="dark" data-testid="tv-link-blocked" data-code={code}>
-      <div className="max-w-3xl text-center">
-        <BrandLogo tone="dark" variant="primary" height="12vh" className="mx-auto" />
-        <h1 className="mt-8 font-[family-name:var(--z3-font-display)] text-[min(7vh,5vw)] font-extrabold">{text.title}</h1>
-        <p className="mt-4 text-[min(2.8vh,1.9vw)] text-white/70">{text.body}</p>
-      </div>
-    </div>
+    <TvMessage
+      testId="tv-not-connected"
+      title="Abra o link da sala nesta TV"
+      body={<p>{hasRoom ? 'Esta TV ainda não abriu o link completo da sala.' : 'Este endereço não indica a sala.'} {WHERE_LINK} A tela abre na hora, sem login e sem código, e fica ligada até a administração desativar.</p>}
+    />
   );
 }
 
@@ -118,54 +106,70 @@ export function TvPage() {
   const search = new URLSearchParams(useSearch());
   const roomParam = search.get('sala') ?? undefined;
   const [unlocked, setUnlocked] = useState(false);
-  const [needsPairing, setNeedsPairing] = useState(false);
   const [dayKey, setDayKey] = useState(() => zonedParts(Date.now()).date);
-  // Tela da TV por link fixo: o token foi tirado do fragmento no index.html (antes de qualquer script).
-  const [linkPhase, setLinkPhase] = useState<LinkPhase>(() => (window.__z3TvLinkToken ? 'exchanging' : 'none'));
-  useEffect(() => {
-    const token = window.__z3TvLinkToken;
-    if (!token) return;
+  // Tela da TV por link fixo: o token foi tirado da URL no index.html (antes de qualquer script).
+  const [freshToken] = useState(() => {
+    const t = window.__z3TvLinkToken;
     window.__z3TvLinkToken = undefined;
+    return t ?? null;
+  });
+  const [linkPhase, setLinkPhase] = useState<LinkPhase>(() => (freshToken ? 'exchanging' : 'none'));
+  const triedStored = useRef(false);
+  const exchange = useCallback(async (token: string): Promise<boolean> => {
     if (token === 'invalid' || !roomParam) {
       setLinkPhase('display_link_invalid');
-      return;
+      return false;
     }
-    backend.exchangeDisplayLink(roomParam, token)
-      .then(() => {
-        try {
-          localStorage.setItem(linkMarker(roomParam), '1');
-        } catch {
-          // sem armazenamento: a sessão continua no cookie
-        }
-        setLinkPhase('ok');
-      })
-      .catch((e: unknown) => setLinkPhase(e instanceof TimerApiError && isLinkProblem(e.code) ? e.code : 'display_link_invalid'));
+    try {
+      await backend.exchangeDisplayLink(roomParam, token);
+      storeToken(roomParam, token);
+      setLinkPhase('ok');
+      return true;
+    } catch (e) {
+      const code = e instanceof TimerApiError && isLinkProblem(e.code) ? e.code : null;
+      if (code === 'display_link_invalid') storeToken(roomParam, null);
+      // Sem rede ou servidor instável: não é problema do link; tenta de novo sozinha.
+      setLinkPhase(code ?? 'retrying');
+      return false;
+    }
+  }, [backend, roomParam]);
+  useEffect(() => {
+    if (freshToken) void exchange(freshToken);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Sem rede na troca do token: tenta a cada 10 s. Tela desativada: confere a cada 30 s se foi reativada.
+  useEffect(() => {
+    if (linkPhase !== 'retrying' && linkPhase !== 'display_link_disabled') return;
+    const token = freshToken ?? storedToken(roomParam);
+    if (!token) return;
+    const id = window.setTimeout(() => void exchange(token), linkPhase === 'retrying' ? RETRY_MS : DISABLED_CHECK_MS);
+    return () => window.clearTimeout(id);
+  }, [linkPhase, freshToken, roomParam, exchange]);
   const today = useQuery({
     queryKey: ['timer', backend.kind, 'display-today', roomParam ?? '', dayKey],
     queryFn: () => backend.displayToday(roomParam),
-    enabled: linkPhase !== 'exchanging' && !isLinkProblem(linkPhase),
-    refetchInterval: 60_000,
+    enabled: linkPhase === 'none' || linkPhase === 'ok',
+    refetchInterval: (q) => (q.state.error instanceof TimerApiError && q.state.error.code === 'display_link_disabled' ? DISABLED_CHECK_MS : 60_000),
     retry: (count, error) => !(error instanceof TimerApiError && (error.status === 401 || error.status === 403)) && count < 3,
   });
   const todayCode = today.error instanceof TimerApiError ? today.error.code : undefined;
-  const usedLink = (() => {
-    try {
-      return !!roomParam && localStorage.getItem(linkMarker(roomParam)) === '1';
-    } catch {
-      return false;
-    }
-  })();
-  // Erro de acesso: link bloqueado → tela de bloqueio; quem entrou por link nunca vê código de pareamento.
-  const blocked: LinkProblem | null = isLinkProblem(linkPhase) ? linkPhase
-    : isLinkProblem(todayCode) ? todayCode
-    : today.error instanceof TimerApiError && (today.error.status === 401 || today.error.status === 403) && (usedLink || linkPhase === 'ok') ? 'display_link_invalid'
-    : null;
+  const noSession = today.error instanceof TimerApiError && (today.error.status === 401 || today.error.status === 403) && !isLinkProblem(todayCode);
+  // Recarregou sem o link na URL e o cookie sumiu: usa o link guardado neste navegador (uma vez por carga).
   useEffect(() => {
-    if (today.error instanceof TimerApiError && (today.error.status === 401 || today.error.status === 403) && !blocked) setNeedsPairing(true);
-  }, [today.error, blocked]);
-  const roomId = blocked ? null : today.data?.room?.id ?? null;
+    if (!noSession || triedStored.current) return;
+    triedStored.current = true;
+    const token = storedToken(roomParam);
+    if (!token) return;
+    setLinkPhase('exchanging');
+    void exchange(token).then((ok) => { if (ok) void today.refetch(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noSession]);
+  useEffect(() => {
+    if (todayCode === 'display_link_invalid' && roomParam) storeToken(roomParam, null);
+  }, [todayCode, roomParam]);
+  const blocked: LinkProblem | null = isLinkProblem(linkPhase) ? linkPhase : isLinkProblem(todayCode) ? todayCode : null;
+  const notConnected = !blocked && noSession && (linkPhase === 'none' || linkPhase === 'ok') && (triedStored.current || !storedToken(roomParam));
+    const roomId = blocked ? null : today.data?.room?.id ?? null;
   const { room, status, revoked, clock } = useRoom(roomId, { asDisplay: true });
   // O servidor fechou a conexão da TV por link: confere o motivo já (sem esperar o próximo ciclo).
   useEffect(() => {
@@ -213,10 +217,13 @@ export function TvPage() {
   if (linkPhase === 'exchanging') {
     return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-opening"><BrandLogo tone="dark" variant="primary" height="12vh" /></div>;
   }
+  if (linkPhase === 'retrying') {
+    return <TvMessage testId="tv-link-retrying" title="Conectando a tela…" body={<p>Sem resposta do servidor agora (internet da TV ou instabilidade). A TV tenta de novo sozinha a cada 10 segundos.</p>} />;
+  }
   if (blocked) return <TvBlocked code={blocked} />;
+  if (notConnected && backend.kind === 'http') return <TvNotConnected hasRoom={!!roomParam} />;
   // Conexão encerrada pelo servidor: retira o conteúdo enquanto confere o motivo.
   if (revoked) return <div className="z3-tv-min-h grid place-items-center bg-[var(--z3-graphite)] text-white" data-testid="tv-link-checking"><BrandLogo tone="dark" variant="primary" height="12vh" /></div>;
-  if (needsPairing && backend.kind === 'http') return <Pairing onPaired={() => { setNeedsPairing(false); void today.refetch(); }} />;
 
   return (
     <TvViewport>

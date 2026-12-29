@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'wouter';
-import { BookCopy, CalendarPlus, Copy, ExternalLink, KeyRound, MonitorPlay, Plus, Power, RefreshCw, Save, Star, Trash2, Volume2 } from 'lucide-react';
+import { BookCopy, CalendarPlus, Copy, ExternalLink, MonitorPlay, Plus, Power, RefreshCw, Save, Star, Trash2, Volume2 } from 'lucide-react';
 import { ROLE_LABELS, WEEKDAY_LABELS, zonedParts } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { useRoom } from '../live/use-room';
@@ -58,53 +58,28 @@ export function DevicesPage() {
   const canRooms = useCan('rooms.manage');
   const canAssign = useCan('class.assign');
   const rooms = useQuery({ queryKey: ['timer', backend.kind, 'rooms'], queryFn: () => backend.listRooms() });
-  const devices = useQuery({ queryKey: timerKeys.devices(backend.kind), queryFn: () => backend.listDevices(), enabled: canRooms });
   const slots = useQuery({ queryKey: timerKeys.slots(backend.kind), queryFn: () => backend.listSlots() });
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
   const [roomName, setRoomName] = useState('');
-  const [pair, setPair] = useState({ code: '', name: 'TV do box', roomId: '' });
   const [slot, setSlot] = useState<Omit<Slot, 'id'>>({ roomId: '', weekday: 1, startTime: '06:00', durationMin: 60, title: 'CrossFit', defaultCoachId: null, active: true });
   const inv = () => qc.invalidateQueries({ queryKey: timerKeys.all(backend.kind) });
   const addRoom = useMutation({ mutationFn: () => backend.saveRoom({ name: roomName.trim(), active: true }), onSuccess: () => { setRoomName(''); void qc.invalidateQueries({ queryKey: ['timer', backend.kind] }); } });
-  const claim = useMutation({ mutationFn: () => backend.claimPairing(pair.code, pair.roomId || rooms.data?.[0]?.id || '', pair.name), onSuccess: () => { setPair({ ...pair, code: '' }); void inv(); } });
-  const revoke = useMutation({ mutationFn: (id: string) => backend.revokeDevice(id), onSuccess: inv });
   const saveSlot = useMutation({ mutationFn: (s: Omit<Slot, 'id'> & { id?: string }) => backend.saveSlot({ ...s, roomId: s.roomId || rooms.data?.[0]?.id || '' }), onSuccess: inv });
   const memberName = (id: string | null) => members.data?.find((m) => m.id === id)?.displayName ?? '—';
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="configuração" title="Salas e dispositivos">A TV fica vinculada a uma sala e só lê conteúdo publicado. Hoje há uma sala; o modelo já suporta várias (um Durable Object por sala).</PageHeader>
-      <ErrorNote error={addRoom.error ?? claim.error ?? revoke.error ?? saveSlot.error} />
-      <div className="grid gap-4 xl:grid-cols-2">
+      <PageHeader eyebrow="configuração" title="Salas e TVs">Cada sala tem um link de TV. Cole o link no navegador da TV: abre na hora, sem login e sem código, e fica ligado até você desativar. Para trocar, gere um link novo e abra na TV.</PageHeader>
+      <ErrorNote error={addRoom.error ?? saveSlot.error} />
+      <div className="grid gap-4">
         <Card>
           <p className="font-bold">Salas</p>
-          <p className="mt-1 text-xs text-[var(--z3-text-3)]">Cada sala é a categoria de local no calendário e na semana. Renomear mantém aulas, grade e TVs vinculadas (o vínculo é pelo ID).</p>
+          <p className="mt-1 text-xs text-[var(--z3-text-3)]">Cada sala é a categoria de local no calendário e na semana. Renomear mantém aulas, grade e o link da TV (o vínculo é pelo ID). Toque em <b>Tela da TV</b> para copiar, desativar ou trocar o link.</p>
           <ul className="mt-2 space-y-1 text-sm">{(rooms.data ?? []).map((r) => <RoomRow key={r.id} room={r} canEdit={canRooms} tvHref={`${tvPath}?sala=${r.id}`} />)}</ul>
           {canRooms ? (
             <div className="mt-3 flex gap-2"><input className="z3-input" placeholder="Nome da sala" value={roomName} onChange={(e) => setRoomName(e.target.value)} /><button className="z3-btn z3-btn-dark" disabled={!roomName.trim() || addRoom.isPending} onClick={() => addRoom.mutate()}><Plus size={15} /> Sala</button></div>
           ) : null}
         </Card>
-        {canRooms ? (
-          <Card>
-            <p className="flex items-center gap-2 font-bold"><KeyRound size={16} /> Parear TV por código (legado)</p>
-            <p className="mt-1 text-xs text-[var(--z3-text-3)]">Prefira a <b>Tela da TV</b> de cada sala (link fixo, sem código). O pareamento continua valendo para as TVs que já funcionam: abra <code>{tvPath}</code> na TV e digite o código exibido (expira em 10 minutos).</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <input className="z3-input z3-digits text-xl uppercase tracking-[0.2em]" maxLength={6} placeholder="CÓDIGO" value={pair.code} onChange={(e) => setPair({ ...pair, code: e.target.value.toUpperCase() })} aria-label="Código de pareamento" data-testid="input-pairing-code" />
-              <input className="z3-input" value={pair.name} onChange={(e) => setPair({ ...pair, name: e.target.value })} aria-label="Nome do dispositivo" />
-              <select className="z3-input" value={pair.roomId} onChange={(e) => setPair({ ...pair, roomId: e.target.value })} aria-label="Sala">{(rooms.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-            </div>
-            <button className="z3-btn z3-btn-primary mt-3" disabled={pair.code.length !== 6 || claim.isPending} onClick={() => claim.mutate()}>Confirmar pareamento</button>
-            {claim.isSuccess ? <p className="mt-2 text-xs text-[var(--z3-cyan-ink)]">TV pareada. Ela entra sozinha em alguns segundos.</p> : null}
-            <ul className="mt-4 space-y-1 text-sm">
-              {(devices.data ?? []).map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--z3-border)] px-3 py-2">
-                  <span>{d.name}<span className="block text-xs text-[var(--z3-text-3)]">{d.revokedAt ? 'revogada' : d.lastSeenAt ? `visto ${new Date(d.lastSeenAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : 'nunca conectada'}</span></span>
-                  {!d.revokedAt ? <ConfirmButton confirmLabel="Revogar" onConfirm={() => revoke.mutate(d.id)}>Revogar</ConfirmButton> : null}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ) : null}
       </div>
       <Card>
         <p className="font-bold">Grade semanal de aulas</p>
@@ -193,11 +168,13 @@ function DisplayLinkPanel({ roomId }: { roomId: string }) {
   const toggle = useMutation({ mutationFn: (active: boolean) => backend.setDisplayLinkActive(roomId, active), onSuccess: set });
   const rotate = useMutation({ mutationFn: () => backend.rotateDisplayLink(roomId), onSuccess: (d) => { set(d); setCopied(null); } });
   const url = link.data?.path ? `${window.location.origin}${link.data.path}` : null;
-  const copy = async () => {
-    if (!url) return;
+  // Mesmo link com o token em ?tv= (para navegador de TV ou app de mensagem que corta o que vem depois do #).
+  const altUrl = url ? url.replace('#tv=', '&tv=') : null;
+  const copy = async (value: string | null, alt: boolean) => {
+    if (!value) return;
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied('Link copiado. Abra na TV (qualquer rede); não precisa de login nem código.');
+      await navigator.clipboard.writeText(value);
+      setCopied(alt ? 'Link alternativo copiado. Use quando a TV mostrar "Abra o link da sala nesta TV" mesmo depois de colar o link.' : 'Link copiado. Cole no navegador da TV (qualquer rede): abre na hora, sem login e sem código.');
     } catch {
       setCopied('Não foi possível copiar automaticamente neste navegador.');
     }
@@ -209,18 +186,19 @@ function DisplayLinkPanel({ roomId }: { roomId: string }) {
         <p className="text-sm font-bold">Tela da TV</p>
         {d ? <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${d.active ? 'bg-[var(--z3-cyan-soft)] text-[var(--z3-cyan-ink)]' : 'bg-amber-100 text-amber-900'}`} data-testid="display-link-state">{d.active ? 'Ativa' : 'Desativada'} · link v{d.version}</span> : null}
       </div>
-      <p className="mt-1 text-xs text-[var(--z3-text-3)]">Link fixo desta sala para qualquer TV ou navegador, sem login. Quem tiver o link vê só a tela desta sala (sem comandos). Desativar não pausa o treino; gerar novo link invalida o anterior na hora.</p>
+      <p className="mt-1 text-xs text-[var(--z3-text-3)]">Link fixo desta sala para qualquer TV ou navegador, sem login e sem código. A TV fica ligada até você desativar (recarregar ou religar a TV não desconecta). Quem tiver o link vê só a tela desta sala, sem comandos. Desativar não pausa o treino e a TV volta sozinha quando você ativar de novo; gerar novo link desliga o anterior na hora.</p>
       {link.isLoading ? <div className="skeleton mt-2 h-9 rounded-lg" /> : null}
       <ErrorNote error={link.error ?? toggle.error ?? rotate.error} />
       {d ? (
         <>
           <p className="mt-2 truncate rounded-lg bg-[var(--z3-surface)] px-2 py-1.5 font-mono text-xs text-[var(--z3-text-2)]" data-testid="display-link-masked">{window.location.origin}{d.path?.split('#')[0]}#tv=••••••••</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button className="z3-btn z3-btn-primary !min-h-9" disabled={!url} onClick={() => void copy()} data-testid="display-link-copy"><Copy size={14} /> Copiar link</button>
+            <button className="z3-btn z3-btn-primary !min-h-9" disabled={!url} onClick={() => void copy(url, false)} data-testid="display-link-copy"><Copy size={14} /> Copiar link</button>
             <button className="z3-btn z3-btn-ghost !min-h-9" disabled={!url || !d.active} onClick={() => url && window.open(url, '_blank', 'noopener,noreferrer')} data-testid="display-link-preview"><ExternalLink size={14} /> Abrir prévia</button>
             <ConfirmButton confirmLabel={d.active ? 'Desativar a tela agora' : 'Ativar a tela'} onConfirm={() => toggle.mutate(!d.active)}><Power size={14} /> {d.active ? 'Desativar tela' : 'Ativar tela'}</ConfirmButton>
             <ConfirmButton confirmLabel="Gerar novo link (o atual para de funcionar)" onConfirm={() => rotate.mutate()}><RefreshCw size={14} /> Gerar novo link</ConfirmButton>
           </div>
+          <button className="mt-2 text-xs font-semibold text-[var(--z3-select-ink)] underline" disabled={!altUrl} onClick={() => void copy(altUrl, true)} data-testid="display-link-copy-alt">Copiar link alternativo (TV ou app que corta o link depois do #)</button>
           {copied ? <p className="mt-2 text-xs text-[var(--z3-cyan-ink)]" data-testid="display-link-copied">{copied}</p> : null}
         </>
       ) : null}
@@ -273,14 +251,14 @@ export function AdminPage() {
         </Card>
       ) : null}
       <Card>
-        <p className="font-bold">Retenção de dados (proposta para aprovação)</p>
+        <p className="font-bold">Retenção de dados (aprovada em 28/12/2026)</p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--z3-text-2)]">
           <li>Programação diária e aulas: mantidas para planejamento; arquivadas após 12 meses.</li>
           <li>Registro de sessões (início/fim, sem resultados de atletas): 90 dias.</li>
-          <li>Códigos de pareamento: removidos ao expirar (10 min) ou após uso.</li>
+          <li>Links de TV: valem até serem desativados ou trocados; nenhum dado da TV é guardado além da sessão da sala.</li>
           <li>Biblioteca: só o que for salvo explicitamente; exclusão a qualquer momento.</li>
         </ul>
-        <p className="mt-2 text-xs text-[var(--z3-text-3)]">A limpeza automática ainda não está implementada — aguarda aprovação.</p>
+        <p className="mt-2 text-xs text-[var(--z3-text-3)]">A limpeza automática segue estes prazos quando for ligada.</p>
       </Card>
     </div>
   );

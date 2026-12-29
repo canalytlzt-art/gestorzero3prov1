@@ -932,11 +932,6 @@ export function createDemoTimerBackend(): TimerBackend {
       const db = load();
       save({ ...db, settings: { ...db.settings, [key]: value } });
     },
-    listDevices: async () => delay(DEMO_ROOMS.map((r, i) => ({ id: `dev-demo-tv-${i + 1}`, roomId: r.id, name: `TV ${r.name}`, createdAt: new Date().toISOString(), lastSeenAt: new Date().toISOString(), revokedAt: null }))),
-    revokeDevice: async () => fail(400, 'Na demonstração a TV é simulada por outra aba.', 'demo_device'),
-    claimPairing: async () => fail(400, 'Pareamento real exige o Worker; na demonstração abra a TV em outra aba.', 'demo_pairing'),
-    startPairing: async () => delay({ code: 'DEMO42', expiresAt: new Date(Date.now() + 600_000).toISOString() }),
-    pairingStatus: async () => delay({ paired: true, roomId: DEMO_ROOM.id }),
     displayCampaigns: async (roomId) => {
       const db = load();
       const room = (DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM).id;

@@ -161,14 +161,13 @@ class Client {
   }
 }
 
-/** Pareia uma TV com a sala (fluxo real: código → claim pelo admin → cookie do dispositivo). */
-async function pairTv(roomId: string): Promise<string> {
-  const start = await SELF.fetch(`${ORIGIN}/api/timer/pairing/start`, { method: "POST" });
-  const { code } = (await start.json()) as { code: string };
-  const pairCookie = start.headers.get("set-cookie")!.split(";")[0];
-  expect((await call(admin, "POST", "/timer/pairing/claim", { code, roomId, name: "TV sync" })).status).toBe(201);
-  const paired = await SELF.fetch(`${ORIGIN}/api/timer/pairing/status`, { headers: { cookie: pairCookie } });
-  return paired.headers.getSetCookie().find((c) => c.startsWith("z3_device="))!.split(";")[0];
+/** Abre a TV pelo link da sala (fluxo real: admin copia o link → TV troca o token pelo cookie da sala). */
+async function linkTv(roomId: string): Promise<string> {
+  const link = await call(admin, "GET", `/timer/rooms/${roomId}/display-link`);
+  const token = (link.data as { path: string }).path.split("#tv=")[1];
+  const res = await SELF.fetch(`${ORIGIN}/api/timer/display/link-session`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ room: roomId, token }) });
+  expect(res.status).toBe(200);
+  return res.headers.getSetCookie().find((c) => c.startsWith("z3_tvl_"))!.split(";")[0];
 }
 
 async function setupClass(date: string, blocks: unknown[]) {
@@ -180,14 +179,14 @@ async function setupClass(date: string, blocks: unknown[]) {
   const program = created.data;
   await call(admin, "POST", `/timer/programs/${program.id}/publish`, { expectedRevision: 1 });
   const cls = (await call(admin, "POST", "/timer/classes", { date, roomId: room.id, startTime: "06:00", durationMin: 60, title: "CrossFit", coachId: coachM.id, programId: program.id })).data;
-  const deviceCookie = await pairTv(room.id);
+  const tvCookie = await linkTv(room.id);
   return {
     room,
     cls,
     phone: new Client("celular", async () => (await call(coach, "GET", `/timer/rooms/${room.id}/ws`)).response, -4_000),
     pc: new Client("pc", async () => (await call(admin, "GET", `/timer/rooms/${room.id}/ws`)).response, 1_500),
-    // TV pareada de verdade (cookie z3_device), pelo fetch público do Worker.
-    tv: new Client("tv", () => SELF.fetch(`${ORIGIN}/api/timer/display/ws`, { headers: { cookie: deviceCookie, upgrade: "websocket" } }), 37_000),
+    // TV aberta pelo link da sala (cookie da sala), pelo fetch público do Worker.
+    tv: new Client("tv", () => SELF.fetch(`${ORIGIN}/api/timer/display/ws?room=${room.id}`, { headers: { cookie: tvCookie, upgrade: "websocket" } }), 37_000),
   };
 }
 

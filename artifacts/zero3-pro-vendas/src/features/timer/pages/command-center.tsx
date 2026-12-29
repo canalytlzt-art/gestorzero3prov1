@@ -88,7 +88,7 @@ export function CommandCenterPage() {
   // Mantém a seleção quando um horário da grade vira aula registrada (ganha id).
   const selected = roomClasses.find((c) => keyOf(c) === selectedKey || `${c.slotId}:${c.date}` === selectedKey) ?? null;
 
-  if (!roomId && me.isSuccess) return <EmptyState title="Nenhuma sala configurada">Peça a um administrador para cadastrar a sala em “Salas e dispositivos”.</EmptyState>;
+  if (!roomId && me.isSuccess) return <EmptyState title="Nenhuma sala configurada">Peça a um administrador para cadastrar a sala em “Salas e TVs”.</EmptyState>;
 
   return (
     <div className="mx-auto max-w-[760px] pb-24" data-testid="command-center">

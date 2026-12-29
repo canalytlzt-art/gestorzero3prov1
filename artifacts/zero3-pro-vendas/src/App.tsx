@@ -968,7 +968,7 @@ function Router() {
     <Route path="/graficos"><ProtectedWorkspace /></Route>
     <Route path="/timer"><ProtectedWorkspace /></Route>
     <Route path="/timer/*"><ProtectedWorkspace /></Route>
-    {/* Modo TV: sem menus do Gestor; acesso por pareamento (cookie do dispositivo) ou usuário logado. */}
+    {/* Modo TV: sem menus do Gestor; acesso pelo link da sala (cookie da sala) ou usuário logado. */}
     <Route path="/tv"><Suspense fallback={<AuthLoading />}><TimerTvRoute /></Suspense></Route>
     <Route path="/sign-in/*?" component={SignInPage} />
     <Route path="/sign-up/*?" component={SignUpPage} />

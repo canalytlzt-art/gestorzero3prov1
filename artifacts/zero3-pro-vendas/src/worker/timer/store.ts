@@ -611,13 +611,6 @@ export async function putSetting(env: WorkerEnv, key: SettingsKey, value: unknow
 
 // ---------------------------------------------------------------- dispositivos
 
-export async function listDevices(env: WorkerEnv) {
-  const { results = [] } = await env.DB.prepare(
-    "SELECT id, room_id, name, created_at, last_seen_at, revoked_at FROM timer_devices ORDER BY created_at DESC",
-  ).all<{ id: string; room_id: string; name: string; created_at: string; last_seen_at: string | null; revoked_at: string | null }>();
-  return results.map((r) => ({ id: r.id, roomId: r.room_id, name: r.name, createdAt: r.created_at, lastSeenAt: r.last_seen_at, revokedAt: r.revoked_at }));
-}
-
 // ---------------------------------------------------------------- V1.4: professores, grade e operação
 
 export interface AbsenceRecord {

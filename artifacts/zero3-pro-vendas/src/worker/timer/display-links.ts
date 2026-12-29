@@ -12,7 +12,8 @@ import { parseCookies, sha256Hex } from "./access";
  *   (`z3_tvl_<hash curto da sala>`), então duas salas no mesmo navegador não se sobrescrevem.
  * - "Gerar novo link" sobe a versão: link e sessões antigas param na hora (HTTP) e os WebSockets
  *   abertos são fechados pelo Durable Object. "Desativar" bloqueia sem trocar o link.
- * - A sessão só lê o conteúdo público daquela sala (mesmas rotas /timer/display/* da TV pareada).
+ * - A sessão só lê o conteúdo público daquela sala (rotas /timer/display/*). É o único acesso da TV:
+ *   o pareamento por código foi retirado em 28/12/2026.
  *
  * Chave: ZERO3_TV_LINK_KEY se existir; senão derivada (HKDF) de CLERK_SECRET_KEY com rótulo próprio.
  * Trocar qualquer uma delas invalida todos os links de TV (documentado no relatório).

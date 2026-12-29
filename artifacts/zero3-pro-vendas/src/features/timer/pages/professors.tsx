@@ -381,7 +381,7 @@ export function GradeWizard({ open, onOpenChange, members, initialMemberId }: { 
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="z3-btn z3-btn-dark" disabled={preview.isPending || !cfg.times.length || !cfg.weekdays.length || !cfg.roomId} onClick={() => preview.mutate()} data-testid="grade-preview">Pré-visualizar</button>
-          {!cfg.times.length ? <span className="self-center text-xs text-[var(--z3-text-3)]" data-testid="grade-hint">Selecione ao menos um horário.</span> : !cfg.roomId ? <span className="self-center text-xs text-[var(--z3-text-3)]">Cadastre uma sala em Salas e dispositivos.</span> : null}
+          {!cfg.times.length ? <span className="self-center text-xs text-[var(--z3-text-3)]" data-testid="grade-hint">Selecione ao menos um horário.</span> : !cfg.roomId ? <span className="self-center text-xs text-[var(--z3-text-3)]">Cadastre uma sala em Salas e TVs.</span> : null}
           {canSettings ? <button className="z3-btn z3-btn-ghost" disabled={savePreset.isPending || !cfg.times.length} onClick={() => savePreset.mutate()}><Save size={14} /> Salvar configuração</button> : null}
         </div>
         <ErrorNote error={preview.error ?? create.error ?? savePreset.error} />

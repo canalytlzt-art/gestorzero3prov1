@@ -95,7 +95,7 @@ export function mountYouTube(host: HTMLElement, videoId: string, h: PlayHandlers
   };
 }
 
-/** Teste de vídeo e som do pareamento: resultado legível + evento para o registro. */
+/** Teste de vídeo e som da TV: resultado legível + evento para o registro. */
 export async function testVideoAndSound(host: HTMLElement, videoId: string | null, soundOk: boolean): Promise<string> {
   const sound = soundOk ? 'Som: liberado' : 'Som: bloqueado (toque em "Ativar som")';
   if (!videoId) {

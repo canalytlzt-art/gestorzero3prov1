@@ -206,15 +206,6 @@ export interface Template {
   updatedAt: string;
 }
 
-export interface Device {
-  id: string;
-  roomId: string;
-  name: string;
-  createdAt: string;
-  lastSeenAt: string | null;
-  revokedAt: string | null;
-}
-
 /** Aviso institucional (formato V1.4; avisos antigos são normalizados por normalizeNotice). */
 export type Announcement = import('@workspace/timer-engine').Notice;
 
@@ -359,11 +350,6 @@ export interface TimerBackend {
   deleteTemplate(id: string): Promise<void>;
   getSettings(): Promise<TimerSettings>;
   putSetting(key: keyof TimerSettings, value: unknown): Promise<void>;
-  listDevices(): Promise<Device[]>;
-  revokeDevice(id: string): Promise<void>;
-  claimPairing(code: string, roomId: string, name: string): Promise<{ deviceId: string }>;
-  startPairing(): Promise<{ code: string; expiresAt: string }>;
-  pairingStatus(): Promise<{ paired: boolean; roomId?: string | null; code?: string; expiresAt?: string }>;
   displayToday(roomId?: string): Promise<DisplayToday>;
   /** V1.6: campanhas de imagem/vídeo do dia para a sala + exibições já iniciadas. */
   displayCampaigns(roomId?: string): Promise<DisplayCampaigns>;

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 
-/** Teste de vídeo e som (pareamento e TV pareada): carrega o player sob demanda. */
+/** Teste de vídeo e som da TV: carrega o player sob demanda. */
 export function VideoSoundTest({ videoId, unlockSound, onResult, compact = false }: { videoId: string | null; unlockSound: () => Promise<boolean>; onResult?: (text: string) => void; compact?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<string | null>(null);

@@ -11,13 +11,11 @@ export interface TimerActor {
   email: string | null;
   name: string | null;
   memberId: string | null;
-  /** Apenas para TV: sala vinculada ao dispositivo. */
+  /** Apenas para TV: sala do link aberto. */
   roomId: string | null;
   deviceId: string | null;
 }
 
-export const DEVICE_COOKIE = "z3_device";
-export const PAIRING_COOKIE = "z3_pair";
 const COOKIE_PATH = "/api/timer";
 
 export function parseCookies(header: string | null): Record<string, string> {
@@ -66,19 +64,6 @@ export function randomToken(bytes = 32): string {
   return [...data].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Código curto sem caracteres ambíguos (0/O, 1/I/L). */
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-export function pairingCode(length = 6): string {
-  const data = crypto.getRandomValues(new Uint8Array(length));
-  return [...data].map((byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
-}
-
-export function normalizePairingCode(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const code = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return code.length === 6 && [...code].every((char) => CODE_ALPHABET.includes(char)) ? code : null;
-}
-
 interface MemberRow {
   id: string;
   display_name: string;
@@ -120,25 +105,6 @@ export async function resolveTimerActor(env: WorkerEnv, auth: AuthContext): Prom
   }
   if (!member) return null;
   return { role: member.role, userId: auth.userId, email: auth.email, name: member.display_name, memberId: member.id, roomId: null, deviceId: null };
-}
-
-interface DeviceRow {
-  id: string;
-  room_id: string;
-  name: string;
-}
-
-/** Resolve a TV pelo cookie HttpOnly do dispositivo (somente leitura). */
-export async function resolveDevice(env: WorkerEnv, request: Request): Promise<TimerActor | null> {
-  const token = parseCookies(request.headers.get("cookie"))[DEVICE_COOKIE];
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  const hash = await sha256Hex(token);
-  const device = await env.DB.prepare(
-    "SELECT id, room_id, name FROM timer_devices WHERE token_hash = ? AND revoked_at IS NULL",
-  ).bind(hash).first<DeviceRow>();
-  if (!device) return null;
-  await env.DB.prepare("UPDATE timer_devices SET last_seen_at = ? WHERE id = ?").bind(new Date().toISOString(), device.id).run();
-  return { role: "display", userId: `device:${device.id}`, email: null, name: device.name, memberId: null, roomId: device.room_id, deviceId: device.id };
 }
 
 export function requirePermission(actor: TimerActor, permission: TimerPermission): Response | null {

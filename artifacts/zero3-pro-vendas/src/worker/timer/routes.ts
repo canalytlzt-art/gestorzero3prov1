@@ -24,19 +24,10 @@ import { z } from "zod";
 import { apiError, json, readJson } from "../http";
 import type { AuthContext, WorkerEnv } from "../types";
 import {
-  DEVICE_COOKIE,
-  PAIRING_COOKIE,
   type TimerActor,
   buildCookie,
-  clearCookie,
-  normalizePairingCode,
-  pairingCode,
-  parseCookies,
-  randomToken,
   requirePermission,
-  resolveDevice,
   resolveTimerActor,
-  sha256Hex,
 } from "./access";
 import { INTERNAL_HEADERS } from "./room-do";
 import { handleStudentRequest, routeStudentsStaff, saveStudent } from "./students";
@@ -91,7 +82,6 @@ import {
   getTemplate,
   httpError,
   listClasses,
-  listDevices,
   listMembers,
   listPrograms,
   listRooms,
@@ -107,12 +97,6 @@ import {
   upsertSlot,
   visiblePrograms,
 } from "./store";
-
-const PAIRING_TTL_SEC = 10 * 60;
-/** Códigos pendentes simultâneos (todas as origens) e por origem, dentro da validade de 10 min. */
-export const PAIRING_MAX_ACTIVE = 20;
-export const PAIRING_MAX_PER_ORIGIN = 5;
-const DEVICE_COOKIE_TTL_SEC = 400 * 24 * 60 * 60;
 
 async function body<S extends z.ZodTypeAny>(request: Request, schema: S): Promise<z.output<S>> {
   const parsed = schema.safeParse(await readJson(request));
@@ -163,7 +147,7 @@ async function forwardToRoom(env: WorkerEnv, request: Request, roomId: string, a
 // ============================================================== rotas públicas (TV)
 
 /**
- * Rotas sem sessão Clerk: pareamento e leitura da TV (cookie HttpOnly do dispositivo).
+ * Rotas sem sessão Clerk: webhook do Clerk e leitura da TV por link (cookie HttpOnly da sala).
  * Retorna null para deixar a requisição seguir o fluxo autenticado normal.
  */
 export async function handleTimerPublicRequest(request: Request, env: WorkerEnv, path: string): Promise<Response | null> {
@@ -171,47 +155,6 @@ export async function handleTimerPublicRequest(request: Request, env: WorkerEnv,
 
   // Webhook do Clerk (assinatura Svix verificada; sem sessão).
   if (path === "/timer/webhooks/clerk" && method === "POST") return handleClerkWebhook(request, env);
-
-  if (path === "/timer/pairing/start" && method === "POST") {
-    const code = pairingCode();
-    const secret = randomToken();
-    const now = Date.now();
-    const nowIso = new Date(now).toISOString();
-    await env.DB.prepare("DELETE FROM timer_pairing_codes WHERE expires_at < ?").bind(nowIso).run();
-    // Limite de tentativas: rota pública não pode encher o banco nem permitir varredura de códigos.
-    const origin = request.headers.get("cf-connecting-ip") ?? "local";
-    const originHash = await sha256Hex(`pair:${origin}`);
-    const counts = await env.DB.prepare(
-      "SELECT COUNT(*) AS total, SUM(CASE WHEN origin_hash = ? THEN 1 ELSE 0 END) AS mine FROM timer_pairing_codes WHERE claimed_at IS NULL",
-    ).bind(originHash).first<{ total: number; mine: number | null }>();
-    if ((counts?.total ?? 0) >= PAIRING_MAX_ACTIVE || (counts?.mine ?? 0) >= PAIRING_MAX_PER_ORIGIN) {
-      const response = apiError(429, "Muitos pedidos de pareamento. Aguarde alguns minutos e tente novamente.", "pairing_rate_limited");
-      response.headers.set("retry-after", "120");
-      return response;
-    }
-    await env.DB.prepare("INSERT INTO timer_pairing_codes (code, secret_hash, origin_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
-      .bind(code, await sha256Hex(secret), originHash, new Date(now + PAIRING_TTL_SEC * 1000).toISOString(), nowIso)
-      .run();
-    const response = json({ code, expiresAt: new Date(now + PAIRING_TTL_SEC * 1000).toISOString() }, 201);
-    response.headers.append("set-cookie", buildCookie(PAIRING_COOKIE, secret, request, PAIRING_TTL_SEC));
-    return response;
-  }
-
-  if (path === "/timer/pairing/status" && method === "GET") {
-    const secret = parseCookies(request.headers.get("cookie"))[PAIRING_COOKIE];
-    if (!secret) return apiError(404, "Nenhum pareamento em andamento.", "pairing_missing");
-    const row = await env.DB.prepare("SELECT code, device_id, device_token, expires_at FROM timer_pairing_codes WHERE secret_hash = ?")
-      .bind(await sha256Hex(secret)).first<{ code: string; device_id: string | null; device_token: string | null; expires_at: string }>();
-    if (!row || Date.parse(row.expires_at) < Date.now()) return apiError(410, "Código expirado. Gere um novo código.", "pairing_expired");
-    if (!row.device_id || !row.device_token) return json({ paired: false, code: row.code, expiresAt: row.expires_at });
-    // Entrega o token uma única vez e apaga o registro temporário.
-    await env.DB.prepare("DELETE FROM timer_pairing_codes WHERE code = ?").bind(row.code).run();
-    const device = await env.DB.prepare("SELECT room_id FROM timer_devices WHERE id = ?").bind(row.device_id).first<{ room_id: string }>();
-    const response = json({ paired: true, roomId: device?.room_id ?? null });
-    response.headers.append("set-cookie", buildCookie(DEVICE_COOKIE, row.device_token, request, DEVICE_COOKIE_TTL_SEC));
-    response.headers.append("set-cookie", clearCookie(PAIRING_COOKIE, request));
-    return response;
-  }
 
   // Tela da TV por link fixo: troca o token do fragmento por uma sessão só desta sala (cookie HttpOnly).
   if (path === "/timer/display/link-session" && method === "POST") {
@@ -229,16 +172,13 @@ export async function handleTimerPublicRequest(request: Request, env: WorkerEnv,
   if (path.startsWith("/timer/display/")) {
     const roomParam = new URL(request.url).searchParams.get("room");
     if (roomParam) {
-      // Sessão por link da sala pedida tem precedência sobre pareamento legado de outra sala.
       const link = await resolveLinkSession(env, request, roomParam);
       if (link.kind === "ok") return privateDisplay(await handleDisplay(request, env, path, link.actor, roomParam));
       if (link.kind === "blocked") return linkBlocked(link.problem);
     }
-    const device = await resolveDevice(env, request);
-    if (!device || !device.roomId) return null; // segue para o fluxo Clerk (usuário logado pode ver a TV)
-    // Nunca cair silenciosamente em outra sala: TV pareada em X abrindo ?sala=Y não vê X.
-    if (roomParam && roomParam !== device.roomId) return null;
-    return handleDisplay(request, env, path, device, device.roomId);
+    // Sem sessão de link: segue para o fluxo Clerk (usuário logado do Timer pode ver a TV).
+    // O pareamento por código foi retirado (28/12/2026): a TV abre só pelo link da sala.
+    return null;
   }
   return null;
 }
@@ -325,7 +265,7 @@ async function handleDisplay(request: Request, env: WorkerEnv, path: string, act
     return json({ enabled: true, serverNow: now, roomId, target, notices, sends, displayed });
   }
   if (path === "/timer/display/avatar-log" && request.method === "POST") {
-    // Só a TV pareada confirma "exibido"; usuário logado vendo a tela não gera registro.
+    // Só a TV aberta pelo link confirma "exibido"; usuário logado vendo a tela não gera registro.
     if (!actor.deviceId) return json({ ok: true, logged: false });
     const input = await body(request, z.object({ noticeId: z.string().min(1).max(64), occurrenceKey: z.string().min(1).max(64), event: z.enum(["displayed", "expired", "failed"]), detail: z.string().max(200).nullable().optional() }));
     const n = await getAvatarNotice(env, input.noticeId);
@@ -618,36 +558,6 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     if (seg[3] === "state" && method === "GET") return forwardToRoom(env, request, seg[2], actor, "state");
     if (seg[3] === "command" && method === "POST") return forwardToRoom(env, request, seg[2], actor, "command");
   }
-  if (path === "/timer/devices" && method === "GET") return deny("rooms.manage") ?? json(await listDevices(env));
-  if (seg[1] === "devices" && seg[2] && method === "DELETE") {
-    const denied = deny("rooms.manage");
-    if (denied) return denied;
-    await env.DB.prepare("UPDATE timer_devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").bind(new Date().toISOString(), seg[2]).run();
-    return json({ revoked: true });
-  }
-  if (path === "/timer/pairing/claim" && method === "POST") {
-    const denied = deny("rooms.manage");
-    if (denied) return denied;
-    const input = await body(request, z.object({ code: z.string(), roomId: z.string().min(1).max(64), name: z.string().trim().min(1).max(60) }));
-    const code = normalizePairingCode(input.code);
-    if (!code) return apiError(400, "Código inválido.", "pairing_invalid");
-    const room = await getRoom(env, input.roomId);
-    if (!room) return apiError(404, "Sala não encontrada.", "room_not_found");
-    const row = await env.DB.prepare("SELECT code, device_id, expires_at FROM timer_pairing_codes WHERE code = ?").bind(code).first<{ code: string; device_id: string | null; expires_at: string }>();
-    if (!row || Date.parse(row.expires_at) < Date.now()) return apiError(410, "Código expirado ou inexistente.", "pairing_expired");
-    if (row.device_id) return apiError(409, "Este código já foi utilizado.", "pairing_used");
-    const token = randomToken();
-    const deviceId = newId();
-    const ts = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO timer_devices (id, room_id, name, token_hash, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(deviceId, room.id, input.name, await sha256Hex(token), actor.userId, ts),
-      env.DB.prepare("UPDATE timer_pairing_codes SET device_id = ?, device_token = ?, claimed_at = ? WHERE code = ? AND device_id IS NULL")
-        .bind(deviceId, token, ts, code),
-    ]);
-    return json({ deviceId, roomId: room.id, name: input.name }, 201);
-  }
-
   // ---- TV aberta por usuário logado (qualquer perfil do Timer pode visualizar)
   if (path.startsWith("/timer/display/")) {
     const roomId = url.searchParams.get("room") ?? (await listRooms(env)).find((r) => r.active)?.id;

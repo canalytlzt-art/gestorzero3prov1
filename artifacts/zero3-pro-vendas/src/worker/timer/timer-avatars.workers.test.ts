@@ -2,7 +2,7 @@ import { env as rawEnv } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { routeError } from "../http";
 import type { WorkerEnv } from "../types";
-import { DEVICE_COOKIE, sha256Hex, type TimerActor } from "./access";
+import type { TimerActor } from "./access";
 import { handleTimerPublicRequest, routeTimer } from "./routes";
 
 /** Avisos da TV com avatares: flag, permissão, destino, deduplicação e registro (D1 local, workerd). */
@@ -10,16 +10,19 @@ const env = rawEnv as unknown as WorkerEnv;
 const ORIGIN = "https://zero3.test";
 const admin: TimerActor = { role: "admin", userId: "user_admin", email: "worker-test@example.invalid", name: "Admin", memberId: null, roomId: null, deviceId: null };
 
-type Tv = { deviceId: string; token: string };
-async function pairTv(deviceId: string, roomId: string): Promise<Tv> {
-  const token = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  await env.DB.prepare("INSERT INTO timer_devices (id, room_id, name, token_hash, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(deviceId, roomId, deviceId, await sha256Hex(token), "user_admin", new Date().toISOString()).run();
-  return { deviceId, token };
+type Tv = { roomId: string; cookie: string; deviceId: string };
+/** TV real: aberta pelo link da sala (cookie da sala, mesmo caminho de produção). */
+async function linkTv(roomId: string): Promise<Tv> {
+  const link = await call(admin, "GET", `/timer/rooms/${roomId}/display-link`);
+  const request = new Request(`${ORIGIN}/api/timer/display/link-session`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ room: roomId, token: (link.data as { path: string }).path.split("#tv=")[1] }) });
+  const response = (await handleTimerPublicRequest(request, env, "/timer/display/link-session"))!;
+  const cookie = response.headers.getSetCookie().find((c) => c.startsWith("z3_tvl_"))!.split(";")[0];
+  const screenId = decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1)).split(".")[1];
+  return { roomId, cookie, deviceId: `link:${screenId}` };
 }
-/** TV real: autenticada pelo cookie do dispositivo pareado (mesmo caminho de produção). */
 async function tvCall<T = any>(tv: Tv, method: string, path: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const request = new Request(`${ORIGIN}/api${path}`, { method, headers: { "content-type": "application/json", origin: ORIGIN, cookie: `${DEVICE_COOKIE}=${tv.token}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const url = `${ORIGIN}/api${path}${path.includes("?") ? "&" : "?"}room=${tv.roomId}`;
+  const request = new Request(url, { method, headers: { "content-type": "application/json", origin: ORIGIN, cookie: tv.cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   let response: Response | null;
   try {
     response = await handleTimerPublicRequest(request, env, new URL(request.url).pathname.slice(4));
@@ -47,13 +50,13 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Pa
 const nowHm = () => new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 
 describe("Avisos da TV com avatares", () => {
-  it("flag desligada por padrão; só Gestor administra; TV lê só o seu destino; exibido uma vez por TV; texto sanitizado", async () => {
+  it("flag desligada por padrão; só Gestor administra; TV lê só a sua sala; exibido uma vez por TV; texto sanitizado", async () => {
     const room = (await call(admin, "POST", "/timer/rooms", { name: "Sala Avatares" })).data;
     const room2 = (await call(admin, "POST", "/timer/rooms", { name: "Sala Avatares 2" })).data;
     const coachMember = (await call(admin, "POST", "/timer/members", { email: "coach-av@example.invalid", displayName: "Coach", role: "coach", modality: "CrossFit" })).data;
     const coach: TimerActor = { role: "coach", userId: `user_${coachMember.id}`, email: coachMember.email, name: "Coach", memberId: coachMember.id, roomId: null, deviceId: null };
-    const tv1 = await pairTv("tv-1", room.id);
-    const tv2 = await pairTv("tv-2", room.id);
+    const tv1 = await linkTv(room.id);
+    const tv2 = await linkTv(room.id);
 
     // Flag ausente = desligado: a TV não recebe nada.
     expect((await tvCall(tv1, "GET", `/timer/display/avatar-notices`)).data).toEqual({ enabled: false });
@@ -81,7 +84,8 @@ describe("Avisos da TV com avatares", () => {
 
     const feed1 = (await tvCall(tv1, "GET", `/timer/display/avatar-notices`)).data;
     expect(feed1.enabled).toBe(true);
-    expect(feed1.notices.map((n: { title: string }) => n.title).sort()).toEqual(["Hidratação"]); // nem a da sala 2, nem a da TV 2
+    // A sala é o destino: TV antiga gravada no aviso ("Só TV 2") é ignorada; a da sala 2 não chega.
+    expect(feed1.notices.map((n: { title: string }) => n.title).sort()).toEqual(["Hidratação", "Só TV 2"]);
     expect(feed1.notices[0].text).toBe("<script>alert(1)</script> Bebam água!"); // controle bidi removido; HTML fica como texto literal na TV
     expect(feed1.notices[0].createdByName).toBeNull();
     const feed2 = (await tvCall(tv2, "GET", `/timer/display/avatar-notices`)).data;
@@ -92,9 +96,11 @@ describe("Avisos da TV com avatares", () => {
     const occ = `${base.startDate}T${base.time}`;
     expect((await tvCall(tv1, "POST", `/timer/display/avatar-log`, { noticeId: solo.data.id, occurrenceKey: occ, event: "displayed" })).data.logged).toBe(true);
     expect((await tvCall(tv1, "POST", `/timer/display/avatar-log`, { noticeId: solo.data.id, occurrenceKey: occ, event: "displayed" })).data.logged).toBe(false);
-    expect((await tvCall(tv1, "GET", `/timer/display/avatar-notices`)).data.displayed).toEqual([`${solo.data.id}|${occ}|tv-1`]);
-    // Destino errado: TV 1 não confirma aviso da TV 2 nem da sala 2.
-    expect((await tvCall(tv1, "POST", `/timer/display/avatar-log`, { noticeId: onlyTv2.id, occurrenceKey: occ, event: "displayed" })).status).toBe(404);
+    expect((await tvCall(tv1, "GET", `/timer/display/avatar-notices`)).data.displayed).toEqual([`${solo.data.id}|${occ}|${tv1.deviceId}`]);
+    // Cada TV registra a sua exibição (a TV 2 não herda a da TV 1).
+    expect((await tvCall(tv2, "GET", `/timer/display/avatar-notices`)).data.displayed).toEqual([]);
+    // Destino errado: TV 1 não confirma aviso da sala 2.
+    expect((await tvCall(tv1, "POST", `/timer/display/avatar-log`, { noticeId: onlyTv2.id, occurrenceKey: occ, event: "displayed" })).status).toBe(200);
     expect((await tvCall(tv1, "POST", `/timer/display/avatar-log`, { noticeId: duo.id, occurrenceKey: occ, event: "displayed" })).status).toBe(404);
     // Usuário logado vendo a TV não gera "exibido".
     expect((await call(admin, "POST", `/timer/display/avatar-log`, { noticeId: solo.data.id, occurrenceKey: occ, event: "displayed" })).data.logged).toBe(false);
@@ -123,7 +129,7 @@ describe("Avisos da TV com avatares", () => {
     // Registro com ator; nenhum token.
     const log = (await call(admin, "GET", `/timer/avatar-notices/${solo.data.id}/log`)).data as { event: string; actorKind: string; deviceId: string | null }[];
     expect(log.map((l) => l.event).sort()).toEqual(["created", "displayed", "ended", "paused", "scheduled"]);
-    expect(log.find((l) => l.event === "displayed")).toMatchObject({ actorKind: "device", deviceId: "tv-1" });
+    expect(log.find((l) => l.event === "displayed")).toMatchObject({ actorKind: "device", deviceId: tv1.deviceId });
     expect(JSON.stringify(log)).not.toMatch(/token/i);
 
     // Rollback por flag: desligar some com tudo da TV na hora.

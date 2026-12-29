@@ -248,10 +248,13 @@ export function displayStatus(n: AvatarNotice, nowMs: number): AvatarNoticeStatu
 /** Chave de exibição por destino (dedup de retry/reconexão/reload). */
 export const deliveryKey = (noticeId: string, occurrenceKey: string, target: string) => `${noticeId}|${occurrenceKey}|${target}`;
 
-export function targetsDevice(n: Pick<AvatarNotice, "rooms" | "devices">, roomId: string, deviceId: string | null): boolean {
-  if (n.rooms.length && !n.rooms.includes(roomId)) return false;
-  if (n.devices.length && (!deviceId || !n.devices.includes(deviceId))) return false;
-  return true;
+/**
+ * Destino do aviso: a sala. A TV abre só pelo link da sala (o pareamento por código e a escolha de
+ * TVs pareadas foram retirados em 28/12/2026), então `devices` gravado em avisos antigos é ignorado:
+ * todas as TVs abertas com o link da sala recebem.
+ */
+export function targetsDevice(n: Pick<AvatarNotice, "rooms" | "devices">, roomId: string, _deviceId: string | null): boolean {
+  return !n.rooms.length || n.rooms.includes(roomId);
 }
 
 // ------------------------------------------------------------------ janela da aula

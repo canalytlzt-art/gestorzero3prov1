@@ -93,12 +93,12 @@ describe("Avatares — agenda, janela e fila", () => {
     assert.deepEqual(avatarQueue(list, [], { ...base, nowMs: at("2026-12-09", "10:12") }), [], "expirado");
   });
 
-  it("destino: sala e TV específicas; destino errado não recebe", () => {
+  it("destino: a sala (TVs abertas pelo link da sala); TV antiga gravada no aviso é ignorada", () => {
     const n = notice("d", { rooms: ["sala-1"], devices: ["tv-9"] });
     const now = at("2026-12-09", "10:00", "30");
-    assert.equal(avatarQueue([n], [], { ...base, nowMs: now }).length, 0);
-    assert.equal(avatarQueue([n], [], { ...base, deviceId: "tv-9", target: "tv-9", nowMs: now }).length, 1);
-    assert.equal(avatarQueue([n], [], { ...base, roomId: "sala-2", deviceId: "tv-9", target: "tv-9", nowMs: now }).length, 0);
+    assert.equal(avatarQueue([n], [], { ...base, nowMs: now }).length, 1);
+    assert.equal(avatarQueue([n], [], { ...base, deviceId: "link:abc", target: "link:abc", nowMs: now }).length, 1);
+    assert.equal(avatarQueue([n], [], { ...base, roomId: "sala-2", deviceId: "link:abc", target: "link:abc", nowMs: now }).length, 0);
   });
 
   it("envio imediato: ocorrência própria (replay), vale para rascunho e respeita o destino conferido", () => {

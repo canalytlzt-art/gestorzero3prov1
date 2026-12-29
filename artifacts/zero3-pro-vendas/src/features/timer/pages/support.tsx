@@ -66,7 +66,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'tv', title: 'TV da sala', status: 'experimental', icon: <Monitor size={18} />,
-    steps: ['Em Salas e dispositivos, gere o código de pareamento e abra /tv no navegador da TV.', 'Sem aula carregada, a TV fica em espera mostrando a próxima aula.', 'Se a conexão cair, a TV indica "conexão perdida" (diferente de "sem aula") e reconecta sozinha.'],
+    steps: ['Em Salas e TVs, toque em Tela da TV → Copiar link e cole o link no navegador da TV (sem login e sem código).', 'Sem aula carregada, a TV fica em espera mostrando a próxima aula.', 'Se a conexão cair, a TV indica "conexão perdida" (diferente de "sem aula") e reconecta sozinha.'],
     note: 'Sincronização em tempo real validada localmente; pendente validação no Cloudflare real (Durable Objects).',
   },
   {
@@ -85,7 +85,7 @@ const TOPICS: Topic[] = [
   },
   {
     id: 'config', title: 'Salas, perfis e permissões', status: 'available', icon: <Settings2 size={18} />,
-    steps: ['Administrativo: profissionais, perfis (Administrador, Head Coach, Coach) e mensagem institucional.', 'Salas e dispositivos: salas independentes, cada uma com sua sessão e sua TV.'],
+    steps: ['Administrativo: profissionais, perfis (Administrador, Head Coach, Coach) e mensagem institucional.', 'Salas e TVs: salas independentes, cada uma com sua sessão e o link da sua TV.'],
   },
   {
     id: 'integracoes', title: 'Integração com sistemas de check-in externos', status: 'planned', icon: <Bell size={18} />,
@@ -137,7 +137,7 @@ export function SupportPage() {
 
 export const CONFIG_AREAS: Array<{ path: string; label: string; hint: string; icon: React.ReactNode; testId: string }> = [
   { path: '/admin', label: 'Administrativo', hint: 'Profissionais, perfis e mensagem institucional', icon: <Settings2 size={20} />, testId: 'config-admin' },
-  { path: '/salas', label: 'Salas e dispositivos', hint: 'Salas independentes, TVs e pareamento', icon: <Monitor size={20} />, testId: 'config-rooms' },
+  { path: '/salas', label: 'Salas e TVs', hint: 'Salas, grade e o link da TV de cada sala', icon: <Monitor size={20} />, testId: 'config-rooms' },
   { path: '/audio', label: 'Áudio', hint: 'Volume e sinais sonoros', icon: <Volume2 size={20} />, testId: 'config-audio' },
   { path: '/biblioteca', label: 'Biblioteca', hint: 'Modelos reutilizáveis de treinos e aulas', icon: <Library size={20} />, testId: 'config-library' },
   { path: '/avisos', label: 'Avisos institucionais e TV', hint: 'Mensagens na TV sem interromper o treino', icon: <Bell size={20} />, testId: 'config-notices' },

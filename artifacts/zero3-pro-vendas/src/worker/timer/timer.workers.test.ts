@@ -175,47 +175,34 @@ describe("Timer — programação, aulas e permissões (D1 local)", () => {
   });
 });
 
-describe("Timer — pareamento e TV (D1 local)", () => {
-  it("TV pareada recebe somente conteúdo publicado e sem notas privadas", async () => {
+describe("Timer — TV pelo link da sala (D1 local)", () => {
+  it("TV pelo link recebe somente conteúdo publicado e sem notas privadas; o código de pareamento não existe mais", async () => {
     const date = "2027-01-11";
     const { room } = await setup(date);
+    // Pareamento por código retirado (28/12/2026): as rotas antigas não criam código nem TV.
     const start = await SELF.fetch(`${ORIGIN}/api/timer/pairing/start`, { method: "POST" });
-    expect(start.status).toBe(201);
-    const { code } = (await start.json()) as { code: string };
-    const pairCookie = start.headers.get("set-cookie")!.split(";")[0];
-    const pending = await SELF.fetch(`${ORIGIN}/api/timer/pairing/status`, { headers: { cookie: pairCookie } });
-    expect(((await pending.json()) as { paired: boolean }).paired).toBe(false);
-    const claim = await call(admin, "POST", "/timer/pairing/claim", { code, roomId: room.id, name: "TV Box" });
-    expect(claim.status).toBe(201);
-    expect((await call(admin, "POST", "/timer/pairing/claim", { code, roomId: room.id, name: "TV 2" })).status).toBe(409);
-    const paired = await SELF.fetch(`${ORIGIN}/api/timer/pairing/status`, { headers: { cookie: pairCookie } });
-    const deviceCookie = paired.headers.getSetCookie().find((c) => c.startsWith("z3_device="))!.split(";")[0];
-    expect(deviceCookie).toMatch(/^z3_device=[a-f0-9]{64}$/);
-    // O token é entregue uma única vez.
-    expect((await SELF.fetch(`${ORIGIN}/api/timer/pairing/status`, { headers: { cookie: pairCookie } })).status).not.toBe(200);
-    const today = (await (await SELF.fetch(`${ORIGIN}/api/timer/display/today`, { headers: { cookie: deviceCookie } })).json()) as { room: { id: string }; classes: unknown[] };
+    expect(start.status).not.toBe(201);
+    expect(start.headers.get("set-cookie") ?? "").not.toContain("z3_pair");
+    expect((await call(admin, "POST", "/timer/pairing/claim", { code: "ABC234", roomId: room.id, name: "TV" })).status).toBe(404);
+    expect((await call(admin, "GET", "/timer/devices")).status).toBe(404);
+    // Cookie de TV pareada antiga não abre mais nada.
+    expect((await SELF.fetch(`${ORIGIN}/api/timer/display/today`, { headers: { cookie: `z3_device=${"a".repeat(64)}` } })).status).toBe(401);
+
+    const link = await call(admin, "GET", `/timer/rooms/${room.id}/display-link`);
+    const session = await SELF.fetch(`${ORIGIN}/api/timer/display/link-session`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ room: room.id, token: link.data.path.split("#tv=")[1] }) });
+    expect(session.status).toBe(200);
+    const tvCookie = session.headers.getSetCookie().find((c) => c.startsWith("z3_tvl_"))!.split(";")[0];
+    const today = (await (await SELF.fetch(`${ORIGIN}/api/timer/display/today?room=${room.id}`, { headers: { cookie: tvCookie } })).json()) as { room: { id: string }; classes: unknown[] };
     expect(today.room.id).toBe(room.id);
     expect(JSON.stringify(today)).not.toContain("PRIVADO-");
-    // TV não acessa rotas administrativas mesmo com o cookie do dispositivo.
-    expect((await SELF.fetch(`${ORIGIN}/api/timer/programs?from=${date}&to=${date}`, { headers: { cookie: deviceCookie } })).status).toBe(401);
-    // Revogação.
-    await call(admin, "DELETE", `/timer/devices/${claim.data.deviceId}`);
-    expect((await SELF.fetch(`${ORIGIN}/api/timer/display/today`, { headers: { cookie: deviceCookie } })).status).toBe(401);
-  });
-});
-
-describe("Timer — limite de pareamento", () => {
-  it("limita códigos pendentes por origem sem bloquear outras origens", async () => {
-    const start = (ip: string) => SELF.fetch(`${ORIGIN}/api/timer/pairing/start`, { method: "POST", headers: { "cf-connecting-ip": ip } });
-    for (let i = 0; i < 5; i += 1) expect((await start("203.0.113.7")).status).toBe(201);
-    const limited = await start("203.0.113.7");
-    expect(limited.status).toBe(429);
-    expect(limited.headers.get("retry-after")).toBe("120");
-    expect(((await limited.json()) as { code: string }).code).toBe("pairing_rate_limited");
-    expect((await start("198.51.100.9")).status).toBe(201);
-    // O IP não é armazenado em claro.
-    const stored = await env.DB.prepare("SELECT origin_hash FROM timer_pairing_codes WHERE origin_hash IS NOT NULL").all<{ origin_hash: string }>();
-    expect(JSON.stringify(stored.results)).not.toContain("203.0.113.7");
+    // TV não acessa rotas administrativas mesmo com o cookie da sala.
+    expect((await SELF.fetch(`${ORIGIN}/api/timer/programs?from=${date}&to=${date}`, { headers: { cookie: tvCookie } })).status).toBe(401);
+    // Desativar bloqueia; ativar de novo libera a MESMA TV sem colar o link outra vez.
+    await call(admin, "POST", `/timer/rooms/${room.id}/display-link/active`, { active: false });
+    const off = await SELF.fetch(`${ORIGIN}/api/timer/display/today?room=${room.id}`, { headers: { cookie: tvCookie } });
+    expect([off.status, ((await off.json()) as { code: string }).code]).toEqual([403, "display_link_disabled"]);
+    await call(admin, "POST", `/timer/rooms/${room.id}/display-link/active`, { active: true });
+    expect((await SELF.fetch(`${ORIGIN}/api/timer/display/today?room=${room.id}`, { headers: { cookie: tvCookie } })).status).toBe(200);
   });
 });
 

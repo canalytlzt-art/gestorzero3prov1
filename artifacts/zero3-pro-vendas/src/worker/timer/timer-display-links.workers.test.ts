@@ -2,7 +2,7 @@ import { env as rawEnv } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { routeError } from "../http";
 import type { WorkerEnv } from "../types";
-import { DEVICE_COOKIE, sha256Hex, type TimerActor } from "./access";
+import type { TimerActor } from "./access";
 import { linkCookieName } from "./display-links";
 import { handleTimerPublicRequest, routeTimer } from "./routes";
 
@@ -106,17 +106,12 @@ describe("Tela da TV por link fixo", () => {
     expect([todayA.status, todayA.data.room.id, todayB.data.room.id]).toEqual([200, A.id, B.id]);
     expect(todayA.headers.get("referrer-policy")).toBe("no-referrer");
 
-    // TV com pareamento legado da sala B abrindo o link da A: mostra A, nunca B.
-    const token = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    await env.DB.prepare("INSERT INTO timer_devices (id, room_id, name, token_hash, created_by, created_at) VALUES ('tv-legado-b', ?, 'TV B', ?, 'user_admin', ?)").bind(B.id, await sha256Hex(token), new Date().toISOString()).run();
-    const legacy = new Browser();
-    legacy.jar.set(DEVICE_COOKIE, token);
-    // Sem link da A: legado pedindo ?room=A não recebe B (segue para login).
-    expect((await legacy.pub("GET", `/timer/display/today?room=${A.id}`)).response).toBeNull();
-    // Legado sem sala na URL continua funcionando como antes.
-    expect((await legacy.pub("GET", "/timer/display/today")).data.room.id).toBe(B.id);
-    await legacy.pub("POST", "/timer/display/link-session", { room: A.id, token: tA });
-    expect((await legacy.pub("GET", `/timer/display/today?room=${A.id}`)).data.room.id).toBe(A.id);
+    // Navegador sem link (ou com cookie de TV pareada antiga): segue para o login, nunca mostra outra sala.
+    const stranger = new Browser();
+    stranger.jar.set("z3_device", "a".repeat(64));
+    expect((await stranger.pub("GET", `/timer/display/today?room=${A.id}`)).response).toBeNull();
+    expect((await stranger.pub("GET", "/timer/display/today")).response).toBeNull();
+    expect((await stranger.pub("POST", "/timer/pairing/start")).response).toBeNull();
 
     // Somente leitura: comando pela TV não existe nas rotas públicas.
     expect((await tv.pub("POST", `/timer/rooms/${A.id}/command`, { commandId: "x" })).response).toBeNull();
@@ -185,7 +180,7 @@ describe("Tela da TV por link fixo", () => {
     expect((await tv.pub("GET", `/timer/display/ws?room=${A.id}`, undefined, { upgrade: "websocket" })).data.code).toBe("display_link_disabled");
   });
 
-  it("avisos: alvo individual de TV pareada não vira transmissão para TV por link; link confirma exibição", async () => {
+  it("avisos: o destino é a sala (TV antiga gravada no aviso é ignorada); outra sala não recebe; link confirma exibição", async () => {
     const A = (await call(admin, "POST", "/timer/rooms", { name: "Sala avisos link" })).data;
     const t = tokenOf((await call(admin, "GET", `/timer/rooms/${A.id}/display-link`)).data.path);
     const tv = new Browser();
@@ -196,8 +191,10 @@ describe("Tela da TV por link fixo", () => {
     const base = { text: "Aviso de teste", startDate: date, time, windows: ["free"], rooms: [A.id], status: "scheduled" };
     const sala = (await call(admin, "POST", "/timer/avatar-notices", { ...base, title: "Sala" })).data;
     await call(admin, "POST", "/timer/avatar-notices", { ...base, title: "Só TV pareada", devices: ["tv-pareada-x"] });
+    const B = (await call(admin, "POST", "/timer/rooms", { name: "Outra sala avisos" })).data;
+    await call(admin, "POST", "/timer/avatar-notices", { ...base, title: "Outra sala", rooms: [B.id] });
     const feed = (await tv.pub("GET", `/timer/display/avatar-notices?room=${A.id}`)).data;
-    expect(feed.notices.map((n: { title: string }) => n.title)).toEqual(["Sala"]);
+    expect(feed.notices.map((n: { title: string }) => n.title).sort()).toEqual(["Sala", "Só TV pareada"]);
     expect(feed.target).toMatch(/^link:[a-f0-9]{16}$/);
     const occ = `${date}T${time}`;
     expect((await tv.pub("POST", `/timer/display/avatar-log?room=${A.id}`, { noticeId: sala.id, occurrenceKey: occ, event: "displayed" })).data.logged).toBe(true);

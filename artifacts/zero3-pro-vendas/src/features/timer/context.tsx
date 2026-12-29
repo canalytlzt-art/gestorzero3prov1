@@ -33,7 +33,6 @@ export const timerKeys = {
   members: (kind: string) => ['timer', kind, 'members'] as const,
   templates: (kind: string) => ['timer', kind, 'templates'] as const,
   settings: (kind: string) => ['timer', kind, 'settings'] as const,
-  devices: (kind: string) => ['timer', kind, 'devices'] as const,
   all: (kind: string) => ['timer', kind] as const,
 };
 
