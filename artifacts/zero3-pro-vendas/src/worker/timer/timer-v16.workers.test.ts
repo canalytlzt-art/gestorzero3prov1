@@ -4,6 +4,7 @@ import { routeError } from "../http";
 import type { WorkerEnv } from "../types";
 import type { TimerActor } from "./access";
 import { routeTimer } from "./routes";
+import { resolveTiktokShortLink } from "./campaigns-store";
 
 /** Testes de integração da V1.6 (D1 local, workerd). Nada remoto. */
 const env = rawEnv as unknown as WorkerEnv;
@@ -184,5 +185,56 @@ describe("V1.6 — campanhas na TV", () => {
     expect((await call(admin, "GET", `/timer/display/campaigns?room=${room.id}`)).data.campaigns).toHaveLength(0);
     const log = (await call(admin, "GET", `/timer/campaigns/${img.data.id}/log`)).data;
     expect(log[0].event).toBe("start");
+  });
+});
+
+describe("Campanhas com vídeo do TikTok e do Instagram (28/12/2026)", () => {
+  it("grava TikTok e Instagram (com a migration 0022), mostra na TV, edita trocando a plataforma e reconhece o link", async () => {
+    const room = (await call(admin, "POST", "/timer/rooms", { name: "Sala social" })).data;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    const base = { date: today, startTime: "00:00", endTime: "23:59", rooms: [room.id] };
+    const tt = await call(admin, "POST", "/timer/campaigns", { ...base, title: "Desafio no TikTok", kind: "tiktok", videoId: "7301234567890123456", videoUrl: "https://www.tiktok.com/@zero3/video/7301234567890123456", durationSec: null });
+    expect(tt.status).toBe(201);
+    expect(tt.data).toMatchObject({ kind: "tiktok", videoId: "7301234567890123456", youtubeId: null, durationSec: null });
+    const ig = await call(admin, "POST", "/timer/campaigns", { ...base, title: "Reel da turma", kind: "instagram", videoId: "C9xYz_AbCdE", videoUrl: "https://www.instagram.com/reel/C9xYz_AbCdE/", durationSec: 3600 });
+    expect(ig.status).toBe(201);
+    expect(ig.data).toMatchObject({ kind: "instagram", videoId: "C9xYz_AbCdE", durationSec: 3600 });
+    // Instagram sem tempo na tela e TikTok com ID inválido: recusados.
+    expect((await call(admin, "POST", "/timer/campaigns", { ...base, title: "x", kind: "instagram", videoId: "C9xYz_AbCdE", durationSec: null })).status).toBe(400);
+    expect((await call(admin, "POST", "/timer/campaigns", { ...base, title: "x", kind: "tiktok", videoId: "abc", durationSec: 15 })).status).toBe(400);
+
+    const tv = (await call(admin, "GET", `/timer/display/campaigns?room=${room.id}`)).data;
+    expect(tv.campaigns.map((c: { kind: string; videoId: string }) => [c.kind, c.videoId])).toEqual([["tiktok", "7301234567890123456"], ["instagram", "C9xYz_AbCdE"]]);
+    // Lista do Gestor (sem a imagem) também traz a plataforma.
+    const list = (await call(admin, "GET", `/timer/campaigns?from=${today}&to=${today}`)).data as Array<{ id: string; kind: string }>;
+    expect(list.find((c) => c.id === tt.data.id)?.kind).toBe("tiktok");
+
+    // Edição troca TikTok por YouTube (e volta): colunas da plataforma acompanham.
+    const toYt = await call(admin, "PATCH", `/timer/campaigns/${tt.data.id}`, { ...base, title: "Agora no YouTube", kind: "youtube", youtubeId: "dQw4w9WgXcQ", videoUrl: "https://youtu.be/dQw4w9WgXcQ", durationSec: 20, expectedRevision: 1 });
+    expect(toYt.status).toBe(200);
+    expect(toYt.data).toMatchObject({ kind: "youtube", youtubeId: "dQw4w9WgXcQ", videoId: null, durationSec: 20 });
+
+    // Reconhecimento do link no servidor.
+    expect((await call(admin, "POST", "/timer/campaigns/resolve-link", { link: "https://www.instagram.com/reel/C9xYz_AbCdE/?igsh=x" })).data).toEqual({ kind: "instagram", id: "C9xYz_AbCdE" });
+    expect((await call(admin, "POST", "/timer/campaigns/resolve-link", { link: "https://www.tiktok.com/@z/video/7301234567890123456" })).data).toEqual({ kind: "tiktok", id: "7301234567890123456" });
+    expect((await call(admin, "POST", "/timer/campaigns/resolve-link", { link: "https://vimeo.com/1" })).status).toBe(400);
+    const { asBruno } = await setup("social");
+    expect((await call(asBruno, "POST", "/timer/campaigns/resolve-link", { link: "https://youtu.be/dQw4w9WgXcQ" })).status).toBe(403);
+  });
+
+  it("link curto do TikTok: segue o redirecionamento só dentro do tiktok.com", async () => {
+    const hops: string[] = [];
+    const fake = (map: Record<string, string>) => (async (input: RequestInfo | URL) => {
+      const u = String(input);
+      hops.push(u);
+      return new Response(null, { status: 301, headers: map[u] ? { location: map[u] } : {} });
+    }) as typeof fetch;
+    const ok = await resolveTiktokShortLink("https://vm.tiktok.com/ZMabc123/", fake({ "https://vm.tiktok.com/ZMabc123/": "https://www.tiktok.com/@zero3/video/7301234567890123456?_r=1" }));
+    expect(ok).toBe("7301234567890123456");
+    // Redirecionamento para fora do TikTok: para sem buscar o outro endereço.
+    hops.length = 0;
+    expect(await resolveTiktokShortLink("vm.tiktok.com/ZMevil/", fake({ "https://vm.tiktok.com/ZMevil/": "http://169.254.169.254/latest" }))).toBeNull();
+    expect(hops).toEqual(["https://vm.tiktok.com/ZMevil/"]);
+    expect(await resolveTiktokShortLink("https://example.com/ZM1", fake({}))).toBeNull();
   });
 });

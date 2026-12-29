@@ -360,6 +360,8 @@ export interface TimerBackend {
   updateCampaign(id: string, expectedRevision: number, input: import('@workspace/timer-engine').CampaignInput): Promise<import('@workspace/timer-engine').Campaign>;
   cancelCampaign(id: string): Promise<import('@workspace/timer-engine').Campaign>;
   campaignLog(id: string): Promise<CampaignLogEntry[]>;
+  /** Reconhece o link de vídeo (YouTube, TikTok, Instagram); link curto do TikTok é resolvido no servidor. */
+  resolveVideoLink(link: string): Promise<{ kind: 'youtube' | 'tiktok' | 'instagram'; id: string }>;
   // Tela da TV por link fixo (troca do token do fragmento e administração por sala)
   exchangeDisplayLink(roomId: string, token: string): Promise<{ ok: true; roomId: string; roomName: string }>;
   getDisplayLink(roomId: string): Promise<DisplayLinkView>;

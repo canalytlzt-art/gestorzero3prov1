@@ -26,6 +26,7 @@ import {
   zonedParts,
   type Campaign,
   campaignInputSchema,
+  detectVideoLink,
   type AvatarNotice,
   type Occurrence,
   avatarNoticeInputSchema,
@@ -944,6 +945,12 @@ export function createDemoTimerBackend(): TimerBackend {
       const db = load();
       const room = (DEMO_ROOMS.find((r) => r.id === roomId) ?? DEMO_ROOM).id;
       save({ ...db, campaignLog: [...(db.campaignLog ?? []), { campaignId: entry.campaignId, roomId: room, deviceId: 'demo-tv', event: entry.event, detail: entry.detail ?? null, createdAt: new Date().toISOString(), playKey: playKey(entry.campaignId, room) }].slice(-500) });
+    },
+    resolveVideoLink: async (link) => {
+      const found = detectVideoLink(link);
+      if (!found) return fail(400, 'Link não reconhecido. Use um link de vídeo do YouTube, do TikTok ou do Instagram.', 'unsupported_link');
+      if (found.short) return fail(422, 'Na demonstração o link curto do TikTok não é aberto. Abra o vídeo no TikTok e copie o link completo.', 'tiktok_short_unresolved');
+      return delay({ kind: found.kind, id: found.id });
     },
     listCampaigns: async () => {
       require('settings.manage');

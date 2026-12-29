@@ -124,6 +124,7 @@ export function createHttpTimerBackend(): TimerBackend {
     updateCampaign: (id, expectedRevision, input) => request('PATCH', `/timer/campaigns/${id}`, { ...input, expectedRevision }),
     cancelCampaign: (id) => request('POST', `/timer/campaigns/${id}/cancel`),
     campaignLog: (id) => request('GET', `/timer/campaigns/${id}/log`),
+    resolveVideoLink: (link) => request('POST', '/timer/campaigns/resolve-link', { link }),
     exchangeDisplayLink: (roomId, token) => request('POST', '/timer/display/link-session', { room: roomId, token }),
     getDisplayLink: (roomId) => request('GET', `/timer/rooms/${encodeURIComponent(roomId)}/display-link`),
     setDisplayLinkActive: (roomId, active) => request('POST', `/timer/rooms/${encodeURIComponent(roomId)}/display-link/active`, { active }),

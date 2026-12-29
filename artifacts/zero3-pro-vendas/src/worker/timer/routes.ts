@@ -15,6 +15,8 @@ import {
   addDays,
   CAMPAIGN_LOG_EVENTS,
   campaignInputSchema,
+  CAMPAIGN_KIND_LABELS,
+  detectVideoLink,
   avatarNoticeInputSchema,
   displayStatus,
   sanitizeNoticeText,
@@ -34,7 +36,7 @@ import { handleStudentRequest, routeStudentsStaff, saveStudent } from "./student
 import { buildBriefingPdf } from "./briefing";
 import { type LinkProblem, ensureDisplayLink, getDisplayLink, issueLinkSession, LINK_SESSION_TTL_SEC, linkKeyAvailable, linkPath, resolveLinkSession, revokeLinkSockets, rotateDisplayLink, setDisplayLinkActive, verifyLinkToken } from "./display-links";
 import { avatarLog, avatarNoticesEnabled, createAvatarNotice, createAvatarSend, displayedKeys, getAvatarNotice, listAvatarNotices, liveAvatarNotices, logAvatar, pendingAvatarSends, setAvatarNoticeStatus, updateAvatarNotice } from "./avatar-notices-store";
-import { campaignLog, cancelCampaign, createCampaign, getCampaign, imageMagicOk, listCampaigns, logCampaign, playedKeys, updateCampaign } from "./campaigns-store";
+import { campaignLog, cancelCampaign, createCampaign, getCampaign, imageMagicOk, listCampaigns, logCampaign, playedKeys, resolveTiktokShortLink, updateCampaign } from "./campaigns-store";
 import {
   approveAccessRequest,
   dismissAccessRequest,
@@ -807,8 +809,20 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       const bad = checkImage(input);
       if (bad) return bad;
       const created = await createCampaign(env, input, { id: actor.userId, name: actor.name });
-      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: null, classDate: input.date, classIds: [], action: "campaign.create", summary: `Campanha "${input.title}" (${input.kind === "image" ? "imagem" : "YouTube"}) agendada para ${input.date} ${input.startTime}–${input.endTime}` });
+      await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: null, classDate: input.date, classIds: [], action: "campaign.create", summary: `Campanha "${input.title}" (${CAMPAIGN_KIND_LABELS[input.kind]}) agendada para ${input.date} ${input.startTime}–${input.endTime}` });
       return json(created, 201);
+    }
+    // Reconhece o link do vídeo (YouTube, TikTok, Instagram). Link curto do TikTok é resolvido aqui.
+    if (path === "/timer/campaigns/resolve-link" && method === "POST") {
+      const { link } = await body(request, z.object({ link: z.string().trim().min(1).max(300) }));
+      const found = detectVideoLink(link);
+      if (!found) return apiError(400, "Link não reconhecido. Use um link de vídeo do YouTube, do TikTok ou do Instagram.", "unsupported_link");
+      if (found.short) {
+        const id = await resolveTiktokShortLink(link);
+        if (!id) return apiError(422, "Não foi possível abrir o link curto do TikTok. Abra o vídeo no TikTok e copie o link completo.", "tiktok_short_unresolved");
+        return json({ kind: "tiktok", id });
+      }
+      return json({ kind: found.kind, id: found.id });
     }
     const c = seg[2] ? await getCampaign(env, seg[2]) : null;
     if (!c) return apiError(404, "Campanha não encontrada.", "campaign_not_found");

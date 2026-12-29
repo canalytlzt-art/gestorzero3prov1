@@ -70,8 +70,9 @@ export function useCampaigns(roomParam: string | undefined, roomId: string | nul
       const live = campaigns.find((c) => c.id === cur.campaign.id);
       if (!live) return finish('cancelled', 'Cancelada no Gestor durante a exibição');
       if (now >= campaignWindow(live).endMs) return finish('cut_by_window', 'Fim da janela');
-      // Imagem: duração definida; vídeo com duração definida também encerra no tempo (senão, no fim do vídeo).
-      if ((live.kind === 'image' || live.durationSec) && now >= plannedEndMs(live, cur.startedMs)) return finish('end', live.kind === 'youtube' ? 'Duração definida atingida' : null);
+      // Imagem e Instagram: sempre pelo tempo escolhido; vídeo com duração definida também (repete até
+      // acabar). Vídeo "até o fim" encerra quando o player avisa que terminou.
+      if ((live.kind === 'image' || live.kind === 'instagram' || live.durationSec) && now >= plannedEndMs(live, cur.startedMs)) return finish('end', live.kind === 'image' ? null : 'Duração definida atingida');
       if (!campaignAllowedNow(live, pos)) return finish('end', 'Interrompida: treino em andamento');
       return;
     }

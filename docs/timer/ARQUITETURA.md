@@ -4,10 +4,10 @@
 ```
 Celular (Central de Comando) ──┐  WebSocket (cookie Clerk)          ┌── D1 (programação, aulas, grade,
 Computador (Gestor)  ──────────┼──► Worker /api/timer/* ──► DO TimerRoom ┤    perfis, TVs, biblioteca, sessões)
-TV (modo TV)  ─────────────────┘  WebSocket (cookie z3_device)      └── storage do DO (estado ao vivo)
+TV (modo TV)  ─────────────────┘  WebSocket (sessão do link da sala) └── storage do DO (estado ao vivo)
 ```
 - **Motor puro** (`lib/timer-engine`): modelo de blocos, linha do tempo, máquina de estados, avisos, sala autoritativa, protocolo, permissões, agenda (America/Sao_Paulo), interpretador de WOD e catálogo de movimentos. Sem React/DOM/Workers; testado com relógio controlado.
-- **Worker** (`src/worker/timer`): `routes.ts` (REST + encaminhamento ao DO), `access.ts` (perfis, cookies, pareamento), `store.ts` (SQL D1), `room-do.ts` (Durable Object), `runtime-types.ts`.
+- **Worker** (`src/worker/timer`): `routes.ts` (REST + encaminhamento ao DO), `access.ts` (perfis e cookies), `display-links.ts` (link fixo da TV por sala), `store.ts` (SQL D1), `room-do.ts` (Durable Object), `runtime-types.ts`.
 - **UI** (`src/features/timer`): `TimerBackend` (HTTP ou demo), hooks de sala/relógio (`live/`), áudio Web Audio (`audio/`), páginas, palco da TV, editor de blocos, música abstrata.
 
 ## Fluxo de uma aula
@@ -36,10 +36,10 @@ SQLite-backed (disponível no plano Free), WebSocket Hibernation (`acceptWebSock
 | Administrador | allowlist `ZERO3_ALLOWED_EMAILS` (existente) | tudo do Timer + módulos atuais |
 | Head Coach | `timer_members.role=head_coach` | programar, publicar, modelos, atribuir aulas, assumir sessões |
 | Coach | `timer_members.role=coach` | ver publicadas, adaptar/operar a própria aula, cronômetro rápido, biblioteca própria |
-| TV | dispositivo pareado | somente leitura de conteúdo público da sua sala |
+| TV | link fixo da sala (`/tv?sala=…#tv=…`, trocado por sessão HttpOnly; desativar/trocar no Gestor) | somente leitura de conteúdo público da sua sala |
 
 ## Modelo de dados (migration 0009, aditiva)
-`timer_members`, `timer_rooms`, `timer_class_slots` (grade), `timer_programs` (programação diária, `revision`), `timer_class_instances` (aula: `override_json`, `started_snapshot_json`, `revision`, único por slot+data), `timer_sessions`, `timer_templates` (biblioteca opcional), `timer_devices` (hash do token), `timer_pairing_codes`, `timer_settings`.
+`timer_members`, `timer_rooms`, `timer_class_slots` (grade), `timer_programs` (programação diária, `revision`), `timer_class_instances` (aula: `override_json`, `started_snapshot_json`, `revision`, único por slot+data), `timer_sessions`, `timer_templates` (biblioteca opcional), `timer_devices` e `timer_pairing_codes` (do pareamento por código, retirado em 28/12/2026; tabelas mantidas porque as migrations são só aditivas), `timer_settings`. Link da TV: `timer_display_links` (migration 0016).
 Concorrência otimista por `revision`; exclusão/edição de uma aula nunca toca outras aulas.
 
 ## Integrações futuras (contratos, não implementadas)

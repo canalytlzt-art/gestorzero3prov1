@@ -38,10 +38,12 @@
 Testes novos: conversor de CSS legado (5), conexão da TV com rede e relógio simulados (5), autorrecuperação (6), regra do calendário do aluno.
 
 ## 3. Regras abertas ou confusas: decisões do responsável
+> **28/12/2026:** o responsável aprovou todas as recomendações abaixo ("seguir as recomendações"). A D2 foi substituída por pedido direto: o código de pareamento saiu e a TV abre só pelo link da sala (ver a linha D2).
+
 | # | Assunto | O que acontece hoje | Recomendação |
 |---|---|---|---|
 | D1 | **Login do aluno no site de teste** | O app do aluno vincula a conta pelo **e-mail verificado** (proteção: ninguém se cadastra com o e-mail de outro aluno). No teste, decidimos que a equipe não verifica e-mail. Se o Clerk de teste não exigir verificação, o aluno não entra | Manter a verificação de e-mail **só para alunos** (no Clerk: exigir verificação no cadastro). Alternativa: vincular o aluno pelo ID do Clerk manualmente, como a equipe |
-| D2 | **Pareamento por código × link fixo da TV** | Os dois funcionam (o código ficou como reserva até homologar o link) | Testar o link numa TV real. Se funcionar, esconder o código no Administrativo e removê-lo depois de 30 dias |
+| D2 | **Pareamento por código × link fixo da TV** | **Decidido em 28/12/2026: só link.** O código foi retirado (tela da TV, Administrativo e rotas). A TV guarda o link, volta sozinha ao ser reativada e aceita o link alternativo com `?tv=` | Falta testar numa TV real |
 | D3 | **Avisos com Gabriel e Guilherme** | Publicados, mas o módulo vem **desligado** | Ligar no teste e decidir se ficam junto com o mascote 03 no cabeçalho da TV ou só nos avisos |
 | D4 | **Duas famílias de mascote** (Gabriel/Guilherme e "03 Corte ciano") | As duas aparecem: avatares nos avisos, 03 no cabeçalho, metas, check-in e Scoreboard | Manter assim: avatares = avisos, 03 = presença fixa |
 | D5 | **Fonte dos números do cronômetro** | Barlow Condensed (estreita, cabe mais). A V7 pede Montserrat ExtraBold | Montserrat ExtraBold **só no cronômetro da TV e do timer do aluno** (anel grande); Barlow nos números pequenos |
@@ -76,7 +78,8 @@ Testes novos: conversor de CSS legado (5), conexão da TV com rede e relógio si
 | Timer V1 a V1.6: motor, Central do Coach, programação diária, principal/opcional, Biblioteca e "Vincular treino", grade, cronômetro rápido, EMOM/Tabata/For Time, presença e ocupação, briefing em PDF, campanhas na TV | ✅ |
 | "Só Iniciar dispara o tempo"; preparação congelada; 10:00 exibido certo | ✅ |
 | TV em duas colunas sem sobreposição (1080 e retrato) | ✅ |
-| Tela da TV por link fixo da sala (sem código, revogável, várias TVs) | ✅. Falta testar numa TV real (D2) |
+| Tela da TV por link fixo da sala (sem código, revogável, várias TVs) | ✅. Código de pareamento retirado em 28/12/2026; falta testar numa TV real |
+| Campanhas na TV com vídeo do **YouTube, TikTok e Instagram** pelo link, tempo na tela de 5/10/15/20 s ou personalizado (até 6 h) | ✅ (28/12/2026). TikTok toca sozinho; o Instagram não deixa o Reel iniciar sozinho fora do app (mostra o post pelo tempo escolhido) |
 | TV funcional 24 h: compatibilidade com TVs antigas, reconexão, plano B, autorrecuperação, tela cheia, redimensionamento | ✅ (hoje). Falta a TV real |
 | Avisos com Gabriel e Guilherme animados | ✅ (módulo desligado, D3) |
 | Mascote 03 nas metas, check-in, Scoreboard e TV | ✅ |
