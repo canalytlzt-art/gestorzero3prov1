@@ -175,3 +175,28 @@ describe("Coach: treino de outro dia (29/12/2026)", () => {
     expect((await detail()).content.blocks[0].description).toBe("Do dia");
   });
 });
+
+describe("Coach: treino de aluno numa aula (29/12/2026)", () => {
+  it("treino da biblioteca usado na aula aparece mesmo sem treino do dia; etapas próprias sem origem continuam escondidas", async () => {
+    const { room, bruno, asBruno, asCarla } = await setup("aluno");
+    const date = "2033-05-10";
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+    const grade = (await call(admin, "POST", "/timer/grade", { memberId: bruno.id, title: "CrossFit", roomId: room.id, startDate: date, endDate: date, weekdays: [weekday], times: ["06:00"], durationMin: 60 })).data;
+    const cls = (await call(admin, "POST", "/timer/classes/ensure", { slotId: grade.created[0].id, date })).data;
+    const tpl = (await call(admin, "POST", "/timer/templates", { name: "Treino A aluno", category: "Treino de aluno", description: "", content: { blocks: [block("a", "10 burpees")] }, favorite: false, kind: "workout" })).data;
+    expect((await call(asBruno, "GET", `/timer/classes/${cls.id}`)).data.source).toBe("none");
+
+    // Etapas próprias sem origem na biblioteca: sem treino do dia, não aparecem (regra antiga mantida).
+    const own = await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: cls.revision, override: { blocks: [block("x", "rascunho")] } });
+    expect(own.status).toBe(200);
+    expect((await call(asBruno, "GET", `/timer/classes/${cls.id}`)).data.source).toBe("none");
+
+    // Outro coach não mexe; o dono usa o treino de aluno (com origem) e ele aparece.
+    expect((await call(asCarla, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: own.data.revision, override: { ...tpl.content, sources: [{ templateId: tpl.id, name: tpl.name, importedAt: "2033-05-01T00:00:00Z" }] } })).status).toBe(403);
+    const used = await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: own.data.revision, override: { ...tpl.content, sources: [{ templateId: tpl.id, name: tpl.name, importedAt: "2033-05-01T00:00:00Z" }] } });
+    expect(used.status).toBe(200);
+    const detail = (await call(asBruno, "GET", `/timer/classes/${cls.id}`)).data;
+    expect(detail.source).toBe("override");
+    expect(detail.content.blocks[0].description).toBe("10 burpees");
+  });
+});

@@ -267,8 +267,14 @@
   border: 1px solid var(--z3-border-strong);
   padding: 3px;
   background: var(--z3-surface);
+  /* Auditoria 29/12/2026: muitas abas no celular rolam dentro do controle, sem empurrar a página. */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .z3-segmented > button {
+  flex-shrink: 0;
+  white-space: nowrap;
   border-radius: 999px;
   padding: 6px 12px;
   font-size: 12px;

@@ -524,7 +524,7 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
         const prev = session.classInstanceId ? roomClasses.find((x) => x.id === session.classInstanceId) : null;
         const prevLabel = prev ? `a aula das ${prev.startTime}` : session.kind === 'quick' ? 'o cronômetro rápido' : `“${session.title}”`;
         const state = onAir ? (session.clock.status === 'paused' ? 'pausada' : 'em andamento') : session.clock.status === 'finished' ? 'concluída' : 'carregada, ainda não iniciada';
-        const noWorkout = !pending.c.programId && (manualLink || !(programs.data ?? []).some((p) => p.kind === 'main' && p.status === 'published'));
+        const noWorkout = !pending.c.programId && !pending.c.hasOverride && (manualLink || !(programs.data ?? []).some((p) => p.kind === 'main' && p.status === 'published'));
         return (
           <div className="rounded-2xl border border-[#f2c94c] bg-[#fff8e1] p-3 text-sm text-[#5c4400]" role="alertdialog" aria-label="Confirmar troca de horário" data-testid="switch-confirm">
             <p className="font-extrabold">Tem certeza de mudar o horário da TV?</p>

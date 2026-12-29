@@ -203,7 +203,7 @@ export default function OperationDashboard({ onOccupancy, onFinancial, onContrac
             </> : <p className="rounded-xl border border-dashed border-[#dadce1] px-4 py-8 text-center text-xs text-[#7b808b]">Sem aulas com presenças e vagas neste mês.</p>}
           </section>
 
-          <section className="grid gap-5 xl:grid-cols-2">
+          <section className="grid gap-5 xl:grid-cols-2 [&>*]:min-w-0">
             <article className={card} aria-label="De onde vêm os alunos" data-testid="dashboard-origin">
               <Heading eyebrow="origem das presenças" title="De onde vêm os alunos" detail="Presenças em aulas, não pessoas únicas" />
               {originRows.length ? <div className="grid items-center gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">

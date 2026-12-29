@@ -51,7 +51,7 @@ export function ProfessorsPage() {
       </PageHeader>
       <ErrorNote error={members.error ?? slots.error} />
       {visibleMembers.length === 0 && !canManage ? <EmptyState icon={<Users size={20} />} title="Nenhum professor cadastrado">Cadastre profissionais em Configurações → Administrativo.</EmptyState> : null}
-      <div className="grid gap-4 xl:grid-cols-[300px_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[300px_1fr] [&>*]:min-w-0">
         <Card className="!p-2">
           <ul className="space-y-1" data-testid="professor-list">
             {canManage ? (

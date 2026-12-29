@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Zero3 PRO · Código de cultura e guia do app</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@600;700;800&display=block" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --cyan: #04BEDF; --purple: #8455EA; --graphite: #14161c; --ink: #1d2029; --text2: #4b5160; --text3: #7a8090;
+    --surface: #ffffff; --surface2: #f3f5f8; --border: #e3e6ec; --cyan-soft: #e3f8fc; --purple-soft: #f0eafd;
+  }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: 'Montserrat', sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.5; background: #fff; }
+  .page { width: 210mm; height: 297mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; padding: 22mm 18mm 20mm; background: #fff; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .digits { font-family: 'Barlow Condensed', sans-serif; }
+
+  /* Cabeçalho e rodapé das páginas internas */
+  .head { position: absolute; top: 0; left: 0; right: 0; height: 13mm; display: flex; align-items: center; justify-content: space-between; padding: 0 18mm; border-bottom: 1px solid var(--border); }
+  .head img { height: 4.6mm; }
+  .head span { font-size: 7pt; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--text3); }
+  .foot { position: absolute; bottom: 0; left: 0; right: 0; height: 12mm; display: flex; align-items: center; justify-content: space-between; padding: 0 18mm; font-size: 7pt; color: var(--text3); }
+  .foot b { font-family: 'Barlow Condensed', sans-serif; font-size: 11pt; color: var(--ink); }
+  .bar { position: absolute; left: 0; right: 0; bottom: 12mm; height: 1.2mm; background: linear-gradient(90deg, var(--cyan), var(--purple)); }
+
+  .eyebrow { font-size: 7.5pt; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--purple); margin: 0 0 2mm; }
+  h1 { font-size: 25pt; line-height: 1.08; font-weight: 900; margin: 0 0 4mm; letter-spacing: -.01em; }
+  h1 .dot { color: var(--cyan); }
+  h2 { font-size: 13pt; font-weight: 800; margin: 6mm 0 2mm; }
+  h3 { font-size: 10.5pt; font-weight: 800; margin: 0 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  .lead { font-size: 11pt; color: var(--text2); max-width: 150mm; }
+  .muted { color: var(--text3); font-size: 8.5pt; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; }
+  .card { border: 1px solid var(--border); border-radius: 4mm; padding: 4.5mm; background: #fff; }
+  .card.soft { background: var(--surface2); border-color: transparent; }
+  .card.cyan { background: var(--cyan-soft); border-color: transparent; }
+  .card.purple { background: var(--purple-soft); border-color: transparent; }
+  .num { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 24pt; line-height: 1; background: linear-gradient(135deg, var(--cyan), var(--purple)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  .steps li { position: relative; padding: 0 0 2.6mm 9mm; counter-increment: s; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: .2mm; width: 6mm; height: 6mm; border-radius: 50%; background: var(--graphite); color: #fff; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 9pt; display: grid; place-items: center; }
+  .steps b { font-weight: 800; }
+  .tag { display: inline-block; padding: .4mm 2mm; border-radius: 99px; font-size: 7pt; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .tag.c { background: var(--cyan); color: var(--graphite); }
+  .tag.p { background: var(--purple); color: #fff; }
+  .tag.g { background: var(--surface2); color: var(--text2); }
+  .ui { font-weight: 800; color: var(--purple); }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  th { text-align: left; font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; color: var(--text3); padding: 2mm 2mm; border-bottom: 1px solid var(--border); }
+  td { padding: 2.2mm 2mm; border-bottom: 1px solid var(--border); vertical-align: top; }
+  td:first-child { font-weight: 800; white-space: nowrap; }
+  .shot { border-radius: 3mm; border: 1px solid var(--border); box-shadow: 0 6mm 12mm -8mm rgba(20,22,28,.35); display: block; width: 100%; }
+  .phone { width: 52mm; border-radius: 7mm; border: 2.2mm solid var(--graphite); box-shadow: 0 6mm 12mm -6mm rgba(20,22,28,.45); overflow: hidden; background: var(--graphite); }
+  .phone img { display: block; width: 100%; }
+  .caption { font-size: 7.5pt; color: var(--text3); margin-top: 2mm; }
+  .tip { border-left: 1.2mm solid var(--cyan); background: var(--cyan-soft); padding: 3mm 4mm; border-radius: 0 3mm 3mm 0; font-size: 9pt; margin: 3mm 0; }
+  .warn { border-left: 1.2mm solid var(--purple); background: var(--purple-soft); padding: 3mm 4mm; border-radius: 0 3mm 3mm 0; font-size: 9pt; margin: 3mm 0; }
+
+  /* Capa */
+  .cover { background: radial-gradient(120% 80% at 100% 0%, rgba(132,85,234,.55), transparent 60%), radial-gradient(90% 70% at 0% 100%, rgba(4,190,223,.35), transparent 60%), var(--graphite); color: #fff; padding: 24mm 20mm; }
+  .cover .graf { position: absolute; right: -40mm; bottom: -30mm; width: 190mm; opacity: .14; }
+  .cover .logo { width: 92mm; }
+  .cover h1 { font-size: 40pt; margin-top: 58mm; color: #fff; }
+  .cover .sub { font-size: 13pt; font-weight: 500; color: rgba(255,255,255,.82); max-width: 135mm; }
+  .cover .meta { position: absolute; left: 20mm; bottom: 22mm; font-size: 8pt; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.65); font-weight: 700; }
+  .cover .pill { display: inline-block; margin-top: 8mm; padding: 2mm 5mm; border: 1px solid rgba(255,255,255,.35); border-radius: 99px; font-size: 8pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+
+  .toc li { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border); padding: 2mm 0; font-weight: 600; }
+  .toc li span:last-child { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; color: var(--purple); }
+  .toc { list-style: none; padding: 0; margin: 0; }
+
+  .value h3 { margin-top: 2mm; }
+  .back { background: var(--graphite); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .back img { width: 70mm; margin-bottom: 10mm; }
+  .back p { color: rgba(255,255,255,.75); max-width: 120mm; }
+</style>
+</head>
+<body>
+
+<!-- 1. Capa -->
+<section class="page cover">
+  <img class="graf" src="../../../artifacts/zero3-pro-vendas/public/brand/zero3-03-grafismo.svg" alt="">
+  <img class="logo" src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-primario-branco-azul.png" alt="Zero3 PRO">
+  <h1>Código de cultura<br>e guia do app<span style="color:var(--cyan)">.</span></h1>
+  <p class="sub">Como a gente trabalha, por que trabalha assim e o passo a passo de cada tela: Gestor, Timer, celular do coach, TV da sala e treino dos alunos.</p>
+  <span class="pill">Para quem chega no time</span>
+  <div class="meta">Zero3 PRO · Edição dezembro de 2026</div>
+</section>
+
+<!-- 2. Boas-vindas e sumário -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Boas-vindas</span></div>
+  <p class="eyebrow">Comece por aqui</p>
+  <h1>Bem-vindo ao time<span class="dot">.</span></h1>
+  <p class="lead">Este guia é para quem vai trabalhar com a gente: recepção, coaches, head coaches e gestão. Ele junta o nosso jeito de trabalhar com o passo a passo do Zero3 PRO, o app que organiza o box do primeiro lançamento de venda até o último round da aula na TV.</p>
+  <div class="grid3" style="margin:6mm 0 8mm">
+    <div class="card cyan"><div class="num">1</div><h3>Um lugar só</h3><p class="muted" style="margin:0">Vendas, alunos, aulas, treinos e TV no mesmo app, com os mesmos dados.</p></div>
+    <div class="card purple"><div class="num">2</div><h3>Cada um no seu papel</h3><p class="muted" style="margin:0">Administrador, Head Coach e Coach veem só o que precisam.</p></div>
+    <div class="card soft"><div class="num">3</div><h3>Aula sem improviso</h3><p class="muted" style="margin:0">Treino pronto, horário certo e TV clara para o aluno de longe.</p></div>
+  </div>
+  <h2>Sumário</h2>
+  <ul class="toc">
+    <li><span>Nosso código de cultura</span><span>03</span></li>
+    <li><span>Mapa do app e perfis de acesso</span><span>04</span></li>
+    <li><span>Gestor: vendas, clientes, ocupação e resultados</span><span>05</span></li>
+    <li><span>Head Coach: calendário e treinos</span><span>06</span></li>
+    <li><span>Gestão de professores e recorrências</span><span>07</span></li>
+    <li><span>Coach no celular: do treino à TV</span><span>08</span></li>
+    <li><span>A TV da sala</span><span>09</span></li>
+    <li><span>Treino dos alunos e app do aluno</span><span>10</span></li>
+    <li><span>Rotina do dia, menu e regras de ouro</span><span>11</span></li>
+  </ul>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>02</b></div>
+</section>
+
+<!-- 3. Código de cultura -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Código de cultura</span></div>
+  <p class="eyebrow">Quem a gente é</p>
+  <h1>Nosso código de cultura<span class="dot">.</span></h1>
+  <p class="lead">Seis princípios que guiam cada decisão no box e no app. Quando bater a dúvida sobre "como fazer", volte aqui.</p>
+  <div class="grid2 value" style="margin-top:6mm">
+    <div class="card"><div class="num">01</div><h3>O aluno vem primeiro</h3><p class="muted" style="margin:0">Tudo o que a gente cadastra existe para a aula do aluno ser melhor: treino claro, horário certo, carga certa. Se uma tela não ajuda o aluno, ela não é prioridade.</p></div>
+    <div class="card"><div class="num">02</div><h3>Clareza de longe</h3><p class="muted" style="margin:0">A TV é lida a 5 metros, suado e cansado. Nome curto, número grande, cor com significado: azul é o agora, cinza é o que já passou, roxo é o destaque.</p></div>
+    <div class="card"><div class="num">03</div><h3>Planejar para não improvisar</h3><p class="muted" style="margin:0">Treino publicado com antecedência, grade com recorrência, professor escalado. O improviso fica para emergência, e mesmo assim o app pede confirmação.</p></div>
+    <div class="card"><div class="num">04</div><h3>Cada um no seu papel</h3><p class="muted" style="margin:0">Administrador cuida do negócio, Head Coach cuida da programação e da equipe, Coach cuida da aula. Cada perfil vê e muda só o que é dele, e o servidor confere.</p></div>
+    <div class="card"><div class="num">05</div><h3>Dado confiável</h3><p class="muted" style="margin:0">Venda é lançada no dia, valor certo, cliente certo. Presença registrada. Decisão boa vem de número verdadeiro, e número verdadeiro vem de rotina.</p></div>
+    <div class="card"><div class="num">06</div><h3>Testar antes de mudar</h3><p class="muted" style="margin:0">Novidade passa primeiro pelo ambiente de teste, com dados fictícios. Só depois vai para a operação real, com autorização. Ninguém mexe em produção no susto.</p></div>
+  </div>
+  <div class="tip" style="margin-top:6mm"><b>Na prática:</b> antes de mudar algo que afeta outras pessoas (grade, treino do dia, horário da TV), o app mostra o que vai acontecer e pede um "tem certeza". Leia a mensagem: ela existe para proteger a aula de alguém.</div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>03</b></div>
+</section>
+
+<!-- 4. Mapa e perfis -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Mapa do app</span></div>
+  <p class="eyebrow">Visão geral</p>
+  <h1>Mapa do app e perfis<span class="dot">.</span></h1>
+  <p class="lead">O menu da esquerda tem três grupos. Clique no nome do grupo para abrir ou fechar.</p>
+  <div class="grid3" style="margin:5mm 0">
+    <div class="card cyan"><span class="tag c">Gestor</span><p style="margin:2mm 0 0">Lançamentos, Clientes, Scoreboard, Gráficos e Ocupação · Check-in.</p></div>
+    <div class="card purple"><span class="tag p">Timer</span><p style="margin:2mm 0 0">Visão geral, Calendário, Gestão de treinos, Gestão de professores, Coach (celular), Cronômetro rápido, TV, Suporte e Configurações.</p></div>
+    <div class="card soft"><span class="tag g">Treino dos alunos</span><p style="margin:2mm 0 0">Área do profissional, Visualizar como aluno e Login do aluno.</p></div>
+  </div>
+  <h2>Quem pode o quê</h2>
+  <table>
+    <tr><th>Perfil</th><th>Faz no dia a dia</th><th>Não faz</th></tr>
+    <tr><td>Administrador</td><td>Tudo do Gestor e do Timer: vendas, relatórios, salas e TVs, aprovação de novos profissionais.</td><td>—</td></tr>
+    <tr><td>Head Coach</td><td>Programa e publica treinos, monta a grade, escala professores, cuida da Área do profissional (alunos, grupos, treinos de aluno) e pode assumir qualquer aula.</td><td>Configurações do negócio e financeiro.</td></tr>
+    <tr><td>Coach</td><td>Vê os treinos publicados, vincula o treino ao horário, opera a própria aula no celular e usa o cronômetro rápido.</td><td>Mexer na aula de outro coach, na grade ou na Área do profissional.</td></tr>
+    <tr><td>TV</td><td>Mostra a aula da sala pelo link fixo.</td><td>Qualquer alteração.</td></tr>
+    <tr><td>Aluno</td><td>Vê o treino, marca como feito, usa o timer e registra PRs no app do aluno.</td><td>Ver dados de outros alunos.</td></tr>
+  </table>
+  <div class="grid2" style="margin-top:6mm">
+    <div class="card soft"><h3>Menu no computador</h3><p class="muted" style="margin:0">Fica escondido para dar espaço à tela. Leve o mouse até a borda esquerda ou clique na <span class="ui">setinha</span>. O <span class="ui">alfinete</span> deixa o menu fixo aberto.</p></div>
+    <div class="card soft"><h3>Menu no celular</h3><p class="muted" style="margin:0">Toque no <span class="ui">☰</span> ou arraste da borda esquerda. Para fechar, arraste para a esquerda ou toque fora.</p></div>
+  </div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>04</b></div>
+</section>
+
+<!-- 5. Gestor -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Gestor</span></div>
+  <p class="eyebrow">Administração</p>
+  <h1>Gestor: o negócio em números<span class="dot">.</span></h1>
+  <img class="shot" src="prints/gestor.png" alt="Tela de Lançamentos do Gestor">
+  <p class="caption">Lançamentos: a rotina comercial do dia.</p>
+  <div class="grid2" style="margin-top:4mm">
+    <div>
+      <h3>Lançar uma venda</h3>
+      <ol class="steps">
+        <li>Abra <b>Gestor → Lançamentos</b>.</li>
+        <li>Informe cliente, produto ou plano, data da venda e valor.</li>
+        <li>Salve. A venda entra no Scoreboard e nos gráficos na hora.</li>
+        <li>Cancelamento ou estorno: abra a venda e registre; o histórico fica guardado.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Acompanhar o box</h3>
+      <ol class="steps">
+        <li><b>Clientes</b>: compras de cada cliente e contratos ativos.</li>
+        <li><b>Ocupação · Check-in</b>: presenças por aula e modalidade.</li>
+        <li><b>Scoreboard</b>: metas e resultado do time.</li>
+        <li><b>Gráficos</b>: ocupação, financeiro e painel completo, prontos para exportar.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="tip"><b>Regra de ouro do Gestor:</b> lance no dia, com o valor certo. Importações de planilha conferem duplicidade antes de gravar; revise a prévia antes de confirmar.</div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>05</b></div>
+</section>
+
+<!-- 6. Head coach: calendário -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Head Coach</span></div>
+  <p class="eyebrow">Programação</p>
+  <h1>Calendário e treinos<span class="dot">.</span></h1>
+  <img class="shot" src="prints/calendario.png" alt="Calendário do Timer">
+  <p class="caption">Calendário: cada dia mostra o treino principal e os opcionais.</p>
+  <div class="grid2" style="margin-top:4mm">
+    <div>
+      <h3>Criar o treino do dia</h3>
+      <ol class="steps">
+        <li><b>Timer → Calendário</b> → clique no dia → <b>Criar programação</b>.</li>
+        <li>Monte as etapas: Briefing, Aquecimento, Mobilidade, Força, WOD… Cada etapa tem formato de cronômetro (AMRAP, For Time, EMOM, Tabata, intervalos), tempos, movimentos e versões RX, Scaled e Iniciante.</li>
+        <li>Tem o WOD em texto? Use <b>Colar WOD em texto</b> e revise.</li>
+        <li><b>Prévia na TV</b> mostra exatamente o que o aluno vai ver.</li>
+        <li><b>Publicar agora</b> ou <b>Agendar divulgação</b>.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>EMOM com cargas por round</h3>
+      <p class="muted">No EMOM, preencha a sequência de cargas (ex.: 50, 60, 70% · 2 reps). A TV mostra um cartão por round: o atual em azul, os concluídos em cinza com check. O round muda sozinho a cada intervalo.</p>
+      <h3 style="margin-top:4mm">Dicas que poupam tempo</h3>
+      <p class="muted">O primeiro treino do dia é o <span class="ui">padrão do dia</span> e vale para todas as aulas. Os outros são <b>opcionais</b>. Semana pronta? <b>Duplicar para a próxima semana</b> gera rascunhos. Modelos ficam na <b>Biblioteca</b> (Configurações).</p>
+    </div>
+  </div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>06</b></div>
+</section>
+
+<!-- 7. Professores -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Equipe</span></div>
+  <p class="eyebrow">Escala</p>
+  <h1>Professores e recorrências<span class="dot">.</span></h1>
+  <img class="shot" src="prints/professores.png" alt="Gestão de professores">
+  <p class="caption">Cada recorrência aparece num cartão; clique em "Editar recorrência" para mudar o grupo todo.</p>
+  <div class="grid2" style="margin-top:4mm">
+    <div>
+      <h3>Montar a grade</h3>
+      <ol class="steps">
+        <li><b>Timer → Gestão de professores → Gerenciar grade</b>.</li>
+        <li>Escolha o professor (ou deixe <b>Sem escala atribuída</b> para definir depois), a aula, a sala, os dias, os horários e o período (1, 2 meses, 1 ano ou sem fim).</li>
+        <li><b>Pré-visualizar</b> mostra conflitos de sala e de professor. Confirme.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Mudar tudo de uma vez</h3>
+      <ol class="steps">
+        <li>Clique no cartão da recorrência.</li>
+        <li>Escolha <b>Vale a partir de</b>, troque o professor, a duração, as vagas ou a data final; tire um horário ou adicione outro (num dia ou <b>em todos os dias</b>).</li>
+        <li>Confira a prévia ("2 alterados, 1 novo") e <b>Salvar no grupo todo</b>.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="warn">Aulas que já aconteceram e o histórico nunca mudam. Férias e afastamentos ficam em <b>Férias e substituições</b>, com substituto.</div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>07</b></div>
+</section>
+
+<!-- 8. Coach no celular -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Coach</span></div>
+  <p class="eyebrow">Na aula</p>
+  <h1>Coach no celular<span class="dot">.</span></h1>
+  <div style="display:grid;grid-template-columns:1fr 52mm 52mm;gap:6mm;align-items:start">
+    <div>
+      <h3>Antes da aula</h3>
+      <ol class="steps">
+        <li>Abra <b>Timer → Coach (celular)</b> e confira a sala e "TV conectada".</li>
+        <li>Em <b>Vincular treino ao horário</b> aparece só o <span class="ui">treino de hoje</span>. O padrão do dia já entra sozinho em todos os horários.</li>
+        <li>Quer outro treino? Abra <b>Outros horários e treinos</b>: aba <b>Calendário</b> (dias anteriores, amanhã e próximos) ou aba <b>Treinos de aluno</b> → <b>Usar</b> no horário.</li>
+      </ol>
+      <h3 style="margin-top:3mm">Durante a aula</h3>
+      <ol class="steps">
+        <li>No horário, toque <b>Carregar na TV</b> → <b>Iniciar aula</b>.</li>
+        <li>Pausar, avançar etapa, ±10 s, ±1 min e marcar rounds. No EMOM, <b>Próximo round</b> se precisar.</li>
+        <li>Mudar para outro horário pergunta <b>"Tem certeza?"</b> e oferece finalizar a aula anterior.</li>
+        <li>Fim: <b>Encerrar aula</b>. A TV comemora com o nome da turma.</li>
+      </ol>
+    </div>
+    <div><div class="phone"><img src="prints/coach.jpg" alt="Painel do coach"></div><p class="caption">Aula carregada, pronta para iniciar.</p></div>
+    <div><div class="phone"><img src="prints/coach-aluno.jpg" alt="Treinos de aluno no celular do coach"></div><p class="caption">Outros horários e treinos → Treinos de aluno.</p></div>
+  </div>
+  <div class="tip">Nada vai para a TV só por tocar num horário. Só <b>Carregar</b> e <b>Iniciar</b> mudam a tela, e só na sua sala.</div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>08</b></div>
+</section>
+
+<!-- 9. TV -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>TV</span></div>
+  <p class="eyebrow">Na sala</p>
+  <h1>A TV da sala<span class="dot">.</span></h1>
+  <img class="shot" src="prints/tv-emom.png" alt="TV mostrando EMOM com cargas por round">
+  <p class="caption">EMOM com cargas: round atual em azul, concluídos em cinza com check, relógio do round e da etapa.</p>
+  <div class="grid2" style="margin-top:4mm">
+    <div>
+      <h3>Ligar a TV</h3>
+      <ol class="steps">
+        <li>O administrador abre <b>Configurações → Salas e TVs</b> → <b>Tela da TV</b> e copia o link fixo da sala.</li>
+        <li>Abra o link no navegador da TV. Não tem código nem senha.</li>
+        <li>Toque uma vez em <b>Ativar som e tela cheia</b>.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>O que a TV mostra</h3>
+      <p class="muted"><b>Aguardando o treino</b> quando não há aula carregada. Etapa, formato e cronômetro grandes durante a aula; a faixa de baixo mostra as etapas (concluído, agora, a seguir). Quedas curtas de internet não aparecem; a TV reconecta sozinha. No fim: <b>"Turma das 7h — concluiu o treino!"</b>.</p>
+    </div>
+  </div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>09</b></div>
+</section>
+
+<!-- 10. Treino dos alunos -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Treino dos alunos</span></div>
+  <p class="eyebrow">Além da aula</p>
+  <h1>Treino dos alunos<span class="dot">.</span></h1>
+  <div style="display:grid;grid-template-columns:1fr 52mm;gap:6mm;align-items:start">
+    <div>
+      <img class="shot" src="prints/alunos-pro.png" alt="Área do profissional">
+      <p class="caption">Área do profissional: só Head Coach e administrador.</p>
+      <h3 style="margin-top:3mm">Área do profissional</h3>
+      <ol class="steps">
+        <li><b>Alunos</b>: cadastre pelo e-mail e crie o acesso em <b>Editar → Acesso ao app</b>; <b>Copiar usuário e senha</b> monta a mensagem para enviar.</li>
+        <li><b>Treinos de aluno</b>: <b>Novo treino de aluno</b> já vem com Aquecimento, Parte principal e Volta à calma. Ajuste tipo, formato, minutos e exercícios (um por linha). Fica salvo na biblioteca como "Treino de aluno".</li>
+        <li><b>Enviar</b> para um aluno ou grupo, com data e vídeos. Quem não fizer no dia aparece como <b>Não fez</b>.</li>
+        <li><b>Visualizar como aluno</b> abre o app de um aluno, só para olhar.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="phone"><img src="prints/aluno.jpg" alt="App do aluno"></div>
+      <p class="caption">App do aluno.</p>
+      <h3 style="margin-top:3mm">No app do aluno</h3>
+      <p class="muted" style="margin:0"><b>Treino</b> do dia e calendário · <b>Timer</b> igual ao da TV · <b>PR</b> com calculadora de % · <b>Perfil</b>. O aluno entra pela página <b>Login do aluno</b>.</p>
+    </div>
+  </div>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>10</b></div>
+</section>
+
+<!-- 11. Rotina e regras -->
+<section class="page">
+  <div class="head"><img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-azul-roxo.png" alt=""><span>Rotina</span></div>
+  <p class="eyebrow">Todo dia</p>
+  <h1>Rotina do dia e regras de ouro<span class="dot">.</span></h1>
+  <div class="grid3" style="margin-top:5mm">
+    <div class="card cyan"><span class="tag c">Abertura</span><ol class="steps" style="margin-top:3mm"><li>Ligar a TV pelo link da sala.</li><li>Conferir o treino do dia publicado.</li><li>Ver na Visão geral quem dá cada aula.</li></ol></div>
+    <div class="card purple"><span class="tag p">Cada aula</span><ol class="steps" style="margin-top:3mm"><li>Carregar o horário na TV.</li><li>Briefing, depois Iniciar.</li><li>Encerrar no fim e registrar observações e check-in.</li></ol></div>
+    <div class="card soft"><span class="tag g">Fechamento</span><ol class="steps" style="margin-top:3mm"><li>Lançar as vendas do dia.</li><li>Conferir a ocupação.</li><li>Head Coach: publicar o treino de amanhã.</li></ol></div>
+  </div>
+  <h2>Regras de ouro</h2>
+  <table>
+    <tr><td>Leia o "tem certeza"</td><td>Troca de treino, de horário ou de grade sempre explica o que vai mudar. Confirme só quando entender.</td></tr>
+    <tr><td>Rascunho não vai para a TV</td><td>Treino só aparece para o aluno depois de publicado.</td></tr>
+    <tr><td>Sua aula, sua responsabilidade</td><td>O coach mexe só nas próprias aulas; para trocar, fale com o Head Coach.</td></tr>
+    <tr><td>Senha é pessoal</td><td>Nunca compartilhe seu login. O link da TV é da sala: não divulgue.</td></tr>
+    <tr><td>Teste antes, produção depois</td><td>Novidades passam pelo ambiente de teste com dados fictícios e só vão para a operação com autorização.</td></tr>
+    <tr><td>Dúvida?</td><td>Abra <b>Timer → Suporte</b> ou fale com o Head Coach.</td></tr>
+  </table>
+  <div class="bar"></div><div class="foot"><span>Zero3 PRO · Código de cultura e guia do app</span><b>11</b></div>
+</section>
+
+<!-- 12. Contracapa -->
+<section class="page back">
+  <img src="../../../artifacts/zero3-pro-vendas/public/brand/zero3pro-logo-primario-branco-azul.png" alt="Zero3 PRO">
+  <h1 style="color:#fff">Treino claro. Aula no horário.<br>Time no mesmo ritmo<span class="dot">.</span></h1>
+  <p>Este guia acompanha a versão do app de dezembro de 2026. Quando uma tela mudar, o guia muda junto.</p>
+</section>
+
+<script>const m=location.hash.match(/p(\d+)/);if(m){document.querySelectorAll(".page").forEach((p,i)=>{if(i+1!=m[1])p.style.display="none"})}</script>
+</body>
+</html>

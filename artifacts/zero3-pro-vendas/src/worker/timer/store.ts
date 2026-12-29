@@ -517,7 +517,9 @@ export async function effectiveClassContent(
   const allowed = published || (options.canSeeDrafts && !options.publicOnly);
   let content: ProgramContent | null = null;
   let source: "override" | "program" | "none" = "none";
-  if (allowed && cls.override) {
+  // Treino da biblioteca (ex.: treino de aluno) usado na aula vale mesmo sem treino do dia; rascunho continua escondido.
+  const fromLibrary = !!cls.override && !program && cls.override.sources.length > 0;
+  if ((allowed || fromLibrary) && cls.override) {
     content = cls.override;
     source = "override";
   } else if (allowed && program) {

@@ -131,7 +131,7 @@ export function CalendarPage({ initialView = 'month' }: { initialView?: View }) 
       <ErrorNote error={programs.error ?? classes.error ?? create.error ?? copyDay.error ?? copyWeek.error} />
       {copyWeek.isSuccess ? <p className="mb-3 rounded-xl bg-[var(--z3-cyan-soft)] px-4 py-2 text-sm">{copyWeek.data.length} programação(ões) copiadas como rascunho para a próxima semana.</p> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr] [&>*]:min-w-0">
         <Card className="!p-3">
           {view !== 'day' ? (
             <div className="grid grid-cols-7 gap-1.5" data-testid={`calendar-${view}`}>

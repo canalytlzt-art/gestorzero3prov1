@@ -284,7 +284,8 @@ export function createDemoTimerBackend(): TimerBackend {
     const allowed = published || (can(role(), 'timer.view_drafts') && !publicOnly);
     let content: ProgramContent | null = null;
     let source: 'override' | 'program' | 'none' = 'none';
-    if (allowed && cls.override) {
+    const fromLibrary = !!cls.override && !program && cls.override.sources.length > 0;
+    if ((allowed || fromLibrary) && cls.override) {
       content = cls.override;
       source = 'override';
     } else if (allowed && program) {

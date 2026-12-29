@@ -90,7 +90,7 @@ export function OverviewPage() {
         <StatTile label="Canceladas" value={data ? String(data.totals.cancelled) : '—'} tone={data?.totals.cancelled ? 'warn' : 'neutral'} testId="kpi-cancelled" />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr_1fr] [&>*]:min-w-0">
         <Card data-testid="overview-main-program">
           <p className="z3-eyebrow">treino principal do dia</p>
           {data?.mainProgram ? (
@@ -140,7 +140,7 @@ export function OverviewPage() {
           <p className="text-xs text-[var(--z3-text-3)]">Presentes: histórico de Ocupação. Inscritos sem dado: “Não informado”.</p>
         </div>
         {ov.isLoading ? <div className="skeleton mt-2 h-20 rounded-xl" /> : null}
-        <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
           {upcoming.map((c) => <ClassRow key={c.id ?? c.slotId} c={c} nowMin={isToday ? nowParts.minutes : null} onOpen={() => open.mutate(c)} />)}
         </div>
         {data && upcoming.length === 0 ? <p className="mt-2 text-sm text-[var(--z3-text-3)]">{isToday ? 'Não há mais aulas hoje.' : 'Nenhuma aula na grade desta data.'}</p> : null}

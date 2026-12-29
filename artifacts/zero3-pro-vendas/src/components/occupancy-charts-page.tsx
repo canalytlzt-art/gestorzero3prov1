@@ -385,7 +385,7 @@ function FinancialCharts({ onOccupancy, onContracts, onComplete, onDashboard }: 
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Totais financeiros do período" data-testid="summary-financial-totals" data-pdf-hide-on-export>
               {[['Vendas registradas', money(analytics.totals.salesCents), 'bruto'], ['Estornos', money(analytics.totals.refundCents), 'estornos'], ['Líquido após estornos', money(analytics.totals.netCents), 'líquido'], ['Unidades vendidas', analytics.totals.quantity.toLocaleString('pt-BR'), 'unidades']].map(([label, value, id]) => <article key={id} className="rounded-2xl border border-[#e5e7ea] bg-[#fdfdfe] px-4 py-4" data-testid={`metric-financial-${id}`}><p className="text-[10px] font-bold uppercase tracking-[.09em] text-[#7b808b]">{label}</p><p className="mt-2 text-xl font-extrabold tracking-[-.04em] tabular-nums text-[#31343c]" data-testid={`text-financial-${id}`}>{value}</p></article>)}
             </section>
-            <section className="grid gap-5 xl:grid-cols-2">
+            <section className="grid gap-5 xl:grid-cols-2 [&>*]:min-w-0">
               <article className={chartBox} data-testid="chart-financial-modality" data-pdf-panel="financial-modality">
                 <PdfPrintHeader title="Faturamento por modalidade" period={exportPeriod} filters={exportFilters} />
                   <div className="flex items-start justify-between gap-2"><SectionHeading eyebrow="vendas brutas" title="Por modalidade" detail="R$ registrados no período" /><DownloadPdfButton scope="financial-modality" title="Faturamento por modalidade" period={exportPeriod} compact disabled={pdfExportDisabled || !analytics} /></div>
