@@ -366,7 +366,7 @@ export default function OccupancyImportDialog({ open, onOpenChange, onImported }
         <div className="flex flex-col-reverse gap-2 border-t border-[#e8eaed] bg-[#fdfdfe] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <button type="button" onClick={() => close(false)} disabled={busy} className={`${button} border border-[var(--z3-cyan-line)] bg-white text-[var(--z3-cyan-ink-strong)] hover:bg-[#f4f9fa]`}><X size={14}/> Fechar</button>
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"><span className="text-center text-[10px] font-semibold text-[#7b7f89]">{commitReady.length} linhas prontas para importar</span>
-            <button type="button" onClick={() => void commit()} disabled={!commitReady.length || !choicesResolved || busy} aria-busy={busy} className={`${button} bg-[#571bda] text-[#331d63] hover:bg-[#5219cd]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Upload size={14}/>} Importar selecionadas</button>
+            <button type="button" onClick={() => void commit()} disabled={!commitReady.length || !choicesResolved || busy} aria-busy={busy} className={`${button} bg-[#571bda] text-white hover:bg-[#5219cd]`}>{busy ? <LoaderCircle size={14} className="animate-spin"/> : <Upload size={14}/>} Importar selecionadas</button>
           </div>
         </div>
       </div>

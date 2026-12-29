@@ -385,7 +385,7 @@ export default function OccupancyManagement() {
           <p className="mt-1 max-w-[560px] text-sm text-[#71757f]">Registre as presenças das aulas e a capacidade total. A taxa de ocupação é calculada automaticamente, inclusive quando as presenças ultrapassam as vagas.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setImportOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-[#331d63] transition hover:bg-[#5219cd]" data-testid="button-import-occupancy"><Upload size={15} /> Importar check-ins</button>
+          <button type="button" onClick={() => setImportOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-white transition hover:bg-[#5219cd]" data-testid="button-import-occupancy"><Upload size={15} /> Importar check-ins</button>
           <button type="button" onClick={() => setModalitiesOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa]" data-testid="button-manage-modalities"><Layers size={15} /> Modalidades</button>
           <button type="button" onClick={refreshBase} disabled={isRefreshing} aria-busy={isRefreshing} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] transition hover:bg-[#f4f9fa] disabled:cursor-wait disabled:opacity-65" data-testid="button-refresh-occupancy"><RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'Atualizando…' : 'Atualizar base'}</button>
           <OccupancyReportsDialog modalities={modalities} allRecords={filterOptions} onRestored={invalidateAll} />
@@ -506,7 +506,7 @@ export default function OccupancyManagement() {
           {formSuccess && <div role="status" className="mt-4 rounded-xl bg-[var(--z3-purple-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--z3-purple-deep)]" data-testid="status-occupancy-form-success">{becameFull && <><Mascote estado="lotado" tamanho={56} /> Aula lotada. </>}{formSuccess}</div>}
 
           <div className="mt-5 flex flex-wrap gap-2">
-            <button type="submit" disabled={isSaving} aria-busy={isSaving} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-[#331d63] transition hover:bg-[#5219cd] disabled:cursor-wait disabled:opacity-60" data-testid="button-submit-occupancy">
+            <button type="submit" disabled={isSaving} aria-busy={isSaving} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#571bda] px-4 text-sm font-extrabold text-white transition hover:bg-[#5219cd] disabled:cursor-wait disabled:opacity-60" data-testid="button-submit-occupancy">
               {isSaving ? 'Salvando…' : editing ? 'Salvar correção' : <><Plus size={16} /> Registrar check-in</>}
             </button>
             {(editing || touched) && <button type="button" onClick={resetForm} disabled={isSaving} className="h-11 rounded-xl border border-[var(--z3-cyan-line)] bg-white px-4 text-sm font-bold text-[var(--z3-cyan-ink-strong)] hover:bg-[#f4f9fa]" data-testid="button-cancel-occupancy-edit">{editing ? 'Cancelar edição' : 'Limpar'}</button>}

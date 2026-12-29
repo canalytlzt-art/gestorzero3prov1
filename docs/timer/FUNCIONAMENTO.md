@@ -16,9 +16,11 @@
 4. **Cronômetro rápido**: escolha o tipo, ajuste e **Iniciar na TV** — sem cadastrar aula.
 
 ## Na TV
-1. Abra `/tv` no navegador da TV. Sem pareamento, aparece um código de 6 caracteres.
-2. Um administrador digita o código em **Salas e dispositivos → Parear TV**.
+1. Um administrador abre **Configurações → Salas e TVs**, toca em **Tela da TV** na sala desejada e copia o link fixo da sala. Não há código nem login na TV.
+2. Cole o link no navegador da TV. A tela abre e fica ligada até o link ser desativado; se a TV desligar, basta abrir o mesmo link de novo.
 3. Toque em **Ativar som e tela cheia** uma vez (exigência dos navegadores).
+   - Perdeu o controle do link? Em **Tela da TV**, **desative** ou **gere um link novo**: o antigo para na hora.
+   - A cor de fundo da TV (termina no roxo, no azul ou sempre cinza) é escolhida por sala no Coach, em **Cor da TV**.
 4. Ociosa, a TV mostra a aula do horário/próxima aula, avisos e mensagem institucional; atualiza sozinha na virada do dia; nunca inicia aula sozinha.
 
 ## Prévia local (sem login)
