@@ -281,7 +281,7 @@ export interface WorkoutAssignment {
   createdByName: string | null; createdAt: string; recipients: WorkoutRecipient[];
   videos: WorkoutVideo[]; commentCount: number;
 }
-export interface StudentMe { id: string; name: string; email: string; groups: string[]; today: string }
+export interface StudentMe { id: string; name: string; email: string; groups: string[]; today: string; /** Senha provisória da equipe: o app pede uma nova antes de seguir. */ mustChangePassword?: boolean }
 export interface StudentWorkout {
   id: string; date: string; title: string; notes: string; content: ProgramContent | null; targetName: string;
   createdByName: string | null; status: WorkoutStatus; doneAt: string | null; comment: string | null; canMark: boolean;
@@ -305,6 +305,8 @@ export interface TimerBackend {
   createWorkout(input: WorkoutInput): Promise<WorkoutAssignment>;
   cancelWorkout(id: string): Promise<void>;
   studentMe(): Promise<StudentMe>;
+  /** O aluno troca a própria senha provisória. */
+  changeStudentPassword(password: string): Promise<{ changed: boolean }>;
   studentWorkouts(from: string, to: string): Promise<StudentWorkout[]>;
   markStudentWorkout(id: string, done: boolean, comment: string | null): Promise<StudentWorkout>;
   listVideos(): Promise<LibraryVideo[]>;

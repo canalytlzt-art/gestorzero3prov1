@@ -442,7 +442,7 @@ export function ScoreboardSalesHistory({
   ];
   const salesSectorGroups = useMemo(() => buildSalesSectorGroups(productSummaries), [productSummaries]);
   const monthRows = months.map((month) => [
-    month.month,
+    formatMonthKey(month.month),
     month.saleCount.toLocaleString("pt-BR"),
     month.quantity.toLocaleString("pt-BR"),
     formatCents(month.salesCents),
@@ -516,10 +516,10 @@ export function ScoreboardSalesHistory({
       <section className="pdf-report-root dashboard-pdf-only" data-pdf-panel="scoreboard" aria-label="Relatório PDF do Scoreboard">
         <PdfPrintHeader title="Scoreboard — Histórico de Vendas" period={periodLabel} filters={headerFilters} />
         <p className="mt-2 text-[9pt] text-[#71757f]">Gerado em {formatGeneratedAt()}</p>
-        <h2 className="mt-4 text-[12pt] font-extrabold text-[#3c4049]">Resumo do período</h2>
+        <h2 data-pdf-title="" className="mt-4 text-[12pt] font-extrabold text-[#3c4049]">Resumo do período</h2>
         <PdfPrintTable headers={["Indicador", "Resultado"]} rows={summaryRows} />
         {includeGroups && salesSectorGroups.length > 0 && <>
-          <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Vendas por grupo</h2>
+          <h2 data-pdf-title="" className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Vendas por grupo</h2>
           <PdfPrintTable
             headers={["Grupo", "Vendas", "Líquido", "% do líquido"]}
             rows={salesSectorGroups.map((group) => [
@@ -532,7 +532,7 @@ export function ScoreboardSalesHistory({
         </>}
         {includeGroups && salesSectorGroups.map((group) => (
           <section key={group.key} className="dashboard-pdf-channel-section">
-            <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">{group.label}</h2>
+            <h2 data-pdf-title="" className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">{group.label}</h2>
             <PdfPrintTable
               headers={["Produto", "Vendas", "Unidades", "Bruto", "Estornos", "Líquido", "% do grupo"]}
               rows={group.products.map((product) => [
@@ -556,17 +556,17 @@ export function ScoreboardSalesHistory({
             />
           </section>
         ))}
-        <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Total geral consolidado</h2>
+        <h2 data-pdf-title="" className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Total geral consolidado</h2>
         <PdfPrintTable
           headers={["Vendas", "Unidades", "Faturamento bruto", "Estornos", "Faturamento líquido"]}
           rows={[[totals.saleCount.toLocaleString("pt-BR"), totals.quantity.toLocaleString("pt-BR"), formatCents(totals.salesCents), formatCents(totals.refundCents), formatCents(totals.netCents)]]}
         />
         {includeMonthlyHistory && months.length > 0 && <>
-          <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Resumo mensal</h2>
+          <h2 data-pdf-title="" className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Resumo mensal</h2>
           <PdfPrintTable headers={["Mês / ano", "Vendas", "Quantidade", "Vendas brutas", "Estornos", "Líquido"]} rows={monthRows} />
         </>}
         <div className="dashboard-pdf-appendix" data-pdf-appendix="scoreboard">
-          <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Detalhamento das vendas</h2>
+          <h2 data-pdf-title="" className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Detalhamento das vendas</h2>
           <PdfPrintTable
             headers={["Data", "Setor / modalidade", "Produto", ...(includeCustomerNames ? ["Cliente"] : []), "Quantidade", "Valor bruto", "Situação"]}
             rows={historyRows}
@@ -619,7 +619,7 @@ export function ScoreboardSalesHistory({
         <section className="pdf-report-root dashboard-pdf-only" data-pdf-panel="scoreboard-product" aria-label={`PDF de ${selectedProduct.productName}`}>
           <PdfPrintHeader title={`Ficha de vendas — ${selectedProduct.productName}`} period={periodLabel} filters={`${filterLabel} · Produto: ${selectedProduct.productName}`} />
           <p className="mt-2 text-[9pt] text-[#71757f]">Gerado em {formatGeneratedAt()}</p>
-          <h2 className="mt-4 text-[12pt] font-extrabold text-[#3c4049]">Resumo do produto</h2>
+          <h2 data-pdf-title="" className="mt-4 text-[12pt] font-extrabold text-[#3c4049]">Resumo do produto</h2>
           <PdfPrintTable
             headers={["Setor / modalidade", "Vendas", "Unidades", "Faturamento bruto", "Estornos", "Faturamento líquido"]}
             rows={selectedProductChannelGroups
@@ -635,7 +635,7 @@ export function ScoreboardSalesHistory({
             summary={["Total do produto", selectedProductTotals.saleCount.toLocaleString("pt-BR"), selectedProductTotals.quantity.toLocaleString("pt-BR"), formatCents(selectedProductTotals.salesCents), formatCents(selectedProductTotals.refundCents), formatCents(selectedProductTotals.netCents)]}
           />
           {includeMonthlyHistory && <>
-            <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Histórico mensal do produto</h2>
+            <h2 data-pdf-title="" className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Histórico mensal do produto</h2>
             <PdfPrintTable
               headers={["Mês / ano", "Vendas", "Unidades", "Faturamento bruto", "Estornos", "Faturamento líquido"]}
               rows={productMonthlyHistory.map((month) => [
@@ -650,7 +650,7 @@ export function ScoreboardSalesHistory({
             />
           </>}
           <div className="dashboard-pdf-appendix" data-pdf-appendix="scoreboard-product">
-            <h2 className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Histórico de vendas</h2>
+            <h2 data-pdf-title="" className="mt-5 text-[12pt] font-extrabold text-[#3c4049]">Histórico de vendas</h2>
             <PdfPrintTable
               headers={["Data", "Canal", "Produto", ...(includeCustomerNames ? ["Cliente"] : []), "Quantidade", "Valor bruto", "Situação"]}
               rows={productHistoryRows}

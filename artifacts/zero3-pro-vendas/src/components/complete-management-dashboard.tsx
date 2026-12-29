@@ -105,7 +105,7 @@ function ReportTable({
   emptyMessage?: string;
 }) {
   return (
-    <div className="dashboard-pdf-table">
+    <div className="dashboard-pdf-table" data-pdf-table={JSON.stringify({ headers, rows, summary, empty: emptyMessage })}>
       <table>
         <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
         <tbody>
@@ -621,6 +621,12 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
 
   return (
     <section className={`pdf-report-root min-h-[100dvh] space-y-4 rounded-[26px] p-3 transition-colors sm:p-5 ${theme}`} aria-label="Painel completo de gestão" data-testid="page-complete-management-dashboard">
+      <div hidden data-pdf-kpis={JSON.stringify([
+        ...(finance && !salesQuery.isError ? [{ label: 'Faturamento líquido', value: money(revenueActual) }, { label: 'Vendas no período', value: count(finance.totals.saleCount) }] : []),
+        ...(contractLastMonth?.record ? [{ label: 'Contratos ativos', value: count(contractLastMonth.record.activeCount) }] : []),
+        ...(!occupancyQuery.isError ? [{ label: 'Taxa de ocupação', value: percentage(occupancy.totals.percentage) }, { label: 'Presenças', value: reportCount(occupancy.totals.presences) }, { label: 'Agregadores', value: percentage(aggregatorPeriodSummary.sharePercentage) }] : []),
+        ...(revenueAttainment !== 'Não comparado' ? [{ label: 'Atingimento da meta', value: String(revenueAttainment) }] : []),
+      ])} />
       <header className={`dashboard-pdf-toolbar flex flex-col justify-between gap-4 rounded-[22px] border p-4 shadow-[0_14px_35px_-30px_rgba(55,40,72,.28)] sm:flex-row sm:items-center sm:px-6 ${cardTheme}`}>
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#848891]">zero3 pro <span className="mx-1 text-[#abafb8]">/</span> gestão completa</p>
@@ -953,7 +959,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
         <PdfPrintHeader title="Detalhamento numérico" period={periodLabel} filters={printFilters} />
         <div className="dashboard-pdf-appendix-tables">
           <section className="dashboard-pdf-appendix-card">
-            <h2>Contratos ativos</h2>
+            <h2 data-pdf-title="">Contratos ativos</h2>
             <ReportTable
               headers={['Mês', 'Contratos ativos', 'Meta', 'Diferença vs meta', 'Atingimento', 'Variação vs mês anterior']}
               rows={contractsQuery.isError ? [] : contractReportRows}
@@ -961,7 +967,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
             />
           </section>
           <section className="dashboard-pdf-appendix-card">
-            <h2>Agregadores</h2>
+            <h2 data-pdf-title="">Agregadores</h2>
             <ReportTable
               headers={['Mês', 'Agregadores', 'Presenças totais', 'Demais presenças', 'Agregadores %', 'Demais %', 'Meta', 'Atingimento']}
               rows={occupancyQuery.isError ? [] : aggregatorReportRows}
@@ -979,7 +985,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
             />
           </section>
           <section className="dashboard-pdf-appendix-card">
-            <h2>Check-in e Ocupação</h2>
+            <h2 data-pdf-title="">Check-in e Ocupação</h2>
             <ReportTable
               headers={['Mês', 'Presenças', 'Capacidade', 'Ocupação', 'Meta', 'Atingimento']}
               rows={occupancyQuery.isError ? [] : occupancyReportRows}
@@ -995,7 +1001,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
             />
           </section>
           <section className="dashboard-pdf-appendix-card">
-            <h2>Faturamento</h2>
+            <h2 data-pdf-title="">Faturamento</h2>
             <ReportTable
               headers={['Mês', 'Vendas', 'Unidades', 'Faturamento bruto', 'Estornos', 'Líquido', revenueGoalLabel, 'Atingimento']}
               rows={salesQuery.isError ? [] : revenueReportRows}
@@ -1017,7 +1023,7 @@ export default function CompleteManagementDashboard({ onOccupancy, onFinancial, 
       <section className="dashboard-pdf-goals" data-pdf-panel="complete-goals" aria-label="Relatório de metas dos indicadores">
         <PdfPrintHeader title="Metas dos indicadores" period={periodLabel} filters={printFilters} />
         <div className="dashboard-pdf-goals-content">
-          <h2>Realizado, metas e atingimento</h2>
+          <h2 data-pdf-title="">Realizado, metas e atingimento</h2>
           <PdfPrintTable
             headers={['Mês', 'Indicador', 'Realizado', 'Meta', 'Diferença', 'Atingimento']}
             rows={goalReportRows}

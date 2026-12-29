@@ -95,6 +95,7 @@ export function createHttpTimerBackend(options: { previewStudentId?: string } = 
       await request('POST', `/timer/workouts/${id}/cancel`);
     },
     studentMe: () => request('GET', '/timer/student/me'),
+    changeStudentPassword: (password) => request('POST', '/timer/student/password', { password }),
     studentWorkouts: (from, to) => request('GET', `/timer/student/workouts${q({ from, to })}`),
     markStudentWorkout: (id, done, comment) => request('POST', `/timer/student/workouts/${id}/done`, { done, comment }),
     listVideos: () => request('GET', '/timer/videos'),

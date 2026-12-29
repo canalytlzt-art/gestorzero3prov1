@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { brandLogoSrc } from '@/components/brand-logo';
+import { buildReportHtml, chapterKpis, type ReportChapter, type ReportDocument, type ReportSection, type ReportTable } from '@/lib/pdf-report';
 import { Download, FileText } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -75,6 +76,120 @@ function fileSlug(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+const REPORT_CONTAINER_ID = 'zero3-print-report';
+let reportCleanupTimer: number | undefined;
+
+function readJson<T>(value: string | undefined): T | null {
+  if (!value) return null;
+  try { return JSON.parse(value) as T; } catch { return null; }
+}
+
+/** Quais blocos da página entram na ficha, conforme o botão de PDF usado. */
+function reportRoots(scope: string, includeDetails: boolean): Element[] {
+  if (scope === 'complete-full') {
+    const page = document.querySelector('[data-testid="page-complete-management-dashboard"]') ?? document;
+    const panels = [...page.querySelectorAll('[data-pdf-panel^="complete-"]')].filter((el) => el.getAttribute('data-pdf-panel') !== 'complete-goals');
+    const appendix = includeDetails ? [...page.querySelectorAll('.dashboard-pdf-appendix')] : [];
+    return [...panels, ...appendix];
+  }
+  return [...document.querySelectorAll(`[data-pdf-panel="${scope}"]`)];
+}
+
+function insideHiddenAppendix(el: Element, root: Element, includeDetails: boolean) {
+  if (includeDetails) return false;
+  const appendix = el.closest('[data-pdf-appendix], .dashboard-pdf-appendix');
+  return !!appendix && appendix !== root && root.contains(appendix);
+}
+
+/**
+ * Monta a ficha a partir dos dados que cada tela já declara para o PDF (mesmos totais da tela),
+ * em vez de imprimir a tela. Retorna null se a página não tiver dados declarados.
+ */
+export function collectDashboardReport(
+  scope: string,
+  period: string,
+  options: { includeDetails?: boolean; charts?: boolean; tables?: boolean },
+): ReportDocument | null {
+  const includeDetails = scope === 'complete-full' ? options.includeDetails !== false : options.includeDetails === true;
+  const roots = reportRoots(scope, includeDetails);
+  if (!roots.length) return null;
+  let meta: { title: string; period: string; filters: string } | null = null;
+  const chapters: ReportChapter[] = [];
+  for (const root of roots) {
+    const nodes = [...root.querySelectorAll('[data-pdf-heading], [data-pdf-table], [data-pdf-title]')]
+      .filter((el) => !insideHiddenAppendix(el, root, includeDetails));
+    let chapterTitle: string | undefined;
+    let pendingTitle: string | undefined;
+    const sections: ReportSection[] = [];
+    for (const el of nodes) {
+      const heading = readJson<{ title: string; period: string; filters: string }>(el.getAttribute('data-pdf-heading') ?? undefined);
+      if (heading) {
+        meta ??= heading;
+        chapterTitle ??= heading.title;
+        continue;
+      }
+      const sectionTitle = el.getAttribute('data-pdf-title');
+      if (sectionTitle !== null) { pendingTitle = sectionTitle || el.textContent?.trim() || undefined; continue; }
+      const table = readJson<ReportTable>(el.getAttribute('data-pdf-table') ?? undefined);
+      if (!table) continue;
+      const detail = !!el.closest('[data-pdf-appendix], .dashboard-pdf-appendix') || table.rows.length > 40;
+      sections.push({ title: pendingTitle, table, detail });
+      pendingTitle = undefined;
+    }
+    if (sections.length) chapters.push({ title: chapterTitle, kpis: chapterKpis(sections), sections });
+  }
+  if (!chapters.length) return null;
+  const multi = chapters.length > 1;
+  // Indicadores do topo da tela (mesmos números dos cartões), quando a página declara.
+  const pageRoot = roots[0]?.closest('.pdf-report-root');
+  const pageKpis = readJson<Array<{ label: string; value: string }>>(pageRoot?.querySelector('[data-pdf-kpis]')?.getAttribute('data-pdf-kpis') ?? undefined) ?? [];
+  const baseKpis = multi ? chapters.flatMap((chapter) => chapter.kpis.slice(0, 2)) : chapters[0]!.kpis;
+  const kpis = (pageKpis.length ? pageKpis : baseKpis).slice(0, 8);
+  const title = scope === 'complete-full' ? 'Relatório completo de gestão' : meta?.title ?? 'Relatório Zero3 PRO';
+  return {
+    title,
+    period: meta?.period || period,
+    filters: meta?.filters,
+    generatedAt: new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date()),
+    logoSrc: brandLogoSrc('dark'),
+    logoLightSrc: brandLogoSrc('light'),
+    graphicSrc: `${appBasePath}/brand/zero3-03-grafismo.svg`,
+    kpis,
+    chapters,
+    charts: options.charts !== false,
+    tables: options.tables !== false,
+  };
+}
+
+async function printReportDocument(report: ReportDocument, fileTitle: string) {
+  window.clearTimeout(reportCleanupTimer);
+  document.getElementById(REPORT_CONTAINER_ID)?.remove();
+  const container = document.createElement('div');
+  container.id = REPORT_CONTAINER_ID;
+  container.setAttribute('aria-hidden', 'true');
+  container.innerHTML = buildReportHtml(report);
+  document.body.append(container);
+  const previousTitle = document.title;
+  document.body.dataset.zero3PrintReport = 'true';
+  document.title = fileTitle;
+  const cleanup = () => {
+    document.title = previousTitle;
+    delete document.body.dataset.zero3PrintReport;
+    container.remove();
+  };
+  // No celular o "afterprint" pode chegar antes de o sistema terminar de gerar o PDF:
+  // a ficha só sai do documento um tempo depois (na tela ela nunca aparece).
+  window.addEventListener('afterprint', () => {
+    window.clearTimeout(reportCleanupTimer);
+    reportCleanupTimer = window.setTimeout(cleanup, 20_000);
+  }, { once: true });
+  reportCleanupTimer = window.setTimeout(cleanup, 180_000);
+  await waitForPdfAssets(container);
+  await waitForFrame();
+  await waitForFrame();
+  if (typeof window.print === 'function') window.print();
+}
+
 export async function beginDashboardPdf(
   scope: string,
   title: string,
@@ -82,6 +197,17 @@ export async function beginDashboardPdf(
   options: { includeDetails?: boolean; charts?: boolean; tables?: boolean } = {},
 ) {
   if (document.body.dataset.zero3PdfPreparing === 'true') return;
+
+  const report = collectDashboardReport(scope, period, options);
+  if (report) {
+    document.body.dataset.zero3PdfPreparing = 'true';
+    try {
+      await printReportDocument(report, `Zero3-PRO-${fileSlug(title)}${period ? `-${fileSlug(period)}` : ''}`);
+    } finally {
+      delete document.body.dataset.zero3PdfPreparing;
+    }
+    return;
+  }
 
   const previousTitle = document.title;
   const previousScope = document.body.dataset.zero3PdfScope;
@@ -273,7 +399,7 @@ export function PdfPrintHeader({
 }) {
   return (
     <>
-    <header className="dashboard-pdf-only dashboard-pdf-page-heading">
+    <header className="dashboard-pdf-only dashboard-pdf-page-heading" data-pdf-heading={JSON.stringify({ title, period, filters })}>
       <img src={brandLogoSrc('light')} alt="Zero3 PRO" />
       <div className="dashboard-pdf-page-title">
         <p>RELATÓRIO DE INDICADOR · ZERO3 PRO GESTOR</p>
@@ -302,7 +428,7 @@ export function PdfPrintTable({
   summary?: string[];
 }) {
   return (
-    <div className="dashboard-pdf-table">
+    <div className="dashboard-pdf-table" data-pdf-table={JSON.stringify({ headers, rows, summary })}>
       <table>
         <thead><tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr></thead>
         <tbody>

@@ -68,3 +68,11 @@ node scripts/dev/timer-demo.mjs
 5. **Visão geral:** relógio de Brasília, treino principal, totais, próximas aulas com capacidade/inscritos/presentes/vagas (presentes vêm da Ocupação).
 6. **Avisos institucionais:** aparecem na TV pela regra de intervalo/frequência, sem pausar o cronômetro.
 7. **Coach → TV:** a Central carrega a aula da grade; a TV volta à espera quando a sessão termina e indica separadamente "sem aula" e "reconectando/sem internet".
+
+## PDF do Gestor (ficha do período, 29/12/2026)
+Os botões **PDF** do Scoreboard, de Gráficos (Faturamento, Check-in, Contratos) e do **Baixar relatório completo** geram uma ficha própria, igual no celular e no computador:
+1. Escolha o período e os filtros na tela (o PDF usa exatamente o mesmo recorte).
+2. Toque **PDF**, marque o que entra (gráfico, tabela, histórico, nomes) e **Gerar PDF**.
+3. No celular, escolha **Salvar como PDF** na janela de impressão.
+
+A ficha tem capa preta com a logo, período e filtros, **resumo do período** com os mesmos indicadores do topo da tela, gráficos de barras feitos com os números e as tabelas com subtotais. Os totais são os mesmos do Scoreboard e dos gráficos no momento da geração.

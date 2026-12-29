@@ -556,6 +556,10 @@ export function createDemoTimerBackend(): TimerBackend {
       const s = db.students![0]!;
       return delay({ id: s.id, name: s.displayName, email: s.email, groups: (db.studentGroups ?? []).filter((g) => g.studentIds.includes(s.id)).map((g) => g.name), today: demoToday() });
     },
+    changeStudentPassword: async (password) => {
+      if (password.length < 8) throw new Error('A senha precisa de pelo menos 8 caracteres.');
+      return delay({ changed: true });
+    },
     studentWorkouts: async (from, to) => {
       const db = studentsDb();
       return delay(studentView(db, db.students![0]!.id).filter((w) => w.date >= from && w.date <= to));

@@ -341,7 +341,7 @@ function StudentAccessBox({ student }: { student: Student }) {
     },
   });
   const message = done
-    ? `Olá, ${student.displayName}! Seu acesso ao app Zero3 PRO:\nEntrar: ${loginUrl}\nUsuário: ${done.login}\nSenha: ${done.password}\nNo primeiro acesso, confirme o seu e-mail se o app pedir.`
+    ? `Olá, ${student.displayName}! Seu acesso ao app Zero3 PRO:\nEntrar: ${loginUrl}\nUsuário: ${done.login}\nSenha: ${done.password}\nNo primeiro acesso, o app pede para você criar a sua própria senha (e confirmar o e-mail, se pedir).`
     : '';
   const copy = async () => {
     try {
@@ -356,7 +356,7 @@ function StudentAccessBox({ student }: { student: Student }) {
       <p className="flex items-center gap-2 text-sm font-extrabold"><KeyRound size={15} className="text-[var(--z3-purple)]" /> Acesso ao app</p>
       <p className="text-xs text-[var(--z3-text-2)]">{student.linked ? 'O aluno já tem login. Você pode definir uma senha nova e mandar de novo.' : 'Crie o login do aluno: o usuário é o e-mail e a senha já vem preenchida.'}</p>
       <Field label="Usuário (login)"><input className="z3-input" value={student.email} readOnly data-testid="student-access-login" /></Field>
-      <Field label={student.linked ? 'Nova senha' : 'Senha inicial'} hint="Padrão 1234567890. Mínimo de 8 caracteres.">
+      <Field label={student.linked ? 'Nova senha' : 'Senha inicial'} hint="Padrão 1234567890 (provisória: o aluno cria a própria senha no primeiro acesso). Mínimo de 8 caracteres.">
         <div className="flex gap-1.5">
           <input className="z3-input flex-1" type={visible ? 'text' : 'password'} value={password} maxLength={72} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" data-testid="student-access-password" />
           <button type="button" className="z3-btn !px-2.5" onClick={() => setVisible(!visible)} aria-label={visible ? 'Esconder senha' : 'Mostrar senha'}>{visible ? <EyeOff size={15} /> : <Eye size={15} />}</button>

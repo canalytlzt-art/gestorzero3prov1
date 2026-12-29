@@ -494,7 +494,8 @@ export async function createStudentAccess(env: WorkerEnv, studentId: string, inp
     userId = String(result.data.id);
     created = true;
   }
-  await env.DB.prepare("UPDATE timer_students SET clerk_instance = ?, clerk_user_id = ?, updated_at = ? WHERE id = ?").bind(clerkInstance(env), userId, nowIso(), studentId).run();
+  // Senha criada pela equipe é provisória: o aluno troca no primeiro acesso.
+  await env.DB.prepare("UPDATE timer_students SET clerk_instance = ?, clerk_user_id = ?, must_change_password = 1, updated_at = ? WHERE id = ?").bind(clerkInstance(env), userId, nowIso(), studentId).run();
   return { created, login: student.email, username };
 }
 
@@ -537,7 +538,22 @@ export async function handleStudentRequest(request: Request, env: WorkerEnv, aut
   if (student.active !== 1) return apiError(403, "Seu acesso de aluno está desativado. Fale com o seu professor.", "student_inactive");
   // O aluno não usa o Timer da equipe: o frontend troca para o app do aluno com este código.
   if (!path.startsWith("/timer/student/")) return apiError(403, "Esta conta é de aluno.", "timer_student");
-  return routeStudentApp(request, env, student, path);
+  return routeStudentApp(request, env, student, path, false);
+}
+
+const passwordChangeInput = z.object({
+  password: z.string().min(8, "A senha precisa de pelo menos 8 caracteres.").max(72)
+    .refine((value) => value !== DEFAULT_STUDENT_PASSWORD, "Escolha uma senha diferente da senha padrão."),
+});
+
+/** O próprio aluno troca a senha provisória (no Clerk); a senha nunca é gravada no D1. */
+async function changeOwnPassword(env: WorkerEnv, studentId: string, password: string) {
+  if (!env.CLERK_SECRET_KEY) throw httpError(503, "Troca de senha indisponível neste ambiente: falta a chave do Clerk (CLERK_SECRET_KEY).", "clerk_not_configured");
+  const row = await env.DB.prepare("SELECT clerk_user_id FROM timer_students WHERE id = ?").bind(studentId).first<{ clerk_user_id: string | null }>();
+  if (!row?.clerk_user_id) throw httpError(409, "Seu login ainda não foi vinculado. Fale com o seu professor.", "student_not_linked");
+  const updated = await clerkApi(env, "PATCH", `/users/${encodeURIComponent(row.clerk_user_id)}`, { password, skip_password_checks: true, sign_out_of_other_sessions: false });
+  if (!updated.ok) throw httpError(422, clerkMessage(updated.data) ?? "Não foi possível trocar a senha.", "clerk_error");
+  await env.DB.prepare("UPDATE timer_students SET must_change_password = 0, updated_at = ? WHERE id = ?").bind(nowIso(), studentId).run();
 }
 
 /**
@@ -548,17 +564,24 @@ export async function routeStudentPreview(request: Request, env: WorkerEnv, stud
   if (request.method !== "GET") return apiError(403, "Prévia do aluno: somente leitura. Nada foi salvo.", "student_preview_read_only");
   const student = await env.DB.prepare("SELECT id, display_name, email, active FROM timer_students WHERE id = ?").bind(studentId).first<LinkedStudent>();
   if (!student) return apiError(404, "Aluno não encontrado.", "student_not_found");
-  return routeStudentApp(request, env, student, path);
+  return routeStudentApp(request, env, student, path, true);
 }
 
-async function routeStudentApp(request: Request, env: WorkerEnv, student: LinkedStudent, path: string): Promise<Response> {
+async function routeStudentApp(request: Request, env: WorkerEnv, student: LinkedStudent, path: string, preview: boolean): Promise<Response> {
   const url = new URL(request.url);
   const method = request.method;
   if (path === "/timer/student/me" && method === "GET") {
     const { results = [] } = await env.DB.prepare(
       "SELECT g.name FROM timer_student_group_members m JOIN timer_student_groups g ON g.id = m.group_id WHERE m.student_id = ? AND g.active = 1 ORDER BY g.name",
     ).bind(student.id).all<{ name: string }>();
-    return json({ id: student.id, name: student.display_name, email: student.email, groups: results.map((r) => r.name), today: today() });
+    const flag = await env.DB.prepare("SELECT must_change_password FROM timer_students WHERE id = ?").bind(student.id).first<{ must_change_password: number }>();
+    // Na prévia da equipe nunca pede a troca (somente leitura).
+    const mustChangePassword = !preview && flag?.must_change_password === 1;
+    return json({ id: student.id, name: student.display_name, email: student.email, groups: results.map((r) => r.name), today: today(), mustChangePassword });
+  }
+  if (path === "/timer/student/password" && method === "POST") {
+    await changeOwnPassword(env, student.id, (await parse(request, passwordChangeInput)).password);
+    return json({ changed: true });
   }
   if (path === "/timer/student/workouts" && method === "GET") {
     const fallbackTo = today();

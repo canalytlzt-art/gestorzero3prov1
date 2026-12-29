@@ -4,6 +4,7 @@ import { routeError } from "../http";
 import type { WorkerEnv } from "../types";
 import type { TimerActor } from "./access";
 import { routeTimer } from "./routes";
+import { handleStudentRequest } from "./students";
 
 /** Acesso do aluno (29/12/2026): login criado pela equipe no Clerk (API simulada; nada remoto). */
 const baseEnv = rawEnv as unknown as WorkerEnv;
@@ -71,5 +72,39 @@ describe("Acesso do aluno criado pela equipe", () => {
     expect(failed.data.error).toBe("Password authentication is disabled.");
     const noKey = await call({ ...baseEnv, CLERK_SECRET_KEY: undefined } as WorkerEnv, "POST", `/timer/students/${aluno.id}/access`, { password: "1234567890" });
     expect(noKey.status).toBe(503);
+  });
+
+  it("pede uma senha nova no primeiro acesso e libera depois da troca", async () => {
+    const env = { ...baseEnv, CLERK_SECRET_KEY: "sk_test_fixture_local" } as WorkerEnv;
+    const aluno = (await call(env, "POST", "/timer/students", { displayName: "Lia Primeiro Acesso", email: "lia.acesso@example.invalid" })).data;
+    const calls: Array<{ method: string; url: string; body: any }> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const method = init?.method ?? "GET";
+      calls.push({ method, url: String(input instanceof Request ? input.url : input), body: init?.body ? JSON.parse(String(init.body)) : null });
+      return new Response(method === "GET" ? "[]" : JSON.stringify({ id: "user_lia_fixture" }), { status: 200 });
+    });
+    await call(env, "POST", `/timer/students/${aluno.id}/access`, { password: "1234567890" });
+    const auth = { userId: "user_lia_fixture", email: "lia.acesso@example.invalid" } as never;
+    const asStudent = async (method: string, path: string, body?: unknown) => {
+      const request = new Request(`${ORIGIN}/api${path}`, { method, headers: { "content-type": "application/json", origin: ORIGIN }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      let response: Response;
+      try { response = (await handleStudentRequest(request, env, auth, path))!; } catch (error) { response = routeError(error, request); }
+      return { status: response.status, data: await response.json() as any };
+    };
+    expect((await asStudent("GET", "/timer/student/me")).data.mustChangePassword).toBe(true);
+    // A senha padrão e senhas curtas são recusadas sem chamar o Clerk.
+    calls.length = 0;
+    expect((await asStudent("POST", "/timer/student/password", { password: "1234567890" })).status).toBe(400);
+    expect((await asStudent("POST", "/timer/student/password", { password: "curta" })).status).toBe(400);
+    expect(calls.length).toBe(0);
+    const changed = await asStudent("POST", "/timer/student/password", { password: "MinhaSenha2027" });
+    expect(changed.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "PATCH", url: "https://api.clerk.com/v1/users/user_lia_fixture" });
+    expect(calls[0].body.password).toBe("MinhaSenha2027");
+    expect((await asStudent("GET", "/timer/student/me")).data.mustChangePassword).toBe(false);
+    // A senha nunca vai para o D1.
+    const row = await env.DB.prepare("SELECT * FROM timer_students WHERE id = ?").bind(aluno.id).first();
+    expect(JSON.stringify(row)).not.toContain("MinhaSenha2027");
   });
 });

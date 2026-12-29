@@ -97,6 +97,10 @@ export function StudentApp({ backend, onSignOut }: { backend: TimerBackend; onSi
     requestAnimationFrame(() => workoutSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
+  if (me.data?.mustChangePassword) {
+    return <StudentPasswordGate backend={backend} name={me.data.name} onSignOut={onSignOut} onDone={() => void qc.invalidateQueries({ queryKey: ['student', backend.kind, 'me'] })} />;
+  }
+
   return (
     <div className="min-h-[100dvh] bg-[var(--z3-bg,#f3f5f8)] text-[var(--z3-text)]" data-testid="student-app">
       <header className="z3-brand-header bg-[var(--z3-graphite,#15171d)] px-4 pb-5 pt-4 text-white">
@@ -368,5 +372,41 @@ function WorkoutCard({ w, backend, best, onSaved }: { w: StudentWorkout; backend
         />
       ) : null}
     </article>
+  );
+}
+
+/**
+ * Primeiro acesso (29/12/2026): a senha criada pela equipe (padrão 1234567890) é provisória.
+ * O aluno escolhe a própria senha antes de ver os treinos; a senha vai direto para o Clerk.
+ */
+function StudentPasswordGate({ backend, name, onDone, onSignOut }: { backend: TimerBackend; name: string; onDone: () => void; onSignOut?: () => void }) {
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const save = useMutation({ mutationFn: () => backend.changeStudentPassword(password), onSuccess: onDone });
+  const local = password.length > 0 && password.length < 8 ? 'A senha precisa de pelo menos 8 caracteres.'
+    : password === '1234567890' ? 'Escolha uma senha diferente da senha padrão.'
+      : confirm.length > 0 && confirm !== password ? 'As duas senhas não são iguais.' : null;
+  const ready = password.length >= 8 && password === confirm && !local;
+  return (
+    <div className="grid min-h-[100dvh] place-items-center bg-[var(--z3-graphite,#15171d)] px-4 py-10 text-white" data-testid="student-password-gate">
+      <form className="w-full max-w-sm space-y-4" onSubmit={(event) => { event.preventDefault(); if (ready) save.mutate(); }}>
+        <BrandLogo tone="dark" variant="primary" height={64} className="mx-auto" />
+        <div className="text-center">
+          <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#04bedf]">Primeiro acesso</p>
+          <h1 className="mt-1 text-2xl font-extrabold">Olá, {name.split(' ')[0]}! Crie sua senha</h1>
+          <p className="mt-2 text-sm text-white/65">A senha que você recebeu é provisória. Escolha uma senha só sua para continuar.</p>
+        </div>
+        <label className="block text-xs font-bold text-white/75">Nova senha
+          <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-white/15 bg-white/10 px-3 text-base text-white outline-none focus:border-[#04bedf]" data-testid="student-password-new" />
+        </label>
+        <label className="block text-xs font-bold text-white/75">Repita a nova senha
+          <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-white/15 bg-white/10 px-3 text-base text-white outline-none focus:border-[#04bedf]" data-testid="student-password-confirm" />
+        </label>
+        {local ? <p className="text-xs font-semibold text-[#ffb4b4]" role="alert">{local}</p> : null}
+        {save.error ? <p className="text-xs font-semibold text-[#ffb4b4]" role="alert">{save.error instanceof Error ? save.error.message : 'Não foi possível trocar a senha.'}</p> : null}
+        <button type="submit" disabled={!ready || save.isPending} className="h-12 w-full rounded-xl bg-[#04bedf] text-sm font-extrabold text-[#15171d] disabled:opacity-50" data-testid="student-password-save">{save.isPending ? 'Salvando…' : 'Salvar e entrar'}</button>
+        {onSignOut ? <button type="button" onClick={onSignOut} className="w-full text-xs font-semibold text-white/55 underline">Sair</button> : null}
+      </form>
+    </div>
   );
 }
