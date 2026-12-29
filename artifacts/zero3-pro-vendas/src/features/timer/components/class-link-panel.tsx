@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Check, ChevronDown, Clock3, Link2, Pencil, Plus, RotateCcw, Send, Unlink, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Clock3, FileText, Link2, Pencil, Plus, RotateCcw, Send, Unlink, X } from 'lucide-react';
 import { addDays, categoryLabel } from '@workspace/timer-engine';
 import { timerKeys, useCan, useTimer, useTimerMe } from '../context';
 import { ErrorNote } from './ui';
+import { ProgramSheet } from './program-sheet';
 import type { ClassItem, Program } from '../backend/types';
 
 const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -40,6 +41,8 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
   const [openId, setOpenId] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ key: string; field: 'label' | 'time'; value: string } | null>(null);
   const [newTime, setNewTime] = useState('');
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers(), enabled: sheetId !== null });
 
   const visible = useMemo(
     () => (programs.data ?? [])
@@ -154,6 +157,7 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
 
                       {open ? (
                         <div className="space-y-2 border-t border-[var(--z3-border)] p-3" data-testid="link-times">
+                          <button type="button" className="z3-btn z3-btn-ghost !min-h-9 w-full text-xs" onClick={() => setSheetId(p.id)} data-testid={`link-sheet-${p.id}`}><FileText size={14} /> Ver treino completo ({p.content.blocks.length} etapa{p.content.blocks.length === 1 ? '' : 's'})</button>
                           {p.status !== 'published' ? (
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 p-2 text-xs text-amber-900" data-testid="link-draft-warning">
                               <span>Rascunho: a TV só mostra treino publicado.</span>
@@ -230,6 +234,7 @@ export function ClassLinkPanel({ roomId, today }: { roomId: string | null; today
         })}
       </div>
       <ErrorNote error={programs.error ?? classes.error ?? setMode.error} />
+      <ProgramSheet program={visible.find((p) => p.id === sheetId) ?? null} classes={roomClasses.filter((c) => c.date === visible.find((p) => p.id === sheetId)?.date)} members={members.data ?? []} onClose={() => setSheetId(null)} />
     </div>
   );
 }
