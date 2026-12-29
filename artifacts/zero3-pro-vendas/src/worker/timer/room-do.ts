@@ -227,7 +227,7 @@ export class TimerRoom {
     }
     return {
       classInstanceId: cls.id ?? classInstanceId,
-      title: `${cls.startTime} · ${cls.title}`,
+      title: `${cls.startTime} · ${cls.label || cls.title}`,
       coachName,
       assignedUserId,
       content: effective.content,

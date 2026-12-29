@@ -326,6 +326,10 @@ input[type='checkbox'].z3-toggle,
   50% { border-color: rgba(245, 179, 1, 0.35); box-shadow: 0 0 0 0.6vw rgba(245, 179, 1, 0); }
 }
 .z3-prep-pulse { border-color: var(--z3-phase-prep); animation: z3-prep-pulse 1s ease-in-out infinite; }
+/* TV: "Aguardando o treino" (aula sem treino vinculado). */
+@keyframes z3-tv-wait { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
+.z3-tv-wait-dot { animation: z3-tv-wait 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .z3-tv-wait-dot { animation: none; } }
 /* TV V7: troca suave da cor de fundo pela etapa e anel do cronômetro (sem piscar). */
 .z3-tv-layer { transition: opacity 1.2s linear; }
 .z3-ring-arc { transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease; }

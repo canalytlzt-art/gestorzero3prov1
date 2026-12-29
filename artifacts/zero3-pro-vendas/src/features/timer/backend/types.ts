@@ -118,6 +118,8 @@ export interface ClassItem {
   presentByName?: string | null;
   presentAt?: string | null;
   attendanceRev?: number;
+  /** Descrição editável do horário (ex.: "Turma das 7h"); null = padrão. */
+  label?: string | null;
 }
 
 /** "Salvar para quais horários?": alvo e resultado por aula. */
@@ -220,6 +222,8 @@ export interface TimerSettings {
   categories?: string[] | null;
   holidays?: string[] | null;
   grade_presets?: Array<{ id: string; name: string; config: Omit<GradeConfig, 'startDate' | 'endDate'> }> | null;
+  /** Vínculo do treino nas aulas: auto = treino principal do dia; manual = só o que o coach vincular. */
+  workout_link?: 'auto' | 'manual' | null;
 }
 
 export interface DisplayToday {
@@ -345,7 +349,7 @@ export interface TimerBackend {
   ensureClass(slotId: string, date: string): Promise<ClassItem>;
   createClass(input: { date: string; roomId: string; startTime: string; durationMin: number; title: string; coachId: string | null; programId: string | null }): Promise<ClassItem>;
   getClass(id: string): Promise<ClassDetail>;
-  updateClass(id: string, input: { expectedRevision: number; title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: 'scheduled' | 'cancelled'; capacity?: number | null; enrolledCount?: number | null }): Promise<ClassItem>;
+  updateClass(id: string, input: { expectedRevision: number; title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: 'scheduled' | 'cancelled'; capacity?: number | null; enrolledCount?: number | null; label?: string | null }): Promise<ClassItem>;
   makeMainProgram(id: string): Promise<Program>;
   activateProgram(classId: string, programId: string | null, scope: 'class' | 'room', force?: boolean): Promise<ClassItem[]>;
   cancelClass(classId: string, mode: 'cancel' | 'remove' | 'restore'): Promise<ClassItem>;

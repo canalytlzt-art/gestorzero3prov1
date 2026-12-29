@@ -1,0 +1,90 @@
+import { env as rawEnv } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { routeError } from "../http";
+import type { WorkerEnv } from "../types";
+import type { TimerActor } from "./access";
+import { routeTimer } from "./routes";
+
+/** App do coach (29/12/2026): vincular treino ao horário, modo manual e descrição do horário. D1 local. */
+const env = rawEnv as unknown as WorkerEnv;
+const ORIGIN = "https://zero3.test";
+const admin: TimerActor = { role: "admin", userId: "user_admin", email: "worker-test@example.invalid", name: "Admin", memberId: null, roomId: null, deviceId: null };
+
+async function call<T = any>(actor: TimerActor, method: string, path: string, body?: unknown): Promise<{ status: number; data: T }> {
+  const request = new Request(`${ORIGIN}/api${path}`, {
+    method,
+    headers: { "content-type": "application/json", origin: ORIGIN },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  let response: Response;
+  try {
+    response = await routeTimer(request, env, actor, new URL(request.url).pathname.slice(4));
+  } catch (error) {
+    response = routeError(error, request);
+  }
+  const text = await response.text();
+  return { status: response.status, data: text ? JSON.parse(text) : null };
+}
+
+const block = (id: string, description: string) => ({ id, category: "wod", name: "WOD", description, timer: { format: "amrap", durationSec: 600 } });
+
+async function setup(tag: string) {
+  const room = (await call(admin, "POST", "/timer/rooms", { name: `Sala ${tag}` })).data;
+  const mk = async (name: string, role: "coach" | "head_coach") =>
+    (await call(admin, "POST", "/timer/members", { email: `${name}-${tag}@example.invalid`, displayName: name, role, modality: "CrossFit" })).data;
+  const bruno = await mk("Bruno", "coach");
+  const carla = await mk("Carla", "coach");
+  const actor = (m: { id: string; email: string; displayName: string; role: TimerActor["role"] }): TimerActor => ({
+    role: m.role, userId: `user_${m.id}`, email: m.email, name: m.displayName, memberId: m.id, roomId: null, deviceId: null,
+  });
+  return { room, bruno, carla, asBruno: actor(bruno), asCarla: actor(carla) };
+}
+
+
+describe("Coach: vincular treino ao horário e descrição (29/12/2026)", () => {
+  it("modo manual deixa a aula sem treino; coach vincula e desvincula só a própria aula; descrição opcional", async () => {
+    const { room, bruno, asBruno, asCarla } = await setup("vinculo");
+    const date = "2033-03-07";
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+    const grade = (await call(admin, "POST", "/timer/grade", { memberId: bruno.id, title: "CrossFit", roomId: room.id, startDate: date, endDate: date, weekdays: [weekday], times: ["07:00"], durationMin: 60 })).data;
+    const main = (await call(admin, "POST", "/timer/programs", { date, title: "Treino do dia", content: { blocks: [block("m", "Principal")] } })).data;
+    await call(admin, "POST", `/timer/programs/${main.id}/publish`, { expectedRevision: 1 });
+    const cls = (await call(admin, "POST", "/timer/classes/ensure", { slotId: grade.created[0].id, date })).data;
+    const detail = async () => (await call(admin, "GET", `/timer/classes/${cls.id}`)).data;
+
+    // Automático (padrão): sem vínculo, a aula usa o treino principal do dia.
+    expect((await detail()).source).toBe("program");
+    // Modo de vínculo: só valores válidos e só quem gerencia a grade.
+    expect((await call(admin, "PUT", "/timer/settings/workout_link", "talvez")).status).toBe(400);
+    expect((await call(asBruno, "PUT", "/timer/settings/workout_link", "manual")).status).toBe(403);
+    expect((await call(admin, "PUT", "/timer/settings/workout_link", "manual")).status).toBe(200);
+    // Manual: sem vínculo não há treino (a TV mostra "Aguardando o treino").
+    expect((await detail()).content).toBeNull();
+
+    // Outro coach não vincula; o coach da aula vincula.
+    expect((await call(asCarla, "POST", `/timer/classes/${cls.id}/activate`, { programId: main.id, scope: "class" })).status).toBe(403);
+    expect((await call(asBruno, "POST", `/timer/classes/${cls.id}/activate`, { programId: main.id, scope: "class" })).status).toBe(200);
+    const linked = await detail();
+    expect(linked.source).toBe("program");
+    expect(linked.content.blocks[0].description).toBe("Principal");
+
+    // Descrição do horário: padrão null; coach da aula edita; outro coach não; vazio volta ao padrão.
+    expect(linked.class.label).toBeNull();
+    expect((await call(asCarla, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: linked.class.revision, label: "Turma da Carla" })).status).toBe(403);
+    const labeled = await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: linked.class.revision, label: "  Turma das 7h  " });
+    expect(labeled.status).toBe(200);
+    expect(labeled.data.label).toBe("Turma das 7h");
+    const listed = (await call(admin, "GET", `/timer/classes?from=${date}&to=${date}`)).data.find((c: { id: string }) => c.id === cls.id);
+    expect(listed.label).toBe("Turma das 7h");
+    expect((await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: labeled.data.revision, label: "x".repeat(41) })).status).toBe(400);
+    const reset = await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: labeled.data.revision, label: "   " });
+    expect(reset.data.label).toBeNull();
+
+    // Desvincular no modo manual: volta a ficar sem treino.
+    expect((await call(asBruno, "POST", `/timer/classes/${cls.id}/activate`, { programId: null, scope: "class" })).status).toBe(200);
+    expect((await detail()).content).toBeNull();
+    // De volta ao automático: o treino principal reaparece.
+    await call(admin, "PUT", "/timer/settings/workout_link", "auto");
+    expect((await detail()).source).toBe("program");
+  });
+});

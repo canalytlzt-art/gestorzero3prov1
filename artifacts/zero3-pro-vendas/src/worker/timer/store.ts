@@ -238,6 +238,20 @@ export async function setMainProgram(env: WorkerEnv, id: string, actorId: string
   return (await getProgram(env, id))!;
 }
 
+/**
+ * Modo de vínculo do treino nas aulas (timer_settings.workout_link, 29/12/2026):
+ * - auto (padrão): aula sem vínculo usa o treino PRINCIPAL da data;
+ * - manual: só aparece o treino que o coach/head coach vincular no horário; sem vínculo a TV fica "aguardando o treino".
+ */
+export async function workoutLinkManual(env: WorkerEnv): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT value_json FROM timer_settings WHERE key = 'workout_link'").first<{ value_json: string }>();
+  try {
+    return row ? JSON.parse(row.value_json) === "manual" : false;
+  } catch {
+    return false;
+  }
+}
+
 /** Treino principal da data (somente publicado/liberado quando `visibleOnly`). */
 export async function mainProgramFor(env: WorkerEnv, date: string, visibleOnly: boolean, nowMs = Date.now()): Promise<ProgramRecord | null> {
   const programs = (await listPrograms(env, date, date)).filter((p) => !visibleOnly || isProgramVisible(p, nowMs));
@@ -325,6 +339,8 @@ export interface ClassRecord {
   presentByName?: string | null;
   presentAt?: string | null;
   attendanceRev?: number;
+  /** Descrição editável do horário (ex.: "Turma das 7h"); null = padrão (29/12/2026). */
+  label?: string | null;
 }
 
 type ClassRow = {
@@ -334,6 +350,7 @@ type ClassRow = {
   override_by?: string | null; override_by_name?: string | null; override_at?: string | null;
   moved_from_id?: string | null;
   present_count?: number | null; present_by_name?: string | null; present_at?: string | null; attendance_rev?: number | null;
+  display_label?: string | null;
 };
 const mapClass = (r: ClassRow): ClassRecord => ({
   id: r.id,
@@ -357,6 +374,7 @@ const mapClass = (r: ClassRow): ClassRecord => ({
   presentByName: r.present_by_name ?? null,
   presentAt: r.present_at ?? null,
   attendanceRev: r.attendance_rev ?? 0,
+  label: r.display_label ?? null,
 });
 
 /**
@@ -440,7 +458,7 @@ export async function updateClass(
   env: WorkerEnv,
   id: string,
   expectedRevision: number,
-  patch: { title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: ClassRecord["status"]; capacity?: number | null; enrolledCount?: number | null; hidden?: boolean },
+  patch: { title?: string; startTime?: string; durationMin?: number; coachId?: string | null; programId?: string | null; override?: ProgramContent | null; status?: ClassRecord["status"]; capacity?: number | null; enrolledCount?: number | null; hidden?: boolean; label?: string | null },
   by?: { id: string; name: string | null },
 ): Promise<ClassRecord> {
   const current = await getClass(env, id);
@@ -456,6 +474,7 @@ export async function updateClass(
     values.push(value);
   };
   if (patch.title !== undefined) set("title", patch.title);
+  if (patch.label !== undefined) set("display_label", patch.label && patch.label.trim() ? patch.label.trim() : null);
   if (patch.startTime !== undefined) set("start_time", patch.startTime);
   if (patch.durationMin !== undefined) set("duration_min", patch.durationMin);
   if (patch.coachId !== undefined) set("coach_id", patch.coachId);
@@ -487,8 +506,10 @@ export async function effectiveClassContent(
   cls: ClassRecord & { override: ProgramContent | null },
   options: { canSeeDrafts: boolean; publicOnly: boolean; nowMs?: number },
 ): Promise<{ content: ProgramContent | null; source: "override" | "program" | "none"; program: ProgramRecord | null; revision: number }> {
-  // Sem vínculo explícito, a aula usa o treino PRINCIPAL da data.
-  const program = cls.programId ? await getProgram(env, cls.programId) : await mainProgramFor(env, cls.date, !(options.canSeeDrafts && !options.publicOnly), options.nowMs);
+  // Sem vínculo explícito, a aula usa o treino PRINCIPAL da data (modo automático); no modo manual fica sem treino.
+  const program = cls.programId
+    ? await getProgram(env, cls.programId)
+    : (await workoutLinkManual(env)) ? null : await mainProgramFor(env, cls.date, !(options.canSeeDrafts && !options.publicOnly), options.nowMs);
   const published = program ? isProgramVisible(program, options.nowMs ?? Date.now()) : false;
   // Rascunhos só para quem tem timer.view_drafts e nunca na visão pública (TV).
   const allowed = published || (options.canSeeDrafts && !options.publicOnly);
@@ -587,7 +608,7 @@ export async function deleteTemplate(env: WorkerEnv, id: string): Promise<boolea
   return (result.meta?.changes ?? 0) > 0;
 }
 
-export const SETTINGS_KEYS = ["announcements", "audio_defaults", "display_defaults", "institutional", "categories", "holidays", "grade_presets"] as const;
+export const SETTINGS_KEYS = ["announcements", "audio_defaults", "display_defaults", "institutional", "categories", "holidays", "grade_presets", "workout_link"] as const;
 export type SettingsKey = (typeof SETTINGS_KEYS)[number];
 
 export async function getSettings(env: WorkerEnv): Promise<Partial<Record<SettingsKey, unknown>>> {

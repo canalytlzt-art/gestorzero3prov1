@@ -37,6 +37,7 @@ import { EditStepsPanel } from '../components/edit-steps';
 import { QuickTimerPanel } from '../components/quick-timer-panel';
 import { TimeEditor } from '../components/time-editor';
 import { AttendanceCard } from '../components/attendance-card';
+import { ClassLinkPanel } from '../components/class-link-panel';
 import { ProgramKindBadge } from './program-editor';
 import type { ClassItem, NoteKind } from '../backend/types';
 
@@ -54,7 +55,7 @@ export function primaryAction(timeline: Segment[], pos: ClockPosition, actions: 
   return null;
 }
 const GENERAL_REF_MS = 60 * 60_000;
-type Tab = 'aulas' | 'rapido' | 'obs';
+type Tab = 'aulas' | 'vincular' | 'rapido' | 'obs';
 const keyOf = (c: Pick<ClassItem, 'id' | 'slotId' | 'date'>) => c.id ?? `${c.slotId}:${c.date}`;
 const isLiveStatus = (s?: string) => s === 'running' || s === 'paused';
 
@@ -119,7 +120,7 @@ export function CommandCenterPage() {
       ) : null}
 
       <div className="mb-3">
-        <SegmentedControl value={tab} onChange={(v) => setTab(v as Tab)} label="Painel do coach" options={[{ value: 'aulas', label: 'Aulas do dia' }, { value: 'rapido', label: 'Cronômetro Rápido' }, { value: 'obs', label: 'Observações e check-in' }]} />
+        <SegmentedControl value={tab} onChange={(v) => setTab(v as Tab)} label="Painel do coach" options={[{ value: 'aulas', label: 'Aulas do dia' }, { value: 'vincular', label: 'Vincular treino' }, { value: 'rapido', label: 'Cronômetro Rápido' }, { value: 'obs', label: 'Observações e check-in' }]} />
       </div>
 
       {tab === 'aulas' ? (
@@ -130,6 +131,7 @@ export function CommandCenterPage() {
           <NoticeCard send={send} />
         </div>
       ) : null}
+      {tab === 'vincular' ? <ClassLinkPanel roomId={roomId} today={today} /> : null}
       {tab === 'rapido' ? (
         <div className="z3-surface p-4">
           <QuickTimerPanel room={room} send={send} roomReady={!!roomId} onStarted={() => setTab('aulas')} />
@@ -439,6 +441,8 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
   const onAir = session && isLiveStatus(session.clock.status);
   const programs = useQuery({ queryKey: timerKeys.programs(backend.kind, today, today), queryFn: () => backend.listPrograms(today, today) });
   const members = useQuery({ queryKey: timerKeys.members(backend.kind), queryFn: () => backend.listMembers() });
+  const settings = useQuery({ queryKey: timerKeys.settings(backend.kind), queryFn: () => backend.getSettings() });
+  const manualLink = settings.data?.workout_link === 'manual';
   const [editing, setEditing] = useState<{ cls: ClassItem; content: import('@workspace/timer-engine').ProgramContent } | null>(null);
   const ensure = async (c: ClassItem) => (c.id ? c : backend.ensureClass(c.slotId!, c.date));
   // Abre o editor já preenchido com as etapas efetivas do horário (materializa a aula se ainda for só da grade).
@@ -523,9 +527,9 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
               <button className={`flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left ${isSel ? 'z3-row-selected border-[var(--z3-select)]' : 'border-[var(--z3-border)]'}`} aria-pressed={!!isSel} onClick={() => onSelect(c)} data-testid={`time-${c.startTime}`}>
                 <span className="z3-digits text-2xl font-extrabold">{c.startTime}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold">{c.title} · {coach(c.coachId)}</span>
+                  <span className="block truncate text-sm font-bold">{c.label || c.title} · {coach(c.coachId)}</span>
                   <span className="block truncate text-xs text-[var(--z3-text-3)]">
-                    {c.programId ? `treino: ${programs.data?.find((p) => p.id === c.programId)?.title ?? 'ativado'}` : 'treino padrão do dia'}
+                    {c.programId ? `treino: ${programs.data?.find((p) => p.id === c.programId)?.title ?? 'vinculado'}` : manualLink ? 'sem treino vinculado' : 'treino padrão do dia'}
                     {c.hasOverride ? ` · etapas adaptadas${c.overrideByName ? ` por ${c.overrideByName}` : ''}` : ''}
                   </span>
                 </span>
@@ -538,21 +542,25 @@ function TvRemote({ live, now, today, roomClasses, selected, onSelect, loading }
 
       {selected ? (
         <div className="space-y-2 rounded-2xl bg-[var(--z3-surface-2)] p-3" data-testid="selected-class">
-          <p className="text-sm font-bold">{selected.startTime} · {selected.title}</p>
+          <p className="text-sm font-bold">{selected.startTime} · {selected.label || selected.title}</p>
           {selected.hasOverride && selected.overrideByName ? <p className="text-xs" data-testid="altered-by">Alterado pelo profissional {selected.overrideByName}</p> : null}
           <ul className="space-y-1">
             {dayPrograms.map((p) => {
-              const active = selected.programId ? selected.programId === p.id : p.kind === 'main';
+              const active = selected.programId ? selected.programId === p.id : !manualLink && p.kind === 'main';
+              const linkId = manualLink || p.kind !== 'main' ? p.id : null;
               return (
                 <li key={p.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-sm ${active ? 'border-[var(--z3-select)] bg-[var(--z3-select-soft)]' : 'border-[var(--z3-border)]'}`}>
                   <span className="flex items-center gap-2"><ProgramKindBadge kind={p.kind} /> <b>{p.title}</b></span>
                   {active ? <span className="text-xs font-bold text-[var(--z3-select-ink)]">nesta aula</span> : canActivateOn(selected) && selected.status === 'scheduled' ? (
-                    <button className="z3-btn z3-btn-ghost !min-h-8" disabled={activate.isPending} onClick={() => activate.mutate({ c: selected, programId: p.kind === 'main' ? null : p.id })} data-testid={`activate-${p.id}`}>{p.kind === 'main' ? 'Voltar ao padrão' : 'Ativar só nesta aula'}</button>
+                    <button className="z3-btn z3-btn-ghost !min-h-8" disabled={activate.isPending} onClick={() => activate.mutate({ c: selected, programId: linkId })} data-testid={`activate-${p.id}`}>{manualLink ? 'Vincular nesta aula' : p.kind === 'main' ? 'Voltar ao padrão' : 'Ativar só nesta aula'}</button>
                   ) : null}
                 </li>
               );
             })}
             {dayPrograms.length === 0 ? <li className="text-xs text-[var(--z3-text-3)]">Nenhum treino publicado hoje.</li> : null}
+            {manualLink && selected.programId && canActivateOn(selected) && selected.status === 'scheduled' ? (
+              <li><button className="z3-btn z3-btn-ghost !min-h-8 text-xs" disabled={activate.isPending} onClick={() => activate.mutate({ c: selected, programId: null })} data-testid="button-unlink-selected">Desvincular treino (TV: “Aguardando o treino”)</button></li>
+            ) : null}
           </ul>
           <p className="text-[11px] text-[var(--z3-text-3)]">Ativar um opcional muda só este horário; o treino padrão e os outros horários continuam iguais.</p>
           <div className="flex flex-wrap gap-2">

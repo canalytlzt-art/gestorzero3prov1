@@ -14,6 +14,8 @@
 2. Na aula: **Adaptar** muda só aquele horário (descrição, movimentos, tempos, descansos, RX/Scaled).
 3. **Central de Comando** (celular): carregar a aula → **Iniciar** → pausar/continuar, avançar etapa, ±10 s/±1 min, marcar rounds, mensagem na TV, painel da TV, silenciar, alerta.
 4. **Cronômetro rápido**: escolha o tipo, ajuste e **Iniciar na TV** — sem cadastrar aula.
+6. **Vincular treino** (aba do Coach, 29/12/2026): escolha o dia (hoje ou os próximos 6), o horário da aula e o treino criado no Calendário. A TV mostra o horário e o treino vinculado. Cada horário aceita uma **descrição** opcional (ex.: "Turma das 7h", até 40 caracteres); o padrão é só o horário e a modalidade, e **Só o horário** volta ao padrão. O coach mexe só nas próprias aulas; o head coach e o administrador, em qualquer uma.
+   - **Treino nas aulas sem vínculo** (head coach/admin): **Automático** usa o treino principal do dia em todas as aulas; **Manual** mostra só o que o coach vincular. Sem treino, a TV mostra "Aguardando o treino" com a marca Zero3 PRO Timer.
 5. **Sugestão de troca de aula:** pelo horário de Brasília da grade, o controle da TV avisa "Atenção: aula diferente" quando a aula do horário (ou a próxima, a até 10 min) não é a que está na TV. A troca é sempre manual: **Carregar** (ou **Trocar**, com confirmação, se houver aula no ar) ou **Agora não**.
 
 ## Na TV

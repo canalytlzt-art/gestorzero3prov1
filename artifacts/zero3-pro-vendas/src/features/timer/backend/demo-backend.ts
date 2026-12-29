@@ -275,10 +275,10 @@ export function createDemoTimerBackend(): TimerBackend {
 
   const effective = (cls: DemoClass, publicOnly: boolean) => {
     const db = load();
-    // Sem vínculo explícito: treino PRINCIPAL da data (como o servidor).
+    // Sem vínculo explícito: treino PRINCIPAL da data (como o servidor), só no modo automático.
     const program = cls.programId
       ? db.programs.find((p) => p.id === cls.programId) ?? null
-      : db.programs.find((p) => p.date === cls.date && p.kind === 'main' && p.status !== 'archived' && (isProgramVisible(p, Date.now()) || (can(role(), 'timer.view_drafts') && !publicOnly))) ?? null;
+      : db.settings.workout_link === 'manual' ? null : db.programs.find((p) => p.date === cls.date && p.kind === 'main' && p.status !== 'archived' && (isProgramVisible(p, Date.now()) || (can(role(), 'timer.view_drafts') && !publicOnly))) ?? null;
     const published = program ? isProgramVisible(program, Date.now()) : false;
     const allowed = published || (can(role(), 'timer.view_drafts') && !publicOnly);
     let content: ProgramContent | null = null;
@@ -301,7 +301,7 @@ export function createDemoTimerBackend(): TimerBackend {
     const { content } = effective(cls, false);
     if (!content?.blocks.length) return null;
     const coach = db.members.find((m) => m.id === cls.coachId);
-    return { classInstanceId: cls.id, title: `${cls.startTime} · ${cls.title}`, coachName: coach?.displayName ?? null, assignedUserId: coach ? `email:${coach.email}` : null, content, contentRevision: cls.revision };
+    return { classInstanceId: cls.id, title: `${cls.startTime} · ${cls.label || cls.title}`, coachName: coach?.displayName ?? null, assignedUserId: coach ? `email:${coach.email}` : null, content, contentRevision: cls.revision };
   };
 
   const execute = (roomId: string, envelope: CommandEnvelope) => {
@@ -789,6 +789,8 @@ export function createDemoTimerBackend(): TimerBackend {
       if (assigning) require('class.assign');
       const ownClass = cls.coachId !== null && cls.coachId === memberIdForRole[role()];
       if (input.enrolledCount !== undefined && !ownClass && !can(role(), 'class.assign')) fail(403, 'Somente o coach da aula ou a gestão pode informar inscritos.', 'timer_forbidden');
+      if (input.label !== undefined && !(ownClass && can(role(), 'session.control')) && !can(role(), 'class.assign')) fail(403, 'Somente o coach da aula ou a gestão pode editar a descrição do horário.', 'timer_forbidden');
+      if (input.label !== undefined) input = { ...input, label: input.label && input.label.trim() ? input.label.trim().slice(0, 40) : null };
       if (input.override !== undefined) {
         const own = cls.coachId !== null && cls.coachId === memberIdForRole[role()];
         if (!can(role(), 'class.edit_any') && !(own && can(role(), 'class.edit_own'))) fail(403, 'Você só pode adaptar as suas próprias aulas.', 'timer_forbidden');
@@ -1036,7 +1038,7 @@ export function createDemoTimerBackend(): TimerBackend {
     },
     getSettings: async () => delay(load().settings),
     putSetting: async (key, value) => {
-      require(key === 'categories' ? 'program.edit' : 'settings.manage');
+      require(key === 'categories' ? 'program.edit' : key === 'workout_link' ? 'class.assign' : 'settings.manage');
       const db = load();
       save({ ...db, settings: { ...db.settings, [key]: value } });
     },
@@ -1233,7 +1235,7 @@ export function createDemoTimerBackend(): TimerBackend {
         if (stored) content = effective(stored, true).content;
         else {
           // Aula ainda não materializada: treino PRINCIPAL publicado da data (versão pública), como o servidor.
-          const main = db.programs.find((p) => p.date === cls.date && p.kind === 'main' && p.status !== 'archived' && isProgramVisible(p, now));
+          const main = db.settings.workout_link === 'manual' ? null : db.programs.find((p) => p.date === cls.date && p.kind === 'main' && p.status !== 'archived' && isProgramVisible(p, now));
           if (main) content = publicProgramContent(main.content);
         }
         return { ...cls, content, coachName: db.members.find((m) => m.id === cls.coachId)?.displayName ?? null };

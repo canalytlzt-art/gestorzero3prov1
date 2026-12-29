@@ -197,9 +197,9 @@ export function TvPage() {
     // Fora do horário de uma aula a TV fica em Tela Livre: o treino do próximo horário NÃO é puxado para a tela.
     return {
       idle: current
-        ? { title: `${current.startTime} · ${current.title}`, subtitle: 'Aula deste horário', content: current.content, coachName: current.coachName }
+        ? { title: `${current.startTime} · ${current.label || current.title}`, subtitle: 'Aula deste horário', content: current.content, coachName: current.coachName, waiting: !current.content?.blocks.length }
         : { title: 'Tela livre', subtitle: 'Sem aula neste horário', content: null },
-      nextClass: next && next !== current ? `${next.startTime} · ${next.title}` : null,
+      nextClass: next && next !== current ? `${next.startTime} · ${next.label || next.title}` : null,
     };
   }, [today.data]);
 

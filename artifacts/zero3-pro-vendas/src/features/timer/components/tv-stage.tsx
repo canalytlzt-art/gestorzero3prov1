@@ -412,7 +412,7 @@ export interface TvStageProps {
   pos: ClockPosition | null;
   nowMs: number;
   /** Conteúdo exibido quando não há sessão (tela de espera). */
-  idle?: { title: string; subtitle?: string; content: ProgramContent | null; coachName?: string | null } | null;
+  idle?: { title: string; subtitle?: string; content: ProgramContent | null; coachName?: string | null; /** Aula do horário sem treino vinculado. */ waiting?: boolean } | null;
   nextClass?: string | null;
   announcements?: Announcement[];
   institutional?: string | null;
@@ -599,6 +599,15 @@ export function TvStage({ roomName, room, pos, nowMs, idle, nextClass = null, an
           <h1 className="break-words font-[family-name:var(--z3-font-display)] text-[min(8vh,5vw)] font-extrabold leading-[0.98] tracking-[-0.04em] tv-portrait:text-[min(6vh,9vw)]">{idle?.title ?? roomName}</h1>
           {blocks.length ? (
             <StepSequence blocks={blocks} currentIndex={-1} finished={false} durations={durations} />
+          ) : idle?.waiting ? (
+            // Aula sem treino vinculado: só a marca Zero3 PRO Timer aguardando o treino (29/12/2026).
+            <div className="space-y-[1vh]" data-testid="tv-empty" data-waiting="true">
+              <p className="flex items-center gap-[0.8vw] font-[family-name:var(--z3-font-display)] text-[min(4.6vh,2.9vw)] font-extrabold tracking-[-0.02em] text-white/90 tv-portrait:text-[min(3.6vh,5.4vw)]">
+                <span className="z3-tv-wait-dot inline-block size-[min(1.6vh,1vw)] shrink-0 rounded-full bg-[var(--z3-cyan)]" aria-hidden />
+                Aguardando o treino
+              </p>
+              <p className="text-[min(2.6vh,1.6vw)] text-white/60 tv-portrait:text-[min(2.3vh,3.4vw)]">{institutional ?? 'Zero3 PRO Timer · o coach vincula o treino deste horário pelo app.'}</p>
+            </div>
           ) : (
             <p className="text-[min(3vh,1.9vw)] text-white/65 tv-portrait:text-[min(2.6vh,3.8vw)]" data-testid="tv-empty">{institutional ?? 'Nenhuma programação publicada para este horário.'}</p>
           )}

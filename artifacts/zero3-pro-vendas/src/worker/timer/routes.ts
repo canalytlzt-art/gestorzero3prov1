@@ -60,6 +60,7 @@ import {
   listAudit,
   listClassNotes,
   mainProgramFor,
+  workoutLinkManual,
   cancelOrRemoveClass,
   changeRecurring,
   copyProgram,
@@ -213,6 +214,7 @@ async function handleDisplay(request: Request, env: WorkerEnv, path: string, act
     const today = zonedParts(now).date;
     const room = await getRoom(env, roomId);
     const classes = (await listClasses(env, today, addDays(today, 1))).filter((c) => c.roomId === roomId && c.status !== "cancelled");
+    const manualLink = await workoutLinkManual(env);
     const items = [];
     for (const cls of classes) {
       let content = null;
@@ -220,8 +222,8 @@ async function handleDisplay(request: Request, env: WorkerEnv, path: string, act
         const full = await getClass(env, cls.id);
         if (full) content = (await effectiveClassContent(env, full, { canSeeDrafts: false, publicOnly: true, nowMs: now })).content;
       } else {
-        // Aula ainda não materializada: usa o treino PRINCIPAL publicado da data (versão pública).
-        const main = await mainProgramFor(env, cls.date, true, now);
+        // Aula ainda não materializada: usa o treino PRINCIPAL publicado da data (versão pública), só no modo automático.
+        const main = manualLink ? null : await mainProgramFor(env, cls.date, true, now);
         if (main) content = publicProgramContent(main.content);
       }
       items.push({ ...cls, content });
@@ -365,6 +367,7 @@ const classPatch = z.object({
   status: z.enum(["scheduled", "cancelled"]).optional(),
   capacity: z.number().int().min(1).max(500).nullable().optional(),
   enrolledCount: z.number().int().min(0).max(5000).nullable().optional(),
+  label: z.string().trim().max(40).nullable().optional(),
 });
 const templateInput = z.object({
   name: z.string().trim().min(1).max(80),
@@ -672,6 +675,10 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       if (input.enrolledCount !== undefined && !isOwn && !can(actor.role, "class.assign")) {
         return apiError(403, "Somente o coach da aula ou a gestão pode informar inscritos.", "timer_forbidden");
       }
+      // Descrição do horário ("Turma das 7h"): coach da aula ou quem gerencia a grade.
+      if (input.label !== undefined && !(isOwn && can(actor.role, "session.control")) && !can(actor.role, "class.assign")) {
+        return apiError(403, "Somente o coach da aula ou a gestão pode editar a descrição do horário.", "timer_forbidden");
+      }
       if (assigning) {
         const denied = deny("class.assign");
         if (denied) return denied;
@@ -683,7 +690,7 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       if (big) return big;
       const before = input.override !== undefined ? (await effectiveClassContent(env, cls, { canSeeDrafts: true, publicOnly: false })).content : null;
       const updated = await updateClass(env, cls.id!, input.expectedRevision, input, { id: actor.userId, name: actor.name });
-      const fields = (["title", "startTime", "durationMin", "coachId", "programId", "status", "capacity", "enrolledCount"] as const).filter((k) => input[k] !== undefined && input[k] !== (cls as unknown as Record<string, unknown>)[k]);
+      const fields = (["title", "startTime", "durationMin", "coachId", "programId", "status", "capacity", "enrolledCount", "label"] as const).filter((k) => input[k] !== undefined && input[k] !== (cls as unknown as Record<string, unknown>)[k]);
       if (fields.length || input.override !== undefined) {
         await audit(env, {
           actorId: actor.userId, actorName: actor.name, roomId: cls.roomId, classDate: cls.date, classIds: [cls.id!],
@@ -717,7 +724,7 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     const activated = await activateProgram(env, cls.id!, input.programId, input.scope, input.force);
     await audit(env, {
       actorId: actor.userId, actorName: actor.name, roomId: cls.roomId, classDate: cls.date, classIds: activated.map((c) => c.id!).filter(Boolean),
-      action: "class.activate", summary: `${input.programId ? "Treino ativado" : "Voltou ao treino padrão"} (${input.scope === "room" ? "sala no dia" : `somente ${cls.startTime}`})${input.force ? " — sessão em andamento" : ""}`,
+      action: "class.activate", summary: `${input.programId ? "Treino vinculado" : (await workoutLinkManual(env)) ? "Treino desvinculado" : "Voltou ao treino padrão"} (${input.scope === "room" ? "sala no dia" : `somente ${cls.startTime}`})${input.force ? " — sessão em andamento" : ""}`,
       before: { programId: cls.programId }, after: { programId: input.programId },
     });
     return json(activated);
@@ -992,10 +999,12 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
   if (path === "/timer/settings" && method === "GET") return json(await getSettings(env));
   if (seg[1] === "settings" && seg[2] && method === "PUT") {
     // Categorias personalizadas fazem parte da programação (Head Coach); o resto é administrativo.
-    const denied = deny(seg[2] === "categories" ? "program.edit" : "settings.manage");
+    // Modo de vínculo do treino (automático/manual) é decisão de quem gerencia a grade (Head Coach).
+    const denied = deny(seg[2] === "categories" ? "program.edit" : seg[2] === "workout_link" ? "class.assign" : "settings.manage");
     if (denied) return denied;
     if (!SETTINGS_KEYS.includes(seg[2] as SettingsKey)) return apiError(404, "Configuração desconhecida.", "setting_not_found");
     const value = await readJson(request);
+    if (seg[2] === "workout_link" && value !== "auto" && value !== "manual") return apiError(400, "Use \"auto\" ou \"manual\".", "invalid_request");
     if (JSON.stringify(value ?? null).length > 20_000) return apiError(413, "Configuração muito grande.", "payload_too_large");
     await putSetting(env, seg[2] as SettingsKey, value, actor.userId);
     return json({ saved: true });
