@@ -120,3 +120,27 @@ describe("Visualizar como aluno (29/12/2026)", () => {
     expect((await asPreview(admin, "aluno-inexistente", "GET", "/timer/student/me")).status).toBe(404);
   });
 });
+
+describe("Coach: horário da aula pelo painel de vínculo (29/12/2026)", () => {
+  it("coach muda o horário só da própria aula e cria horário avulso só para ele", async () => {
+    const { room, bruno, carla, asBruno, asCarla } = await setup("horario");
+    const date = "2033-04-04";
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+    const grade = (await call(admin, "POST", "/timer/grade", { memberId: bruno.id, title: "CrossFit", roomId: room.id, startDate: date, endDate: date, weekdays: [weekday], times: ["07:00"], durationMin: 60 })).data;
+    const cls = (await call(admin, "POST", "/timer/classes/ensure", { slotId: grade.created[0].id, date })).data;
+    // Outro coach não muda; o coach da aula muda só o horário (só esta data).
+    expect((await call(asCarla, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: cls.revision, startTime: "07:30" })).status).toBe(403);
+    const moved = await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: cls.revision, startTime: "07:30" });
+    expect(moved.status).toBe(200);
+    expect(moved.data.startTime).toBe("07:30");
+    // Título/duração continuam com quem gerencia a grade.
+    expect((await call(asBruno, "PATCH", `/timer/classes/${cls.id}`, { expectedRevision: moved.data.revision, durationMin: 90 })).status).toBe(403);
+    // Horário avulso: o coach cria só para ele (mesmo pedindo outro professor) e sem treino.
+    const program = (await call(admin, "POST", "/timer/programs", { date, title: "Treino avulso", content: { blocks: [block("x", "Avulso")] } })).data;
+    const created = await call(asBruno, "POST", "/timer/classes", { date, roomId: room.id, startTime: "19:15", durationMin: 60, title: "Aula", coachId: carla.id, programId: program.id });
+    expect(created.status).toBe(201);
+    expect(created.data.coachId).toBe(bruno.id);
+    expect(created.data.programId).toBeNull();
+    expect(created.data.slotId).toBeNull();
+  });
+});

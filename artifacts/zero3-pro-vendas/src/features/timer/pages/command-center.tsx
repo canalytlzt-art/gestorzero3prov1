@@ -55,7 +55,7 @@ export function primaryAction(timeline: Segment[], pos: ClockPosition, actions: 
   return null;
 }
 const GENERAL_REF_MS = 60 * 60_000;
-type Tab = 'aulas' | 'vincular' | 'rapido' | 'obs';
+type Tab = 'aulas' | 'rapido' | 'obs';
 const keyOf = (c: Pick<ClassItem, 'id' | 'slotId' | 'date'>) => c.id ?? `${c.slotId}:${c.date}`;
 const isLiveStatus = (s?: string) => s === 'running' || s === 'paused';
 
@@ -120,18 +120,19 @@ export function CommandCenterPage() {
       ) : null}
 
       <div className="mb-3">
-        <SegmentedControl value={tab} onChange={(v) => setTab(v as Tab)} label="Painel do coach" options={[{ value: 'aulas', label: 'Aulas do dia' }, { value: 'vincular', label: 'Vincular treino' }, { value: 'rapido', label: 'Cronômetro Rápido' }, { value: 'obs', label: 'Observações e check-in' }]} />
+        <SegmentedControl value={tab} onChange={(v) => setTab(v as Tab)} label="Painel do coach" options={[{ value: 'aulas', label: 'Aulas e treinos' }, { value: 'rapido', label: 'Cronômetro Rápido' }, { value: 'obs', label: 'Observações e check-in' }]} />
       </div>
 
       {tab === 'aulas' ? (
         <div className="space-y-3">
           {room?.suspended ? <SuspendedCard live={live} /> : null}
           {session ? <LivePanel live={live} now={now} roomClasses={roomClasses} /> : null}
+          {/* Painel principal (29/12/2026): treinos do Calendário → horário da aula → TV. */}
+          <ClassLinkPanel roomId={roomId} today={today} />
           <TvRemote live={live} now={now} today={today} roomClasses={roomClasses} selected={selected} onSelect={(c) => setSelectedKey(keyOf(c))} loading={classes.isLoading} />
           <NoticeCard send={send} />
         </div>
       ) : null}
-      {tab === 'vincular' ? <ClassLinkPanel roomId={roomId} today={today} /> : null}
       {tab === 'rapido' ? (
         <div className="z3-surface p-4">
           <QuickTimerPanel room={room} send={send} roomReady={!!roomId} onStarted={() => setTab('aulas')} />

@@ -770,7 +770,11 @@ export function createDemoTimerBackend(): TimerBackend {
       return delay({ ...cls, hasOverride: override !== null });
     },
     createClass: async (input) => {
-      require('class.assign');
+      // Coach: horário avulso só para ele mesmo, sem treino (como o servidor).
+      const ownOnly = !can(role(), 'class.assign');
+      if (ownOnly) require('session.control');
+      if (ownOnly && !memberIdForRole[role()]) fail(403, 'Seu perfil não pode criar horários.', 'timer_forbidden');
+      if (ownOnly) input = { ...input, coachId: memberIdForRole[role()]!, programId: null };
       const db = load();
       const cls: DemoClass = { ...input, id: uid('cls'), slotId: null, hasOverride: false, status: 'scheduled', revision: 1, override: null };
       save({ ...db, classes: [...db.classes, cls] });
@@ -785,9 +789,10 @@ export function createDemoTimerBackend(): TimerBackend {
       const db = load();
       const cls = db.classes.find((c) => c.id === id) ?? fail(404, 'Aula não encontrada.', 'class_not_found');
       if (cls.revision !== input.expectedRevision) fail(409, 'A aula foi alterada por outra pessoa. Recarregue antes de salvar.', 'class_revision_conflict');
-      const assigning = ['coachId', 'programId', 'status', 'startTime', 'durationMin', 'title', 'capacity'].some((key) => key in input && (input as Record<string, unknown>)[key] !== undefined);
-      if (assigning) require('class.assign');
       const ownClass = cls.coachId !== null && cls.coachId === memberIdForRole[role()];
+      const ownTime = ownClass && can(role(), 'session.control') && cls.status === 'scheduled';
+      const assigning = ['coachId', 'programId', 'status', 'startTime', 'durationMin', 'title', 'capacity'].some((key) => key in input && (input as Record<string, unknown>)[key] !== undefined && !(key === 'startTime' && ownTime));
+      if (assigning) require('class.assign');
       if (input.enrolledCount !== undefined && !ownClass && !can(role(), 'class.assign')) fail(403, 'Somente o coach da aula ou a gestão pode informar inscritos.', 'timer_forbidden');
       if (input.label !== undefined && !(ownClass && can(role(), 'session.control')) && !can(role(), 'class.assign')) fail(403, 'Somente o coach da aula ou a gestão pode editar a descrição do horário.', 'timer_forbidden');
       if (input.label !== undefined) input = { ...input, label: input.label && input.label.trim() ? input.label.trim().slice(0, 40) : null };

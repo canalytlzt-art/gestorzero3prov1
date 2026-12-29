@@ -650,14 +650,19 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
       return json(actor.role === "coach" ? classes.filter((c) => c.coachId === actor.memberId) : classes);
     }
     if (method === "POST") {
-      const denied = deny("class.assign");
-      if (denied) return denied;
+      // App do coach (29/12/2026): o coach cria horário avulso só para ele mesmo, sem treino (vincula depois).
+      const ownOnly = !can(actor.role, "class.assign");
+      if (ownOnly && (!can(actor.role, "session.control") || !actor.memberId)) return deny("class.assign")!;
       const input = await body(request, z.object({
         date: z.string().regex(DATE_RE), roomId: z.string().min(1), startTime: z.string().regex(TIME_RE),
         durationMin: z.number().int().min(5).max(240), title: z.string().trim().min(1).max(60),
         coachId: z.string().nullable().default(null), programId: z.string().nullable().default(null),
       }));
-      return json(await createAdHocClass(env, input), 201);
+      const created = await createAdHocClass(env, ownOnly ? { ...input, coachId: actor.memberId, programId: null } : input);
+      if (ownOnly) {
+        await audit(env, { actorId: actor.userId, actorName: actor.name, roomId: created.roomId, classDate: created.date, classIds: [created.id!], action: "class.create", summary: `Horário avulso ${created.startTime} criado pelo coach`, before: null, after: { startTime: created.startTime } });
+      }
+      return json(created, 201);
     }
   }
   if (path === "/timer/classes/ensure" && method === "POST") {
@@ -676,7 +681,9 @@ export async function routeTimer(request: Request, env: WorkerEnv, actor: TimerA
     if (method === "PATCH") {
       const input = await body(request, classPatch);
       const isOwn = actor.memberId !== null && cls.coachId === actor.memberId;
-      const assigning = input.coachId !== undefined || input.programId !== undefined || input.status !== undefined || input.startTime !== undefined || input.durationMin !== undefined || input.title !== undefined || input.capacity !== undefined;
+      // O coach da aula pode mudar o horário dela (só esta data); o resto da grade é com quem gerencia.
+      const ownTime = isOwn && can(actor.role, "session.control") && cls.status === "scheduled";
+      const assigning = input.coachId !== undefined || input.programId !== undefined || input.status !== undefined || (input.startTime !== undefined && !ownTime) || input.durationMin !== undefined || input.title !== undefined || input.capacity !== undefined;
       // Inscritos/confirmados: informado manualmente pelo coach da aula ou por quem gerencia a grade.
       if (input.enrolledCount !== undefined && !isOwn && !can(actor.role, "class.assign")) {
         return apiError(403, "Somente o coach da aula ou a gestão pode informar inscritos.", "timer_forbidden");
